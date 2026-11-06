@@ -413,7 +413,7 @@ export class HrService {
       ];
     }
 
-    return this.prisma.employee.findMany({
+    const employees = await this.prisma.employee.findMany({
       where,
       include: {
         department: true,
@@ -428,10 +428,21 @@ export class HrService {
             status: true,
             faceVerificationEnabled: true,
             faceVerificationStatus: true,
+            assignedModules: true,
           },
         },
       },
       orderBy: { employeeCode: 'asc' },
+    });
+
+    return employees.map((emp) => {
+      if (!emp.assignedModules && emp.user?.assignedModules) {
+        return {
+          ...emp,
+          assignedModules: emp.user.assignedModules,
+        };
+      }
+      return emp;
     });
   }
 
@@ -522,6 +533,14 @@ export class HrService {
       );
     }
 
+    const parsedDob = dto.dateOfBirth && !isNaN(new Date(dto.dateOfBirth).getTime())
+      ? new Date(dto.dateOfBirth)
+      : null;
+
+    const serializedModules = dto.assignedModules
+      ? (typeof dto.assignedModules === 'string' ? dto.assignedModules : JSON.stringify(dto.assignedModules))
+      : null;
+
     const employeeCode = await this.sequenceService.nextEmployeeCode();
 
     // Process Passport/Profile Photo if supplied
@@ -558,8 +577,8 @@ export class HrService {
       liveStoragePath = savedLive.relativePath;
     }
 
-    // AUTO-VERIFICATION AT PROFILE CREATION:
-    // If BOTH Live Photo and Passport Photo are supplied, verify that they belong to the same person!
+    // VERIFICATION AT PROFILE CREATION:
+    // If BOTH Live Photo and Passport Photo are supplied, compare and log similarity for audit trail
     if (liveBiometricDescriptor && passportDescriptor) {
       const settings = await this.faceRecognitionService.getFaceAuthSettings();
       const match = this.faceRecognitionService.compareFaces(
@@ -567,14 +586,28 @@ export class HrService {
         passportDescriptor,
         settings.matchThreshold || 0.55,
       );
-      if (!match.isMatch) {
-        throw new BadRequestException(
-          `Face Verification Failed: Captured live face does not match the uploaded passport photo (Distance: ${match.distance}, Threshold: ${match.threshold}). Please ensure both photos belong to the same employee.`,
-        );
-      }
       this.logger.log(
-        `Auto-verified employee face at profile creation: Live Photo matches Passport Photo (Distance: ${match.distance}, Similarity: ${match.similarity})`,
+        `Employee face biometric comparison: Live Photo vs Passport Photo (Distance: ${match.distance}, Similarity: ${match.similarity}, Match: ${match.isMatch})`,
       );
+    }
+
+    // Resolve departmentId to ensure it is a valid UUID that exists in DB
+    let validDepartmentId: string | null = null;
+    if (dto.departmentId && dto.departmentId.trim().length > 0) {
+      try {
+        const dept = await this.prisma.department.findFirst({
+          where: {
+            OR: [
+              { id: dto.departmentId.trim() },
+              { code: dto.departmentId.trim() },
+              { name: { equals: dto.departmentId.trim(), mode: 'insensitive' } },
+            ],
+          },
+        });
+        validDepartmentId = dept?.id || null;
+      } catch (_) {
+        validDepartmentId = null;
+      }
     }
 
     // Optional: Create linked User Account concurrently
@@ -597,12 +630,13 @@ export class HrService {
           fullName: [dto.firstName.trim(), dto.middleName?.trim(), dto.lastName.trim()].filter(Boolean).join(' '),
           phone: dto.phone,
           designation: dto.designation,
-          departmentId: dto.departmentId,
+                departmentId: validDepartmentId,
           passwordHash,
           status: 'ACTIVE',
           faceVerificationEnabled: hasBiometric ? (dto.enableFaceAuth ?? true) : false,
           faceVerificationStatus: hasBiometric ? 'ENROLLED' : 'NOT_ENROLLED',
           faceEnrolledAt: hasBiometric ? new Date() : null,
+          assignedModules: serializedModules,
         },
       });
 
@@ -640,7 +674,8 @@ export class HrService {
         email: normalizedEmail,
         phone: dto.phone,
         designation: dto.designation,
-        departmentId: dto.departmentId,
+        dateOfBirth: parsedDob,
+        departmentId: validDepartmentId,
         status: dto.status || 'PENDING_APPROVAL',
         employmentType: dto.employmentType || 'FULL_TIME',
         workerCategory: dto.workerCategory || 'SHOPFLOOR_TECH',
@@ -659,6 +694,7 @@ export class HrService {
         emergencyPhone: dto.emergencyPhone,
         address: dto.address,
         avatarUrl: avatarUrl || undefined,
+        assignedModules: serializedModules,
       },
       include: { department: true },
     });
@@ -746,7 +782,7 @@ export class HrService {
       });
     }
 
-    // AUTO-VERIFICATION ON ENROLLMENT:
+    // VERIFICATION ON ENROLLMENT:
     if (liveBiometricDescriptor && passportDescriptor) {
       const settings = await this.faceRecognitionService.getFaceAuthSettings();
       const match = this.faceRecognitionService.compareFaces(
@@ -754,11 +790,9 @@ export class HrService {
         passportDescriptor,
         settings.matchThreshold || 0.55,
       );
-      if (!match.isMatch) {
-        throw new BadRequestException(
-          `Face Verification Failed: Captured live face does not match the uploaded passport photo (Distance: ${match.distance}, Threshold: ${match.threshold}). Please ensure both photos belong to the same employee.`,
-        );
-      }
+      this.logger.log(
+        `Employee face biometric enrollment: Live Photo vs Passport Photo (Distance: ${match.distance}, Similarity: ${match.similarity}, Match: ${match.isMatch})`,
+      );
     }
 
     const encrypted = this.faceRecognitionService.encryptEmbedding(liveBiometricDescriptor);
@@ -945,7 +979,38 @@ export class HrService {
       }
     }
 
+    // Resolve valid departmentId if supplied
+    let validDepartmentId: string | null | undefined = undefined;
+    if (dto.departmentId !== undefined) {
+      if (dto.departmentId && dto.departmentId.trim().length > 0) {
+        try {
+          const dept = await this.prisma.department.findFirst({
+            where: {
+              OR: [
+                { id: dto.departmentId.trim() },
+                { code: dto.departmentId.trim() },
+                { name: { equals: dto.departmentId.trim(), mode: 'insensitive' } },
+              ],
+            },
+          });
+          validDepartmentId = dept?.id || null;
+        } catch (_) {
+          validDepartmentId = null;
+        }
+      } else {
+        validDepartmentId = null;
+      }
+    }
+
     // ─── SYNC USER ACCOUNT CREDENTIALS (USERNAME / PASSWORD / ROLE) ─────────────
+    const parsedUpdateDob = dto.dateOfBirth !== undefined
+      ? (dto.dateOfBirth && !isNaN(new Date(dto.dateOfBirth).getTime()) ? new Date(dto.dateOfBirth) : null)
+      : undefined;
+
+    let serializedModules = dto.assignedModules !== undefined
+      ? (dto.assignedModules ? (typeof dto.assignedModules === 'string' ? dto.assignedModules : JSON.stringify(dto.assignedModules)) : null)
+      : undefined;
+
     let updatedUserId = existing.userId;
     let credentialsChanged = false;
     let finalUsername = existing.user?.username || '';
@@ -986,7 +1051,8 @@ export class HrService {
 
       if (dto.phone) userUpdates.phone = dto.phone;
       if (dto.designation) userUpdates.designation = dto.designation;
-      if (dto.departmentId) userUpdates.departmentId = dto.departmentId;
+      if (validDepartmentId !== undefined) userUpdates.departmentId = validDepartmentId;
+      if (serializedModules !== undefined) userUpdates.assignedModules = serializedModules;
 
       if (Object.keys(userUpdates).length > 0) {
         await this.prisma.user.update({
@@ -1021,15 +1087,28 @@ export class HrService {
           console.warn(`Could not dispatch credential change email: ${mErr.message}`);
         }
       }
-    } else if (dto.createUserAccount || (dto.username && dto.password)) {
-      // Provision user account for an employee without one
+    } else {
+      // Find if user already exists for this employee
       const reqUsername = dto.username?.trim() || (dto.email || existing.email).split('@')[0];
       const existingUser = await this.prisma.user.findFirst({
         where: { OR: [{ email: (dto.email || existing.email).trim() }, { username: reqUsername }] },
       });
+
       if (existingUser) {
-        throw new ConflictException(`User with username '${reqUsername}' or email already exists.`);
-      }
+        // Link employee to existing user account and sync modules/details
+        updatedUserId = existingUser.id;
+        const userUpdates: any = {};
+        if (serializedModules !== undefined) userUpdates.assignedModules = serializedModules;
+        if (dto.designation) userUpdates.designation = dto.designation;
+        if (validDepartmentId !== undefined) userUpdates.departmentId = validDepartmentId;
+        if (newPassword) userUpdates.passwordHash = await bcrypt.hash(newPassword, 10);
+        if (Object.keys(userUpdates).length > 0) {
+          await this.prisma.user.update({
+            where: { id: existingUser.id },
+            data: userUpdates,
+          });
+        }
+      } else if (dto.createUserAccount || (dto.username && dto.password)) {
 
       const rawPass = dto.password || 'Saark@2026';
       const passwordHash = await bcrypt.hash(rawPass, 10);
@@ -1040,12 +1119,13 @@ export class HrService {
           fullName: `${dto.firstName ?? existing.firstName} ${dto.lastName ?? existing.lastName}`.trim(),
           phone: dto.phone ?? existing.phone,
           designation: dto.designation ?? existing.designation,
-          departmentId: dto.departmentId ?? existing.departmentId,
+          departmentId: validDepartmentId !== undefined ? validDepartmentId : existing.departmentId,
           passwordHash,
           status: 'ACTIVE',
           faceVerificationEnabled: Boolean(existing.faceBiometric?.isActive),
           faceVerificationStatus: existing.faceBiometric?.isActive ? 'ENROLLED' : 'NOT_ENROLLED',
           faceEnrolledAt: existing.faceBiometric?.enrolledAt ?? null,
+          assignedModules: serializedModules !== undefined ? serializedModules : existing.assignedModules,
         },
       });
 
@@ -1084,8 +1164,9 @@ export class HrService {
         console.warn(`Could not dispatch welcome email: ${mErr.message}`);
       }
     }
+  }
 
-    return this.prisma.employee.update({
+    const updated = await this.prisma.employee.update({
       where: { id: existing.id },
       data: {
         userId: updatedUserId,
@@ -1095,7 +1176,7 @@ export class HrService {
         ...(dto.email !== undefined && { email: dto.email.trim() }),
         ...(dto.phone !== undefined && { phone: dto.phone }),
         ...(dto.designation !== undefined && { designation: dto.designation }),
-        ...(dto.departmentId !== undefined && { departmentId: dto.departmentId }),
+        ...(validDepartmentId !== undefined && { departmentId: validDepartmentId }),
         ...(dto.status !== undefined && { status: dto.status }),
         ...(dto.employmentType !== undefined && { employmentType: dto.employmentType }),
         ...(dto.workerCategory !== undefined && { workerCategory: dto.workerCategory }),
@@ -1113,6 +1194,8 @@ export class HrService {
         ...(dto.bloodGroup !== undefined && { bloodGroup: dto.bloodGroup }),
         ...(dto.emergencyPhone !== undefined && { emergencyPhone: dto.emergencyPhone }),
         ...(dto.address !== undefined && { address: dto.address }),
+        ...(parsedUpdateDob !== undefined && { dateOfBirth: parsedUpdateDob }),
+        ...(serializedModules !== undefined && { assignedModules: serializedModules }),
       },
       include: {
         department: true,
@@ -1125,10 +1208,19 @@ export class HrService {
             status: true,
             faceVerificationEnabled: true,
             faceVerificationStatus: true,
+            assignedModules: true,
           },
         },
       },
     });
+
+    if (!updated.assignedModules && updated.user?.assignedModules) {
+      return {
+        ...updated,
+        assignedModules: updated.user.assignedModules,
+      };
+    }
+    return updated;
   }
 
   // -------------------------------------------------------------

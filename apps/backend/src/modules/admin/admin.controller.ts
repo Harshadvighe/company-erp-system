@@ -273,6 +273,17 @@ export class AdminController {
     return this.adminService.rejectEmployeeRequest(id, reason, req.user);
   }
 
+
+  @Put('employee-requests/:id')
+  @ApiOperation({ summary: 'Update employee details and linked user account from Administration' })
+  updateEmployeeRequest(
+    @Param('id') id: string,
+    @Body() dto: any,
+    @Req() req: any,
+  ) {
+    return this.adminService.updateEmployeeRequest(id, dto, req.user);
+  }
+
   // ─── SETTINGS & SYSTEM CONFIGURATION ────────────────────────────────────────
 
   @Get('settings')
@@ -301,8 +312,8 @@ export class AdminController {
 
   @Post('employee-requests/:id/resend-email')
   @ApiOperation({ summary: 'Resend welcome onboarding credentials email to employee' })
-  resendWelcomeEmail(@Param('id') id: string) {
-    return this.adminService.resendWelcomeEmail(id);
+  resendWelcomeEmail(@Param('id') id: string, @Body() body?: { password?: string }) {
+    return this.adminService.resendWelcomeEmail(id, body?.password);
   }
 
   // ─── AUDIT TRAIL & COMPLIANCE ACCESS LOGS ──────────────────────────────────

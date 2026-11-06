@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 
 @Injectable()
@@ -6,13 +6,61 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly logger = new Logger(PrismaService.name);
   private static instance: PrismaService | null = null;
   private static isConnected = false;
-  private static connectPromise: Promise<void> | null = null;
 
   constructor() {
     if (PrismaService.instance) {
       return PrismaService.instance;
     }
-    super();
+
+    let dbUrl = process.env.DATABASE_URL || '';
+    if (dbUrl) {
+      // Supabase pooler on port 5432 (session mode) has a hard cap of 15 connections total across all clients.
+      // Automatically route application queries to port 6543 (transaction mode pooler) which supports
+      // hundreds of concurrent clients and eliminates EMAXCONNSESSION errors completely.
+      if (dbUrl.includes('.pooler.supabase.com:5432')) {
+        dbUrl = dbUrl.replace('.pooler.supabase.com:5432', '.pooler.supabase.com:6543');
+      }
+
+      if (dbUrl.includes(':6543') && !dbUrl.includes('pgbouncer=true')) {
+        const sep = dbUrl.includes('?') ? '&' : '?';
+        dbUrl = `${dbUrl}${sep}pgbouncer=true`;
+      }
+
+      if (/connection_limit=\d+/.test(dbUrl)) {
+        dbUrl = dbUrl.replace(/connection_limit=\d+/, 'connection_limit=3');
+      } else {
+        const sep = dbUrl.includes('?') ? '&' : '?';
+        dbUrl = `${dbUrl}${sep}connection_limit=3`;
+      }
+
+      if (!dbUrl.includes('connect_timeout=')) {
+        const sep = dbUrl.includes('?') ? '&' : '?';
+        dbUrl = `${dbUrl}${sep}connect_timeout=30`;
+      }
+
+      if (!dbUrl.includes('pool_timeout=')) {
+        const sep = dbUrl.includes('?') ? '&' : '?';
+        dbUrl = `${dbUrl}${sep}pool_timeout=30`;
+      }
+
+      if (!dbUrl.includes('sslmode=')) {
+        const sep = dbUrl.includes('?') ? '&' : '?';
+        dbUrl = `${dbUrl}${sep}sslmode=require`;
+      }
+    }
+
+    super(
+      dbUrl
+        ? {
+            datasources: {
+              db: {
+                url: dbUrl,
+              },
+            },
+          }
+        : undefined,
+    );
+
     PrismaService.instance = this;
 
     // Resilient PgBouncer retry middleware
@@ -45,39 +93,19 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       return;
     }
 
-    if (PrismaService.connectPromise) {
-      await PrismaService.connectPromise;
-      return;
-    }
-
-    PrismaService.connectPromise = (async () => {
-      let retries = 5;
-      while (retries > 0) {
-        try {
-          this.logger.log('Connecting to database...');
-          await this.$connect();
-          PrismaService.isConnected = true;
-          this.logger.log('✔ Connected to database successfully.');
-          return;
-        } catch (err: any) {
-          retries--;
-          this.logger.warn(`Database connection attempt failed (${err.message}). Retries left: ${retries}`);
-          if (retries === 0) {
-            this.logger.error('Failed to connect to database after all retries. The server will start, but database requests may fail until connection is restored.');
-            return;
-          }
-          await new Promise((r) => setTimeout(r, 2000));
-        }
-      }
-    })();
-
-    await PrismaService.connectPromise;
+    this.$connect()
+      .then(() => {
+        PrismaService.isConnected = true;
+        this.logger.log('✅ Connected to database successfully');
+      })
+      .catch((err: any) => {
+        this.logger.warn(`⚠️ Database connection notice: ${err?.message || err}. Queries will retry automatically.`);
+      });
   }
 
   async onModuleDestroy() {
     if (PrismaService.isConnected) {
       PrismaService.isConnected = false;
-      PrismaService.connectPromise = null;
       await this.$disconnect();
     }
   }

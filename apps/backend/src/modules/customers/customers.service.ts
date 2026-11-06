@@ -34,9 +34,10 @@ export class CustomersService {
     distributor?: string;
     dealer?: string;
     sortBy?: string;
+    member?: string;
   }) {
     const page = Math.max(1, Number(query?.page) || 1);
-    const limit = Math.max(1, Math.min(100, Number(query?.limit) || 25));
+    const limit = Math.max(1, Math.min(500, Number(query?.limit) || 50));
     const skip = (page - 1) * limit;
     const conditions: Prisma.CustomerWhereInput[] = [
       { status: query?.status || { not: 'DELETED' } },
@@ -48,16 +49,62 @@ export class CustomersService {
       const search = query.search.trim();
       conditions.push({
         OR: [
-          { companyName: { contains: search } },
-          { customerCode: { contains: search } },
-          { gstin: { contains: search } },
-          { contactPerson: { contains: search } },
-          { email: { contains: search } },
+          { companyName: { contains: search, mode: 'insensitive' } },
+          { customerCode: { contains: search, mode: 'insensitive' } },
+          { gstin: { contains: search, mode: 'insensitive' } },
+          { contactPerson: { contains: search, mode: 'insensitive' } },
+          { email: { contains: search, mode: 'insensitive' } },
           { phone: { contains: search } },
-          { city: { contains: search } },
-          { state: { contains: search } },
+          { city: { contains: search, mode: 'insensitive' } },
+          { state: { contains: search, mode: 'insensitive' } },
+          { ownerName: { contains: search, mode: 'insensitive' } },
+          { assignedStaff: { is: { fullName: { contains: search, mode: 'insensitive' } } } },
+          { assignedStaff: { is: { email: { contains: search, mode: 'insensitive' } } } },
+          { createdByUser: { is: { fullName: { contains: search, mode: 'insensitive' } } } },
+          { createdByUser: { is: { username: { contains: search, mode: 'insensitive' } } } },
+          { createdByUser: { is: { email: { contains: search, mode: 'insensitive' } } } },
+          { interactions: { some: { recordedBy: { contains: search, mode: 'insensitive' } } } },
+          { interactions: { some: { description: { contains: search, mode: 'insensitive' } } } },
         ],
       });
+    }
+
+    if (query?.member && query.member !== 'ALL' && query.member.trim() !== '') {
+      const rawMember = query.member.trim();
+      const tokens: string[] = [rawMember];
+      const lower = rawMember.toLowerCase();
+
+      if (lower.includes('pooja') || lower.includes('sonawane')) {
+        tokens.push('pooja.saark', 'pooja', 'sonawane');
+      } else if (lower.includes('nikhil') || lower.includes('yadav')) {
+        tokens.push('nikhilsaark', 'nikhil', 'yadav');
+      } else if (lower.includes('athrav') || lower.includes('atharav') || lower.includes('darwatakar')) {
+        tokens.push('athrav.saark', 'atharav', 'athrav', 'darwatakar');
+      } else if (lower.includes('salessaark') || lower.includes('shivanand') || lower.includes('kadam')) {
+        tokens.push('salessaark9', 'shivanand', 'kadam');
+      } else if (lower.includes('exploration') || lower.includes('rahul') || lower.includes('yeole')) {
+        tokens.push('saarkexploration30', 'rahul', 'yeole');
+      } else if (lower.includes('saarkadmin') || lower.includes('admin') || lower.includes('vikram')) {
+        tokens.push('saarkadmin', 'vikram', 'sharma', 'admin');
+      }
+
+      const uniqueTokens = Array.from(new Set(tokens.filter(Boolean)));
+      const memberOrConditions: Prisma.CustomerWhereInput[] = [];
+
+      for (const token of uniqueTokens) {
+        memberOrConditions.push(
+          { ownerName: { contains: token, mode: 'insensitive' } },
+          { assignedStaff: { is: { fullName: { contains: token, mode: 'insensitive' } } } },
+          { assignedStaff: { is: { email: { contains: token, mode: 'insensitive' } } } },
+          { createdByUser: { is: { fullName: { contains: token, mode: 'insensitive' } } } },
+          { createdByUser: { is: { username: { contains: token, mode: 'insensitive' } } } },
+          { createdByUser: { is: { email: { contains: token, mode: 'insensitive' } } } },
+          { interactions: { some: { recordedBy: { contains: token, mode: 'insensitive' } } } },
+          { interactions: { some: { description: { contains: token, mode: 'insensitive' } } } },
+        );
+      }
+
+      conditions.push({ OR: memberOrConditions });
     }
 
     const productSystemIds = query?.productSystemIds
@@ -229,8 +276,9 @@ export class CustomersService {
       contacts: { where: { isPrimary: true }, take: 1 },
       productInterests: { include: { productSystem: true } },
       valuations: true,
+      interactions: { orderBy: [{ interactionDate: 'desc' }, { createdAt: 'desc' }], take: 1 },
       assignedStaff: { select: { id: true, fullName: true, email: true, employeeId: true } },
-      createdByUser: { select: { id: true, fullName: true, email: true } },
+      createdByUser: { select: { id: true, fullName: true, username: true, email: true } },
       updatedByUser: { select: { id: true, fullName: true, email: true } },
       _count: { select: { interactions: true, activities: true, enquiries: true, leads: true, panelSpecs: true, followUps: true } },
     };
@@ -411,7 +459,7 @@ export class CustomersService {
         interactions: { orderBy: { interactionDate: 'desc' }, take: 50 },
         valuations: true,
         assignedStaff: { select: { id: true, fullName: true, email: true, employeeId: true, mobile: true } },
-        createdByUser: { select: { id: true, fullName: true, email: true } },
+        createdByUser: { select: { id: true, fullName: true, username: true, email: true } },
         updatedByUser: { select: { id: true, fullName: true, email: true } },
         productInterests: { include: { productSystem: true } },
         leads: { orderBy: { createdAt: 'desc' } },
@@ -428,10 +476,25 @@ export class CustomersService {
   }
 
   async create(dto: any, userId?: string, userEmail?: string) {
-    // Check GST uniqueness
-    if (dto.gstin) {
-      const exists = await this.prisma.customer.findFirst({ where: { gstin: dto.gstin } });
-      if (exists) throw new ConflictException(`A customer with GSTIN ${dto.gstin} already exists`);
+    // Smart Upsert: If customer with this GSTIN or Company Name already exists (including soft-deleted), reactivate and update
+    if (dto.gstin && dto.gstin.trim() !== '') {
+      const exists = await this.prisma.customer.findFirst({
+        where: { gstin: dto.gstin.trim() },
+      });
+      if (exists) {
+        dto.status = 'ACTIVE';
+        return this.update(exists.id, dto, userId, userEmail);
+      }
+    } else if (dto.companyName && dto.companyName.trim() !== '') {
+      const existsName = await this.prisma.customer.findFirst({
+        where: {
+          companyName: { equals: dto.companyName.trim(), mode: 'insensitive' },
+        },
+      });
+      if (existsName) {
+        dto.status = 'ACTIVE';
+        return this.update(existsName.id, dto, userId, userEmail);
+      }
     }
 
     const customer = await this.prisma.$transaction((tx) =>
@@ -469,14 +532,25 @@ export class CustomersService {
     const customerCode = await this.sequenceService.nextCustomerCode();
 
     let assignedStaffId = dto.assignedStaffId;
-    let ownerName = dto.ownerName;
-    if (!assignedStaffId && userId) {
+    let ownerName = (dto.ownerName && dto.ownerName.trim().length > 0) ? dto.ownerName.trim() : null;
+    let addedByName = (dto.addedByName && dto.addedByName.trim().length > 0) ? dto.addedByName.trim() : null;
+    if (userId) {
       const userStaff = await this.prisma.staff.findFirst({ where: { userId } });
       if (userStaff) {
-        assignedStaffId = userStaff.id;
+        if (!assignedStaffId) assignedStaffId = userStaff.id;
         if (!ownerName) ownerName = userStaff.fullName;
+        if (!addedByName) addedByName = userStaff.fullName;
+      }
+      if (!ownerName || !addedByName) {
+        const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { fullName: true, username: true } });
+        if (u?.fullName) {
+          if (!ownerName) ownerName = u.fullName;
+          if (!addedByName) addedByName = u.fullName;
+        }
       }
     }
+    if (!ownerName) ownerName = addedByName || 'Shivanand Ram Kadam';
+    if (!addedByName) addedByName = ownerName;
 
     const companyName = (dto.companyName || 'New Customer').trim();
     const contactPerson = dto.contactPerson || companyName;
@@ -551,8 +625,10 @@ export class CustomersService {
     await tx.customerValuation.create({
       data: {
         customerId: customer.id,
-        isDealer: dto.customerType === 'DEALER',
-        isDistributor: dto.customerType === 'DISTRIBUTOR',
+        isDealer: dto.isDealer === true || dto.customerType === 'DEALER',
+        isDistributor: dto.isDistributor === true || dto.customerType === 'DISTRIBUTOR',
+        vfdWorkScore: dto.workInVfdPanel === true ? 1 : 0,
+        dewateringWorkScore: dto.workInDewatering === true ? 1 : 0,
         ratingScore,
         valuablePercentage: valuablePct,
         activityCount: 0,
@@ -588,22 +664,36 @@ export class CustomersService {
       }
     }
 
-    // Auto-record interaction if remark or communication details provided
-    if (dto.callRemark || dto.communicationDetails || dto.nextMeetingDatetime) {
-      try {
-        await tx.customerInteraction.create({
-          data: {
-            customerId: customer.id,
-            interactionType: dto.callRemark ? 'CALL' : 'MEETING',
-            subject: dto.meetingAgenda || dto.callRemark || 'Customer Discussion',
-            description: dto.communicationDetails || dto.meetingCompletedDetails || '',
-            outcome: dto.callRemark || 'COMPLETED',
-            nextFollowUp: dto.nextMeetingDatetime ? new Date(dto.nextMeetingDatetime) : null,
-            recordedBy: dto.ownerName || 'Sales Coordinator',
-          },
-        });
-      } catch (_) {}
-    }
+    // Always auto-record interaction for every customer entry so interaction history is 100% persistent in DB
+    try {
+      const descText = [dto.communicationDetails, dto.meetingCompletedDetails ? `MOM: ${dto.meetingCompletedDetails}` : null].filter(Boolean).join('\n');
+      const interactionMeta = {
+        text: descText,
+        callTime: dto.callTime || '',
+        convDate: dto.convDate || new Date().toISOString().split('T')[0],
+        meetingTime: dto.meetingTime || '',
+        nextMeeting: dto.nextMeeting || (dto.nextMeetingDatetime ? new Date(dto.nextMeetingDatetime).toISOString().replace('T', ' ').slice(0, 16) : ''),
+        dataSent: dto.dataSent || 'Yes',
+        remark: dto.callRemark || 'Call receive',
+        recordedBy: addedByName || ownerName || 'Sales Staff',
+      };
+
+      const interactionDate = dto.convDate ? new Date(dto.convDate) : new Date();
+      const validInteractionDate = (interactionDate instanceof Date && !isNaN(interactionDate.getTime())) ? interactionDate : new Date();
+
+      await tx.customerInteraction.create({
+        data: {
+          customerId: customer.id,
+          interactionType: dto.callRemark ? 'CALL' : (dto.meetingAgenda || dto.meetingTime ? 'MEETING' : 'CALL'),
+          subject: dto.callRemark || dto.meetingAgenda || 'Customer Discussion',
+          description: JSON.stringify(interactionMeta),
+          outcome: dto.callRemark || 'COMPLETED',
+          interactionDate: validInteractionDate,
+          nextFollowUp: dto.nextMeetingDatetime ? new Date(dto.nextMeetingDatetime) : null,
+          recordedBy: addedByName || ownerName || 'Sales Staff',
+        },
+      });
+    } catch (_) {}
 
     return customer;
   }
@@ -630,17 +720,30 @@ export class CustomersService {
     ];
     fields.forEach((f) => { if (dto[f] !== undefined) updatable[f] = dto[f]; });
 
+    // If existing record was soft-deleted, reactivate to ACTIVE
+    if (existing.status === 'DELETED' && !dto.status) {
+      updatable.status = 'ACTIVE';
+    }
+
     const customer = await this.prisma.customer.update({
       where: { id },
       data: updatable,
       include: {
         assignedStaff: { select: { id: true, fullName: true, email: true } },
-        createdByUser: { select: { id: true, fullName: true, email: true } },
+        createdByUser: { select: { id: true, fullName: true, username: true, email: true } },
         updatedByUser: { select: { id: true, fullName: true, email: true } },
       },
     });
 
-    if (dto.valuablePercentage !== undefined || dto.valuationPercentage !== undefined || dto.customerRating !== undefined) {
+    if (
+      dto.valuablePercentage !== undefined ||
+      dto.valuationPercentage !== undefined ||
+      dto.customerRating !== undefined ||
+      dto.isDealer !== undefined ||
+      dto.isDistributor !== undefined ||
+      dto.workInVfdPanel !== undefined ||
+      dto.workInDewatering !== undefined
+    ) {
       const valPct = Number(dto.valuablePercentage ?? dto.valuationPercentage ?? 50.0);
       const ratingScore = Number(dto.customerRating ?? 5.0);
       await this.prisma.customerValuation.upsert({
@@ -649,12 +752,39 @@ export class CustomersService {
           customerId: id,
           valuablePercentage: valPct,
           ratingScore,
+          isDealer: dto.isDealer === true || dto.customerType === 'DEALER',
+          isDistributor: dto.isDistributor === true || dto.customerType === 'DISTRIBUTOR',
+          vfdWorkScore: dto.workInVfdPanel === true ? 1 : 0,
+          dewateringWorkScore: dto.workInDewatering === true ? 1 : 0,
         },
         update: {
           valuablePercentage: valPct,
           ratingScore,
+          ...(dto.isDealer !== undefined ? { isDealer: dto.isDealer === true } : {}),
+          ...(dto.isDistributor !== undefined ? { isDistributor: dto.isDistributor === true } : {}),
+          ...(dto.workInVfdPanel !== undefined ? { vfdWorkScore: dto.workInVfdPanel === true ? 1 : 0 } : {}),
+          ...(dto.workInDewatering !== undefined ? { dewateringWorkScore: dto.workInDewatering === true ? 1 : 0 } : {}),
         },
       });
+    }
+
+    if (dto.contactPerson || dto.phone || dto.email || dto.designation) {
+      try {
+        const primaryContact = await this.prisma.customerContact.findFirst({
+          where: { customerId: id, isPrimary: true },
+        });
+        if (primaryContact) {
+          await this.prisma.customerContact.update({
+            where: { id: primaryContact.id },
+            data: {
+              ...(dto.contactPerson ? { name: dto.contactPerson } : {}),
+              ...(dto.designation !== undefined ? { designation: dto.designation } : {}),
+              ...(dto.phone ? { mobile: dto.phone } : {}),
+              ...(dto.email ? { email: dto.email } : {}),
+            },
+          });
+        }
+      } catch (_) {}
     }
 
     if (dto.productSystemIds && Array.isArray(dto.productSystemIds)) {
@@ -694,17 +824,33 @@ export class CustomersService {
       }
     }
 
-    if (dto.callRemark || dto.communicationDetails || dto.nextMeetingDatetime) {
+    if (dto.callRemark || dto.communicationDetails || dto.nextMeetingDatetime || dto.meetingAgenda || dto.meetingCompletedDetails || dto.callTime || dto.meetingTime || dto.convDate) {
       try {
+        const descText = [dto.communicationDetails, dto.meetingCompletedDetails ? `MOM: ${dto.meetingCompletedDetails}` : null].filter(Boolean).join('\n');
+        const interactionMeta = {
+          text: descText,
+          callTime: dto.callTime || '',
+          convDate: dto.convDate || new Date().toISOString().split('T')[0],
+          meetingTime: dto.meetingTime || '',
+          nextMeeting: dto.nextMeeting || (dto.nextMeetingDatetime ? new Date(dto.nextMeetingDatetime).toISOString().replace('T', ' ').slice(0, 16) : ''),
+          dataSent: dto.dataSent || 'Yes',
+          remark: dto.callRemark || 'Call receive',
+          recordedBy: dto.addedByName || dto.ownerName || userEmail || 'Sales Staff',
+        };
+
+        const interactionDate = dto.convDate ? new Date(dto.convDate) : new Date();
+        const validInteractionDate = (interactionDate instanceof Date && !isNaN(interactionDate.getTime())) ? interactionDate : new Date();
+
         await this.prisma.customerInteraction.create({
           data: {
             customerId: id,
-            interactionType: dto.callRemark ? 'CALL' : 'MEETING',
-            subject: dto.meetingAgenda || dto.callRemark || 'Customer Discussion',
-            description: dto.communicationDetails || dto.meetingCompletedDetails || '',
+            interactionType: dto.callRemark ? 'CALL' : (dto.meetingAgenda || dto.meetingTime ? 'MEETING' : 'CALL'),
+            subject: dto.callRemark || dto.meetingAgenda || 'Customer Discussion',
+            description: JSON.stringify(interactionMeta),
             outcome: dto.callRemark || 'COMPLETED',
+            interactionDate: validInteractionDate,
             nextFollowUp: dto.nextMeetingDatetime ? new Date(dto.nextMeetingDatetime) : null,
-            recordedBy: userEmail || 'Sales Coordinator',
+            recordedBy: dto.addedByName || dto.ownerName || userEmail || 'Sales Staff',
           },
         });
       } catch (_) {}

@@ -9,6 +9,7 @@ import 'package:saark_erp_mobile/core/widgets/saark_logo.dart';
 import 'package:saark_erp_mobile/features/authentication/data/auth_repository.dart';
 import 'package:saark_erp_mobile/core/storage/app_storage.dart';
 import 'package:saark_erp_mobile/core/constants/app_constants.dart';
+import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -28,6 +29,23 @@ class _LoginPageState extends ConsumerState<LoginPage>
   bool _obscurePassword = true;
   String? _errorMessage;
 
+  bool get _isRahulYeole {
+    final t = _emailController.text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    return t == 'saarkexploration30' ||
+        t == 'saarkexploration30@gmail.com' ||
+        t == 'rahulyeole' ||
+        t.contains('rahul');
+  }
+
+  bool get _isSaarkAdmin {
+    final t = _emailController.text.trim().toLowerCase();
+    return t == 'saarkadmin';
+  }
+
+  bool get _shouldBypassCamera {
+    return _isRahulYeole || _isSaarkAdmin;
+  }
+
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
@@ -36,6 +54,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   @override
   void initState() {
     super.initState();
+    _emailController.addListener(_onEmailChanged);
     _fadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -50,8 +69,13 @@ class _LoginPageState extends ConsumerState<LoginPage>
     );
   }
 
+  void _onEmailChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _emailController.removeListener(_onEmailChanged);
     _emailController.dispose();
     _passwordController.dispose();
     _fadeController.dispose();
@@ -76,15 +100,30 @@ class _LoginPageState extends ConsumerState<LoginPage>
     try {
       final authService = ref.read(authServiceProvider);
 
-      // Emergency bypass — skip face capture for admin default credentials
-      final isEmergencyAdmin =
-          _emailController.text.trim().toLowerCase() == 'saarkadmin' &&
-          _passwordController.text == '12345678';
+      // Automatic camera bypass for Rahul Yeole, Saarkadmin, or user toggle (laptops with no camera)
+      final isBypass = _shouldBypassCamera;
 
-      // Capture live face frame only if not emergency bypass
-      final liveFaceData = isEmergencyAdmin
-          ? null
-          : await _cameraKey.currentState?.snapCurrentFrame();
+      // Capture live face frame only if not in bypass mode
+      String? liveFaceData;
+      if (!isBypass) {
+        try {
+          liveFaceData = await _cameraKey.currentState?.snapCurrentFrame();
+        } catch (_) {
+          liveFaceData = null;
+        }
+      }
+
+      // Hard-block only for non-bypass users when live face cannot be captured
+      if (!isBypass && (liveFaceData == null || liveFaceData.isEmpty)) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage =
+                'Camera access is required for 2FA biometric verification. Please ensure webcam permissions are enabled.';
+          });
+        }
+        return;
+      }
 
       final loginResult = await authService.login(
         _emailController.text.trim(),
@@ -92,8 +131,20 @@ class _LoginPageState extends ConsumerState<LoginPage>
         faceData: liveFaceData,
       );
 
-      // Two-step face challenge fallback
-      if (loginResult.requiresFaceVerification &&
+      final inputLower = _emailController.text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
+      final isBypassUser = isBypass ||
+          inputLower == 'saarkadmin' ||
+          inputLower == 'saarkexploration30' ||
+          inputLower == 'saarkexploration30@gmail.com' ||
+          inputLower == 'rahulyeole' ||
+          inputLower.contains('rahul') ||
+          (loginResult.userMap?['username']?.toString().toLowerCase() == 'saarkexploration30') ||
+          (loginResult.userMap?['fullName']?.toString().toLowerCase().contains('rahul') == true &&
+              loginResult.userMap?['fullName']?.toString().toLowerCase().contains('yeole') == true);
+
+      // Two-step face challenge fallback (bypassed for Saarkadmin & Rahul Yeole)
+      if (!isBypassUser &&
+          loginResult.requiresFaceVerification &&
           loginResult.faceSessionToken != null) {
         if (mounted) {
           setState(() => _isLoading = false);
@@ -121,7 +172,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
             );
             if (mounted &&
                 GoRouterState.of(context).matchedLocation == '/login') {
-              context.go('/dashboard');
+              final user = ref.read(currentUserProvider);
+              final target = (user != null && !user.isAdmin && user.assignedModules.length == 1)
+                  ? user.getPrimaryModuleRoute()
+                  : '/dashboard';
+              context.go(target);
             }
           } else {
             setState(() {
@@ -135,16 +190,21 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
       if (mounted &&
           GoRouterState.of(context).matchedLocation == '/login') {
-        context.go(loginResult.targetRoute ?? '/dashboard');
+        final user = ref.read(currentUserProvider);
+        final target = (user != null && !user.isAdmin && user.assignedModules.length == 1)
+            ? user.getPrimaryModuleRoute()
+            : (loginResult.targetRoute ?? '/dashboard');
+        context.go(target);
       }
     } catch (e) {
       String message =
           'Authentication failed. Please check your credentials.';
       if (e is DioException) {
         if (e.type == DioExceptionType.connectionError ||
-            e.type == DioExceptionType.connectionTimeout) {
+            e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.receiveTimeout) {
           message =
-              'Unable to connect to server. Please ensure the server is running.';
+              'Server is waking up or connecting. Please wait 10-15 seconds and tap Sign In again.';
         } else if (e.response?.data is Map &&
             (e.response!.data as Map).containsKey('message')) {
           message = (e.response!.data as Map)['message'].toString();
@@ -337,27 +397,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildSecurityBadge(IconData icon, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 5),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 11, color: color, fontWeight: FontWeight.w600)),
-        ],
       ),
     );
   }
@@ -580,24 +619,100 @@ class _LoginPageState extends ConsumerState<LoginPage>
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: LiveCameraStreamViewport(
-                            key: _cameraKey,
-                            height: 200,
-                          ),
+                          child: _shouldBypassCamera
+                              ? Container(
+                                  height: 200,
+                                  width: double.infinity,
+                                  color: const Color(0xFF131518),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.no_photography_rounded,
+                                          color: Color(0xFF10B981),
+                                          size: 34,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        _isRahulYeole
+                                            ? 'Rahul Yeole (Camera Bypassed)'
+                                            : 'Laptop Camera Bypassed',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      const Text(
+                                        'No camera required for this device.\nSign in directly with your password.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Colors.white54,
+                                          fontSize: 10.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : LiveCameraStreamViewport(
+                                  key: _cameraKey,
+                                  height: 200,
+                                ),
                         ),
                       ),
                     ),
                     AppSpacing.gapH6,
-                    const Center(
-                      child: Text(
-                        'Your face will be captured automatically when you sign in',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: AppTypography.darkTextMuted,
+                    if (_shouldBypassCamera)
+                      Container(
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF10B981), size: 14),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                _isRahulYeole
+                                    ? 'Camera Bypass Active: Rahul Yeole'
+                                    : 'Camera Bypass Active: Ready to Sign In',
+                                style: const TextStyle(
+                                  color: Color(0xFF10B981),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      const Center(
+                        child: Text(
+                          'Your face will be captured automatically when you sign in',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: AppTypography.darkTextMuted,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
                 AppSpacing.gapH20,

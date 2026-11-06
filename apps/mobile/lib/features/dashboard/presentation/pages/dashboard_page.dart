@@ -6,6 +6,7 @@ import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 import 'package:saark_erp_mobile/core/network/dio_client.dart';
 import 'package:saark_erp_mobile/features/customers/data/customers_repository.dart';
 import 'package:saark_erp_mobile/features/crm/data/crm_repository.dart';
+import 'package:saark_erp_mobile/features/dashboard/presentation/widgets/birthday_celebration_banner.dart';
 
 // ─── Providers ────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   Future<void> _refreshAll() async {
     setState(() => _isRefreshing = true);
     ref.invalidate(_dashboardDataProvider);
+    ref.invalidate(todayBirthdaysProvider);
     ref.invalidate(_followUpsProvider);
     await ref.read(customerListProvider.notifier).loadCustomers();
     if (mounted) setState(() => _isRefreshing = false);
@@ -107,7 +109,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               const SizedBox(height: 24),
 
               // 4. Dual Operational Hub: Clients & Priority Action Items
-              if (user?.canView('CUSTOMERS') == true || user?.canView('CRM') == true) ...[
+              if ((user?.canAccessModule('SALES_MARKETING') == true || user?.canAccessModule('B2B_TRADING') == true) && (user?.canView('CUSTOMERS') == true || user?.canView('CRM') == true)) ...[
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final canCustomers = user?.canView('CUSTOMERS') == true;
@@ -419,7 +421,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
     final tiles = <_ConsoleTileData>[];
 
-    if (user.canView('PRODUCTION')) {
+    if (user.canAccessModule('PRODUCTION')) {
       tiles.add(const _ConsoleTileData(
         title: 'Production Process',
         subtitle: 'Shop floor batches & workflow',
@@ -427,6 +429,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         route: '/production',
         accentColor: Color(0xFFF15A24),
       ));
+    }
+    if (user.canAccessModule('PANEL_MANUFACTURING')) {
       tiles.add(const _ConsoleTileData(
         title: 'Panel Manufacturing',
         subtitle: 'MCC / PCC & automation panels',
@@ -434,6 +438,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         route: '/production/new',
         accentColor: Color(0xFFFF7A45),
       ));
+    }
+    if (user.canAccessModule('QUALITY_CONTROL')) {
       tiles.add(const _ConsoleTileData(
         title: 'Quality Control (QC/QA)',
         subtitle: 'FAT reports & inspection protocols',
@@ -443,7 +449,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ));
     }
 
-    if (user.canView('PROJECTS')) {
+    if (user.canAccessModule('PROJECTS')) {
       tiles.add(const _ConsoleTileData(
         title: 'Project Management',
         subtitle: 'Engineering milestones & delivery',
@@ -453,7 +459,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ));
     }
 
-    if (user.canView('CRM') || user.canView('CUSTOMERS')) {
+    if (user.canAccessModule('SALES_MARKETING')) {
       tiles.add(const _ConsoleTileData(
         title: 'Sales & Marketing',
         subtitle: 'B2B inquiries, leads & RFQs',
@@ -463,12 +469,112 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ));
     }
 
-    if (user.canView('TASKS')) {
+    if (user.canAccessModule('TASKS')) {
       tiles.add(const _ConsoleTileData(
         title: 'Task Manager',
         subtitle: 'Operations assignments & boards',
         icon: Icons.task_alt_rounded,
         route: '/tasks',
+        accentColor: Color(0xFF8B5CF6),
+      ));
+    }
+
+    if (user.canAccessModule('ACCOUNTS')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'Accounts & Finance',
+        subtitle: 'Invoicing, ledger & balance reports',
+        icon: Icons.account_balance_rounded,
+        route: '/accounts',
+        accentColor: Color(0xFF06B6D4),
+      ));
+    }
+
+    if (user.canAccessModule('HR')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'Human Resources',
+        subtitle: 'Staff onboarding, directory & records',
+        icon: Icons.people_alt_rounded,
+        route: '/hr',
+        accentColor: Color(0xFFEC4899),
+      ));
+    }
+
+    if (user.canAccessModule('ATTENDANCE')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'Attendance',
+        subtitle: 'Biometric punch logs & shift reports',
+        icon: Icons.access_time_rounded,
+        route: '/attendance',
+        accentColor: Color(0xFF3B82F6),
+      ));
+    }
+
+    if (user.canAccessModule('PURCHASE')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'Purchase / Procurement',
+        subtitle: 'Purchase orders & vendor RFQs',
+        icon: Icons.shopping_bag_rounded,
+        route: '/purchase/orders',
+        accentColor: Color(0xFFEAB308),
+      ));
+    }
+
+    if (user.canAccessModule('INVENTORY')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'Stores / Warehouse',
+        subtitle: 'Stock balances & material issues',
+        icon: Icons.warehouse_rounded,
+        route: '/inventory',
+        accentColor: Color(0xFF64748B),
+      ));
+    }
+
+    if (user.canAccessModule('B2B_TRADING')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'B2B Trading',
+        subtitle: 'B2B trading, enquiries & products',
+        icon: Icons.storefront_rounded,
+        route: '/crm/enquiries',
+        accentColor: Color(0xFFF97316),
+      ));
+    }
+
+    if (user.canAccessModule('MAINTENANCE')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'Maintenance',
+        subtitle: 'Service tickets & preventive jobs',
+        icon: Icons.home_repair_service_rounded,
+        route: '/my-work',
+        accentColor: Color(0xFF14B8A6),
+      ));
+    }
+
+    if (user.canAccessModule('RESEARCH_DEVELOPMENT')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'R&D / Engineering',
+        subtitle: 'Technical calculations & panel design',
+        icon: Icons.science_rounded,
+        route: '/production/specs',
+        accentColor: Color(0xFF6366F1),
+      ));
+    }
+
+    if (user.canAccessModule('ASSET_MANAGEMENT')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'Asset Management',
+        subtitle: 'Fixed assets & machine registry',
+        icon: Icons.domain_rounded,
+        route: '/inventory?view=assets',
+        accentColor: Color(0xFF84CC16),
+      ));
+    }
+
+    if (user.isAdmin || user.canAccessModule('ADMINISTRATION')) {
+      tiles.add(const _ConsoleTileData(
+        title: 'Administration Console',
+        subtitle: 'Employee approvals, user provisioning & IT',
+        icon: Icons.admin_panel_settings_rounded,
+        route: '/admin',
         accentColor: Color(0xFF8B5CF6),
       ));
     }

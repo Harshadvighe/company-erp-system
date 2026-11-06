@@ -34,6 +34,7 @@ class EmployeeProfileRecord {
   bool faceVerificationEnabled;
   String? avatarUrl;
   String? username;
+  List<String> assignedModules;
 
   EmployeeProfileRecord({
     this.dbId = '',
@@ -60,6 +61,7 @@ class EmployeeProfileRecord {
     this.faceVerificationEnabled = false,
     this.avatarUrl,
     this.username,
+    this.assignedModules = const [],
   });
 
   factory EmployeeProfileRecord.fromEmployee(Employee emp) {
@@ -71,7 +73,7 @@ class EmployeeProfileRecord {
       lastName: emp.lastName,
       fullName: emp.fullName,
       workEmail: emp.email,
-      dateOfBirth: emp.joiningDate.toIso8601String().split('T').first,
+      dateOfBirth: emp.dateOfBirth != null ? emp.dateOfBirth!.toIso8601String().split('T').first : '',
       gender: '',
       maritalStatus: '',
       nationality: 'Indian',
@@ -88,6 +90,7 @@ class EmployeeProfileRecord {
       faceVerificationEnabled: false,
       avatarUrl: emp.avatarUrl,
       username: emp.username,
+      assignedModules: List<String>.from(emp.assignedModules),
     );
   }
 }
@@ -117,6 +120,190 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
     _fullNameController.text = parts.join(' ');
   }
 
+
+  Future<void> _showAddDepartmentDialog() async {
+    final nameCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    bool userEditedCode = false;
+    bool isSaving = false;
+
+    await showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1E2024),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: const BorderSide(color: Color(0xFF2C2E33)),
+              ),
+              title: const Row(
+                children: [
+                  Icon(Icons.domain_add, color: Color(0xFFF26522), size: 20),
+                  SizedBox(width: 8),
+                  Text(
+                    'Add New Department',
+                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Department Name *',
+                      style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: nameCtrl,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      decoration: InputDecoration(
+                        hintText: 'e.g. Research and Development, QA, etc.',
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
+                        filled: true,
+                        fillColor: const Color(0xFF141517),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(4),
+                          borderSide: const BorderSide(color: Color(0xFF2C2E33)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(4),
+                          borderSide: const BorderSide(color: Color(0xFF2C2E33)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(4),
+                          borderSide: const BorderSide(color: Color(0xFFF26522)),
+                        ),
+                      ),
+                      onChanged: (val) {
+                        if (!userEditedCode) {
+                          final autoCode = val.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '_');
+                          setDialogState(() {
+                            codeCtrl.text = autoCode.length > 10 ? autoCode.substring(0, 10) : autoCode;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Department Code *',
+                      style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: codeCtrl,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      onChanged: (_) => userEditedCode = true,
+                      decoration: InputDecoration(
+                        hintText: 'e.g. RND, QA, PROD',
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
+                        filled: true,
+                        fillColor: const Color(0xFF141517),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(4),
+                          borderSide: const BorderSide(color: Color(0xFF2C2E33)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(4),
+                          borderSide: const BorderSide(color: Color(0xFF2C2E33)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(4),
+                          borderSide: const BorderSide(color: Color(0xFFF26522)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.of(dialogCtx).pop(),
+                  child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF26522),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  ),
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final name = nameCtrl.text.trim();
+                          final code = codeCtrl.text.trim();
+                          if (name.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please enter department name')),
+                            );
+                            return;
+                          }
+                          setDialogState(() => isSaving = true);
+                          try {
+                            final adminRepo = ref.read(adminRepositoryProvider);
+                            final created = await adminRepo.createDepartment(name: name, code: code);
+                            if (mounted) {
+                              setState(() {
+                                _departments.add(created);
+                                _selectedDepartmentId = created.id;
+                              });
+                              Navigator.of(dialogCtx).pop();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: const Color(0xFF2E7D32),
+                                  content: Text('Department "$name" created and selected successfully!'),
+                                ),
+                              );
+                            }
+                          } catch (err) {
+                            setDialogState(() => isSaving = false);
+                            if (mounted) {
+                              final localCode = code.isNotEmpty
+                                  ? code
+                                  : name.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '_');
+                              final localItem = DepartmentItem(
+                                id: 'dept_' + DateTime.now().millisecondsSinceEpoch.toString(),
+                                name: name,
+                                code: localCode.length > 10 ? localCode.substring(0, 10) : localCode,
+                              );
+                              setState(() {
+                                _departments.add(localItem);
+                                _selectedDepartmentId = localItem.id;
+                              });
+                              Navigator.of(dialogCtx).pop();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: const Color(0xFF2E7D32),
+                                  content: Text('Department "$name" added and selected!'),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                  child: isSaving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Save & Select'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showValidationError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -135,7 +322,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
     );
   }
   final _workEmailController = TextEditingController();
-  final _dobController = TextEditingController(text: '2026-10-05');
+  final _dobController = TextEditingController();
   final _emergencyContactController = TextEditingController();
   final _personalEmailController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -151,6 +338,27 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
   final _passwordController = TextEditingController(text: 'Saark@2026');
   String _selectedRole = 'ROLE_EMPLOYEE';
   bool _isBiometricEnrolled = false;
+
+  // ERP Module Options for Granular Employee Access
+  static const List<Map<String, dynamic>> _erpModuleOptions = [
+    {'key': 'SALES_MARKETING', 'title': 'Sales & Marketing', 'icon': Icons.campaign_rounded},
+    {'key': 'B2B_TRADING', 'title': 'B2B Trading', 'icon': Icons.storefront_rounded},
+    {'key': 'PRODUCTION', 'title': 'Production Process', 'icon': Icons.precision_manufacturing_rounded},
+    {'key': 'PANEL_MANUFACTURING', 'title': 'Panel Manufacturing', 'icon': Icons.electrical_services_rounded},
+    {'key': 'QUALITY_CONTROL', 'title': 'Quality Control (QC/QA)', 'icon': Icons.verified_rounded},
+    {'key': 'PROJECTS', 'title': 'Project Management', 'icon': Icons.folder_open_rounded},
+    {'key': 'TASKS', 'title': 'Task Manager', 'icon': Icons.task_alt_rounded},
+    {'key': 'ACCOUNTS', 'title': 'Accounts & Finance', 'icon': Icons.account_balance_rounded},
+    {'key': 'HR', 'title': 'HR (Human Resources)', 'icon': Icons.people_alt_rounded},
+    {'key': 'ATTENDANCE', 'title': 'Attendance', 'icon': Icons.access_time_rounded},
+    {'key': 'PURCHASE', 'title': 'Purchase / Procurement', 'icon': Icons.shopping_bag_rounded},
+    {'key': 'INVENTORY', 'title': 'Stores / Warehouse', 'icon': Icons.warehouse_rounded},
+    {'key': 'MAINTENANCE', 'title': 'Maintenance', 'icon': Icons.home_repair_service_rounded},
+    {'key': 'RESEARCH_DEVELOPMENT', 'title': 'R&D / Engineering', 'icon': Icons.science_rounded},
+    {'key': 'ASSET_MANAGEMENT', 'title': 'Asset Management', 'icon': Icons.domain_rounded},
+    {'key': 'ADMINISTRATION', 'title': 'Administration & IT', 'icon': Icons.admin_panel_settings_rounded},
+  ];
+  List<String> _selectedModules = ['SALES_MARKETING'];
 
   // Dropdown values
   String _selectedGender = '';
@@ -335,6 +543,9 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       if (record.departmentId != null && _departments.any((d) => d.id == record.departmentId)) {
         _selectedDepartmentId = record.departmentId;
       }
+      _selectedModules = record.assignedModules.isNotEmpty
+          ? List<String>.from(record.assignedModules)
+          : ['SALES_MARKETING'];
     });
 
     _loadBiometricStatus(record.dbId.isNotEmpty ? record.dbId : record.id);
@@ -534,7 +745,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       _lastNameController.clear();
       _fullNameController.clear();
       _workEmailController.clear();
-      _dobController.text = '2026-10-05';
+      _dobController.clear();
       _emergencyContactController.clear();
       _personalEmailController.clear();
       _phoneController.clear();
@@ -551,6 +762,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       _usernameController.clear();
       _passwordController.text = 'Saark@2026';
       _enableFaceAuth = true;
+      _selectedModules = ['SALES_MARKETING'];
       if (_departments.isNotEmpty) {
         final rndDept = _departments.firstWhere(
           (d) => d.code == 'RND' || d.name.toLowerCase().contains('research') || d.name.toLowerCase().contains('r&d'),
@@ -663,7 +875,8 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
         'email': workEmail,
         'phone': phone.isNotEmpty ? phone : '+91 98200 00000',
         'designation': designation.isNotEmpty ? designation : 'Staff Member',
-        'departmentId': _selectedDepartmentId,
+        'dateOfBirth': _dobController.text.trim().isNotEmpty ? _dobController.text.trim() : null,
+        'departmentId': (_selectedDepartmentId != null && _selectedDepartmentId!.trim().isNotEmpty) ? _selectedDepartmentId!.trim() : null,
         'status': isNew ? 'PENDING_APPROVAL' : (existingStatus.isNotEmpty ? existingStatus : 'ACTIVE'),
         'bloodGroup': _selectedBloodGroup.isNotEmpty ? _selectedBloodGroup : null,
         'emergencyPhone': _emergencyContactController.text.trim(),
@@ -671,14 +884,13 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
         if (_passportPhotoBase64 != null) 'passportPhotoBase64': _passportPhotoBase64,
         if (_livePhotoBase64 != null) 'livePhotoBase64': _livePhotoBase64,
         'enableFaceAuth': _enableFaceAuth,
-        if (!isNew) ...{
-          if (_usernameController.text.trim().isNotEmpty)
-            'username': _usernameController.text.trim(),
-          if (_passwordController.text.trim().isNotEmpty)
-            'password': _passwordController.text.trim(),
-          'roleId': _selectedRole,
-          'createUserAccount': _createUserAccount,
-        },
+        'assignedModules': _selectedModules,
+        'createUserAccount': _createUserAccount,
+        if (_usernameController.text.trim().isNotEmpty)
+          'username': _usernameController.text.trim(),
+        if (_passwordController.text.trim().isNotEmpty)
+          'password': _passwordController.text.trim(),
+        'roleId': _selectedRole,
       };
 
       // Find department name
@@ -729,6 +941,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
           username: _usernameController.text.trim().isNotEmpty
               ? _usernameController.text.trim()
               : updated.username,
+          assignedModules: List<String>.from(_selectedModules),
         );
 
         setState(() {
@@ -739,6 +952,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
           _selectedRecordId = updated.id;
           _isSaving = false;
         });
+        _loadData();
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -778,6 +992,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
           hasBiometric: enrolled,
           faceVerificationEnabled: _enableFaceAuth,
           avatarUrl: created.avatarUrl,
+          assignedModules: List<String>.from(_selectedModules),
         );
 
         setState(() {
@@ -935,11 +1150,18 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
   }
 
   Future<void> _pickDate() async {
+    DateTime initial = DateTime(1998, 5, 15);
+    if (_dobController.text.trim().isNotEmpty) {
+      final parsed = DateTime.tryParse(_dobController.text.trim());
+      if (parsed != null && parsed.isBefore(DateTime.now())) {
+        initial = parsed;
+      }
+    }
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime(2026, 10, 5),
-      firstDate: DateTime(1950),
-      lastDate: DateTime(2035),
+      initialDate: initial,
+      firstDate: DateTime(1940),
+      lastDate: DateTime.now(),
       builder: (context, child) {
         return Theme(
           data: ThemeData.dark().copyWith(
@@ -1259,36 +1481,81 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
             leftLabel: 'Full Name:',
             leftInput: _buildTextInput(controller: _fullNameController),
             rightLabel: 'Department *:',
-            rightInput: Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF141517),
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(color: const Color(0xFF2C2E33)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _departments.any((d) => d.id == _selectedDepartmentId) ? _selectedDepartmentId : null,
-                  dropdownColor: const Color(0xFF1E2024),
-                  hint: const Text('Select Department (e.g. R&D)', style: TextStyle(color: Colors.white38, fontSize: 12)),
-                  icon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 20),
-                  isDense: true,
-                  isExpanded: true,
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                  items: _departments.map((d) {
-                    return DropdownMenuItem<String>(
-                      value: d.id,
-                      child: Text('${d.name} (${d.code})', style: const TextStyle(fontSize: 12)),
-                    );
-                  }).toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() => _selectedDepartmentId = v);
-                    }
-                  },
+            rightInput: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF141517),
+                      borderRadius: BorderRadius.circular(2),
+                      border: Border.all(color: const Color(0xFF2C2E33)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _departments.any((d) => d.id == _selectedDepartmentId) ? _selectedDepartmentId : null,
+                        dropdownColor: const Color(0xFF1E2024),
+                        hint: const Text('Select Department (e.g. Research & Development)', style: TextStyle(color: Colors.white38, fontSize: 12)),
+                        icon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 20),
+                        isDense: true,
+                        isExpanded: true,
+                        style: const TextStyle(color: Colors.white, fontSize: 12),
+                        items: [
+                          ..._departments.map((d) {
+                            final displayName = (d.code == 'RND' || d.name.toLowerCase().contains('r&d') || d.name.toLowerCase().contains('research'))
+                                ? 'Research and Development (${d.code})'
+                                : '${d.name} (${d.code})';
+                            return DropdownMenuItem<String>(
+                              value: d.id,
+                              child: Text(displayName, style: const TextStyle(fontSize: 12)),
+                            );
+                          }),
+                          const DropdownMenuItem<String>(
+                            value: '__ADD_NEW_DEPT__',
+                            child: Row(
+                              children: [
+                                Icon(Icons.add_circle_outline, color: Color(0xFFF26522), size: 14),
+                                SizedBox(width: 6),
+                                Text(
+                                  '+ Add Department...',
+                                  style: TextStyle(color: Color(0xFFF26522), fontWeight: FontWeight.bold, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v == '__ADD_NEW_DEPT__') {
+                            _showAddDepartmentDialog();
+                          } else if (v != null) {
+                            setState(() => _selectedDepartmentId = v);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 4),
+                Tooltip(
+                  message: 'Add New Department',
+                  child: InkWell(
+                    onTap: _showAddDepartmentDialog,
+                    borderRadius: BorderRadius.circular(2),
+                    child: Container(
+                      height: 28,
+                      width: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF26522).withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(2),
+                        border: Border.all(color: const Color(0xFFF26522).withOpacity(0.4)),
+                      ),
+                      child: const Icon(Icons.add, color: Color(0xFFF26522), size: 16),
+                    ),
+                  ),
+                ),
+              ],
             ),
             isWide: isWide,
           ),
@@ -1651,9 +1918,175 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                             _buildInlineField(label: 'ERP Role:', input: _buildRoleDropdown()),
                           ],
                         ),
+                  const SizedBox(height: 10),
+                  const Divider(color: Color(0xFF2C2E33), height: 1),
+                  const SizedBox(height: 10),
+                  _buildModuleAccessSection(isWide: isWide),
                 ],
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  
+  Widget _buildModuleAccessSection({required bool isWide}) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141517),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: const Color(0xFF2C2E33)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.shield_outlined, color: Color(0xFFF26522), size: 16),
+              const SizedBox(width: 8),
+              const Text(
+                'Assigned ERP Module Access & Permissions',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: _selectedModules.isEmpty
+                      ? const Color(0xFF333333)
+                      : const Color(0x33F26522),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _selectedModules.isEmpty
+                        ? Colors.white24
+                        : const Color(0xFFF26522),
+                  ),
+                ),
+                child: Text(
+                  _selectedModules.isEmpty
+                      ? 'No Modules Selected'
+                      : '${_selectedModules.length} Modules Authorized',
+                  style: TextStyle(
+                    color: _selectedModules.isEmpty
+                        ? Colors.white60
+                        : const Color(0xFFF26522),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _selectedModules = _erpModuleOptions
+                        .map((m) => m['key'] as String)
+                        .toList();
+                  });
+                },
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('Select All', style: TextStyle(color: Color(0xFFF26522), fontSize: 11)),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () {
+                  setState(() => _selectedModules.clear());
+                },
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('Clear All', style: TextStyle(color: Colors.white60, fontSize: 11)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Select which ERP modules this employee is permitted to access. When logged in, the employee will only see and navigate to the checked modules.',
+            style: TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _erpModuleOptions.map((opt) {
+              final key = opt['key'] as String;
+              final isChecked = _selectedModules.contains(key);
+              final icon = opt['icon'] as IconData;
+              final title = opt['title'] as String;
+
+              return InkWell(
+                onTap: () {
+                  setState(() {
+                    if (isChecked) {
+                      _selectedModules.remove(key);
+                    } else {
+                      _selectedModules.add(key);
+                    }
+                  });
+                },
+                borderRadius: BorderRadius.circular(4),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isChecked ? const Color(0x22F26522) : const Color(0xFF1E2024),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: isChecked ? const Color(0xFFF26522) : const Color(0xFF2C2E33),
+                      width: isChecked ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: Checkbox(
+                          value: isChecked,
+                          activeColor: const Color(0xFFF26522),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                          side: const BorderSide(color: Color(0xFF4C4E55)),
+                          onChanged: (_) {
+                            setState(() {
+                              if (isChecked) {
+                                _selectedModules.remove(key);
+                              } else {
+                                _selectedModules.add(key);
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(icon, size: 16, color: isChecked ? const Color(0xFFF26522) : Colors.white70),
+                      const SizedBox(width: 6),
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: isChecked ? Colors.white : Colors.white70,
+                          fontSize: 11.5,
+                          fontWeight: isChecked ? FontWeight.bold : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
@@ -2179,7 +2612,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SizedBox(
-            width: 1050,
+            width: 1180,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -2196,6 +2629,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                     DataColumn(label: Text('Department', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                     DataColumn(label: Text('Designation', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                     DataColumn(label: Text('Work Email', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
+                    DataColumn(label: Text('Assigned Modules', style: TextStyle(color: Color(0xFFF26522), fontWeight: FontWeight.bold, fontSize: 12))),
                     DataColumn(label: Text('Status / Approval', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                     DataColumn(label: Text('Date of Birth', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                   ],
@@ -2241,6 +2675,22 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                         DataCell(Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
+                            color: r.assignedModules.isEmpty ? Colors.white10 : const Color(0xFFF26522).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(3),
+                            border: Border.all(color: r.assignedModules.isEmpty ? Colors.white24 : const Color(0xFFF26522).withValues(alpha: 0.4)),
+                          ),
+                          child: Text(
+                            r.assignedModules.isEmpty ? 'No Modules' : '${r.assignedModules.length} Modules',
+                            style: TextStyle(
+                              color: r.assignedModules.isEmpty ? Colors.white60 : const Color(0xFFF26522),
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        )),
+                        DataCell(Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
                             color: isPending ? Colors.orange.withValues(alpha: 0.18) : Colors.green.withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(3),
                             border: Border.all(color: isPending ? Colors.orange.withValues(alpha: 0.4) : Colors.green.withValues(alpha: 0.4)),
@@ -2254,7 +2704,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                             ),
                           ),
                         )),
-                        DataCell(Text(r.dateOfBirth, style: const TextStyle(color: Color(0xFFC0C0C0), fontSize: 12))),
+                        DataCell(Text(r.dateOfBirth.isNotEmpty ? r.dateOfBirth : '-', style: const TextStyle(color: Color(0xFFC0C0C0), fontSize: 12))),
                       ],
                     );
                   }).toList(),

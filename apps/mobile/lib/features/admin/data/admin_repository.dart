@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saark_erp_mobile/core/network/dio_client.dart';
@@ -12,6 +13,10 @@ class AdminUserItem {
   final String? designation;
   final String status;
   final String? departmentName;
+  final String? departmentId;
+  final String? employeeId;
+  final String? employeeCode;
+  final List<String> assignedModules;
   final List<String> roles;
   final bool faceVerificationEnabled;
   final String faceVerificationStatus;
@@ -27,6 +32,10 @@ class AdminUserItem {
     this.designation,
     required this.status,
     this.departmentName,
+    this.departmentId,
+    this.employeeId,
+    this.employeeCode,
+    this.assignedModules = const [],
     required this.roles,
     this.faceVerificationEnabled = false,
     this.faceVerificationStatus = 'NOT_ENROLLED',
@@ -45,6 +54,23 @@ class AdminUserItem {
         }
       }
     }
+
+    final emp = json['employee'] is Map ? json['employee'] as Map<String, dynamic> : null;
+    final employeeId = emp?['id']?.toString();
+    final employeeCode = emp?['employeeCode']?.toString();
+    final deptId = json['departmentId']?.toString() ?? json['department']?['id']?.toString() ?? emp?['departmentId']?.toString();
+
+    List<String> modules = [];
+    final rawModules = json['assignedModules'] ?? emp?['assignedModules'];
+    if (rawModules is List) {
+      modules = rawModules.map((e) => e.toString()).toList();
+    } else if (rawModules is String && rawModules.trim().startsWith('[')) {
+      try {
+        final decoded = jsonDecode(rawModules);
+        if (decoded is List) modules = decoded.map((e) => e.toString()).toList();
+      } catch (_) {}
+    }
+
     return AdminUserItem(
       id: json['id'] ?? '',
       username: json['username'] ?? '',
@@ -54,6 +80,10 @@ class AdminUserItem {
       designation: json['designation'],
       status: json['status'] ?? 'ACTIVE',
       departmentName: json['department']?['name'],
+      departmentId: deptId,
+      employeeId: employeeId,
+      employeeCode: employeeCode,
+      assignedModules: modules,
       roles: rolesList,
       faceVerificationEnabled: json['faceVerificationEnabled'] == true,
       faceVerificationStatus: json['faceVerificationStatus'] ?? 'NOT_ENROLLED',
@@ -447,11 +477,60 @@ class AdminRepository {
     return response.data['data'] ?? response.data;
   }
 
+  Future<Map<String, dynamic>> resendWelcomeEmail(String employeeId, {String? password}) async {
+    final response = await _dio.post('/admin/employee-requests/$employeeId/resend-email', data: {
+      if (password != null && password.isNotEmpty) 'password': password,
+    });
+    return response.data['data'] ?? response.data;
+  }
+
+  Future<Map<String, dynamic>> updateEmployeeDetails(
+    String employeeId, {
+    String? firstName,
+    String? lastName,
+    String? email,
+    String? phone,
+    String? departmentId,
+    String? designation,
+    String? status,
+    String? username,
+    String? password,
+    String? roleId,
+    List<String>? assignedModules,
+  }) async {
+    final response = await _dio.put('/admin/employee-requests/$employeeId', data: {
+      if (firstName != null) 'firstName': firstName,
+      if (lastName != null) 'lastName': lastName,
+      if (email != null) 'email': email,
+      if (phone != null) 'phone': phone,
+      if (departmentId != null) 'departmentId': departmentId,
+      if (designation != null) 'designation': designation,
+      if (status != null) 'status': status,
+      if (username != null) 'username': username,
+      if (password != null && password.isNotEmpty) 'password': password,
+      if (roleId != null) 'roleId': roleId,
+      if (assignedModules != null) 'assignedModules': assignedModules,
+    });
+    return response.data['data'] ?? response.data;
+  }
+
   Future<Map<String, dynamic>> rejectEmployeeRequest(String employeeId, {String? reason}) async {
     final response = await _dio.post('/admin/employee-requests/$employeeId/reject', data: {
       'reason': reason ?? 'Rejected by Administrator',
     });
     return response.data['data'] ?? response.data;
+  }
+
+  Future<DepartmentItem> createDepartment({required String name, String? code}) async {
+    final cleanCode = (code != null && code.trim().isNotEmpty)
+        ? code.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '_')
+        : name.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '_');
+    final response = await _dio.post('/admin/departments', data: {
+      'name': name.trim(),
+      'code': cleanCode.length > 20 ? cleanCode.substring(0, 20) : cleanCode,
+    });
+    final data = response.data['data'] ?? response.data;
+    return DepartmentItem.fromJson(data);
   }
 
   Future<List<DepartmentItem>> getDepartments() async {
