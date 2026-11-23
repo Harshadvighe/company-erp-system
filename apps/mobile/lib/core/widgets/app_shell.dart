@@ -8,6 +8,7 @@ import 'package:saark_erp_mobile/core/widgets/back_to_dashboard_button.dart';
 import 'package:saark_erp_mobile/core/widgets/saark_logo.dart';
 import 'package:saark_erp_mobile/core/biometrics/session_presence_dialog.dart';
 import 'package:saark_erp_mobile/core/network/dio_client.dart';
+import 'package:saark_erp_mobile/core/session/user_activity_tracker.dart';
 import 'package:saark_erp_mobile/core/widgets/birthday_celebration_dialog.dart';
 
 /// Opens the Enterprise Database Record Dashboard.
@@ -93,8 +94,8 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _startPresenceTimer() {
     _presenceTimer?.cancel();
-    // Check face presence every 30 minutes
-    _presenceTimer = Timer.periodic(const Duration(minutes: 30), (_) {
+    // Check face presence every 45 minutes
+    _presenceTimer = Timer.periodic(const Duration(minutes: 45), (_) {
       _triggerPresenceCheck();
     });
   }
@@ -160,7 +161,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       currentRoute: widget.currentRoute,
       onVerified: () {
         _isPresenceDialogOpen = false;
-        _startPresenceTimer(); // Reset 30-minute timer for next check
+        _startPresenceTimer(); // Reset 45-minute timer for next check
+        UserActivityTracker.recordActivity(); // Reset continuous inactivity limit
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -188,7 +190,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 children: [
                   Icon(Icons.no_accounts_rounded, color: Colors.white, size: 18),
                   SizedBox(width: 8),
-                  Text('Automatic Logout: 30-minute face presence verification failed (user not detected).'),
+                  Text('Automatic Logout: 45-minute face presence verification failed (user not detected).'),
                 ],
               ),
               backgroundColor: Colors.redAccent,

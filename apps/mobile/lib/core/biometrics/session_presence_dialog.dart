@@ -226,7 +226,7 @@ class _SessionPresenceDialogState extends ConsumerState<SessionPresenceDialog>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        '30-Minute Presence Check',
+                        '45-Minute Presence Check',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,

@@ -965,7 +965,7 @@ export class AuthService {
   }
 
   /**
-   * Periodic 30-Minute Face Presence Verification
+   * Periodic 45-Minute Face Presence Verification
    * Verifies that the authorized person is still sitting at their computer/device.
    * If verified, allows the session to continue seamlessly without navigation changes.
    */
@@ -1067,9 +1067,9 @@ export class AuthService {
       await this.auditService.log({
         userId: user.id,
         userEmail: user.email,
-        action: 'PRESENCE_VERIFIED_30MIN',
+        action: 'PRESENCE_VERIFIED_45MIN',
         module: 'AUTH',
-        details: `30-minute presence check passed for ${user.fullName} (${user.username}) at route ${dto.currentRoute || 'N/A'}. Similarity: ${(match.similarity * 100).toFixed(1)}%`,
+        details: `45-minute presence check passed for ${user.fullName} (${user.username}) at route ${dto.currentRoute || 'N/A'}. Similarity: ${(match.similarity * 100).toFixed(1)}%`,
         ipAddress,
       });
 
@@ -1085,7 +1085,7 @@ export class AuthService {
         userEmail: user.email,
         action: 'PRESENCE_CHECK_FAILED',
         module: 'AUTH',
-        details: `30-minute presence check failed (face mismatch) for ${user.fullName} at route ${dto.currentRoute || 'N/A'}. Similarity: ${(match.similarity * 100).toFixed(1)}%`,
+        details: `45-minute presence check failed (face mismatch) for ${user.fullName} at route ${dto.currentRoute || 'N/A'}. Similarity: ${(match.similarity * 100).toFixed(1)}%`,
         ipAddress,
       });
 
@@ -1425,7 +1425,7 @@ export class AuthService {
   }
 
   /**
-   * Record 30-minute user inactivity auto-logout, increment counter, and enforce 10-count lockout
+   * Record 45-minute user inactivity auto-logout, increment counter, and enforce 10-count lockout
    */
   async recordIdleTimeoutLogout(userId: string, sessionId?: string, ipAddress?: string) {
     const user = await this.prisma.user.findUnique({
@@ -1456,7 +1456,7 @@ export class AuthService {
       module: 'AUTH',
       entityType: 'USER',
       entityId: user.id,
-      details: `User ${user.fullName} (${user.username}) auto-logged out after 30 minutes of continuous inactivity. Inactivity count: ${nextCount}/10.${isLocked ? ' Maximum limit of 10 reached: ACCOUNT LOCKED. HR intervention required.' : ''}`,
+      details: `User ${user.fullName} (${user.username}) auto-logged out after 45 minutes of continuous inactivity. Inactivity count: ${nextCount}/10.${isLocked ? ' Maximum limit of 10 reached: ACCOUNT LOCKED. HR intervention required.' : ''}`,
       ipAddress,
     });
 
@@ -1474,7 +1474,7 @@ export class AuthService {
     }
 
     // Perform session termination
-    await this.logout(userId, sessionId, 'IDLE_TIMEOUT_30MIN', ipAddress);
+    await this.logout(userId, sessionId, 'IDLE_TIMEOUT_45MIN', ipAddress);
 
     return {
       success: true,

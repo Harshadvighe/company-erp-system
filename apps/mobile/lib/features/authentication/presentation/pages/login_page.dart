@@ -112,13 +112,13 @@ class _LoginPageState extends ConsumerState<LoginPage>
       if (locked || reason == 'idle_locked') {
         setState(() {
           _errorMessage =
-              'Account Locked: You have exceeded the maximum limit of 10 inactivity auto-logouts (30 continuous minutes with no user activity). Please contact HR to restore login access.';
+              'Account Locked: You have exceeded the maximum limit of 10 inactivity auto-logouts (45 continuous minutes with no user activity). Please contact HR to restore login access.';
         });
       } else if (reason == 'idle_timeout') {
         final c = count ?? '1';
         setState(() {
           _errorMessage =
-              'Session Ended: Auto-logged out after 30 continuous minutes of inactivity (Inactivity event: $c of 10). Reaching 10 will lock your account.';
+              'Session Ended: Auto-logged out after 45 continuous minutes of inactivity (Inactivity event: $c of 10). Reaching 10 will lock your account.';
         });
       }
     } catch (_) {}

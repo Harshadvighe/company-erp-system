@@ -42,7 +42,7 @@ export class AuthController {
   @Post('idle-logout')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({
-    summary: 'Record 30-minute inactivity auto-logout, increment user idle counter, and enforce 10-count lockout',
+    summary: 'Record 45-minute inactivity auto-logout, increment user idle counter, and enforce 10-count lockout',
   })
   async recordIdleLogout(@Req() req: any, @Body('sessionId') sessionId?: string) {
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
@@ -77,7 +77,7 @@ export class AuthController {
   @Post('verify-presence')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({
-    summary: 'Periodic 30-Minute Presence Verification',
+    summary: 'Periodic 45-Minute Presence Verification',
     description: 'Verifies the live face of the logged-in user to confirm presence without changing pages.',
   })
   async verifyPresence(@Req() req: any, @Body() dto: VerifyPresenceDto) {
