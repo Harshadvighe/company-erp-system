@@ -1,0 +1,398 @@
+{
+  "caseNumber": 7,
+  "description": "Case 7 - 50HP 3Pumps 1VFD Industrial Siemens Siemens-VFD 3PH 75A Star-Delta OLR YES Indicators YES",
+  "status": "pending-sheet",
+  "inputs": {
+    "A Product type": "STP",
+    "B PUMP TYPE": "Horizontal Split Case",
+    "C SWTICHGARE MAKE": "Siemens",
+    "D PANEL TYPE": "INDUSTRIAL",
+    "E VFD MAKE": "Siemens",
+    "F PUMP TYPE 3PH/1PH": "3PH",
+    "G Pump Current": 75,
+    "H Pump HP": 50,
+    "I Kilo Watt": 37.3,
+    "J Number Of Pump": 3,
+    "K Stater Type": "STARDELTA",
+    "L Number of VFD": 1,
+    "M IF MULTIVFD THEN BYPASS PROVISON NEEDED OR NOT": "NO",
+    "N OLR REQUIRMENT": "YES",
+    "O INDICTOR NEEDED OR NOT": "YES",
+    "P PANEL TYPE": "INDOOR",
+    "Q Thermal protection": "NO",
+    "R Humidity protection": "NO",
+    "AM Input wire": "5 meter"
+  },
+  "expected": null,
+  "engineSnapshot": {
+    "quantities": {
+      "S": 75,
+      "T": 75,
+      "U": "HMI",
+      "V": "HMI POWER SUPPLY",
+      "W": "HMI RELAY CARD",
+      "X": "HMI",
+      "Y": 1,
+      "Z": "FOUR POLE MCCB",
+      "AA": "FOUR POLE MCCB",
+      "AB": "HMI",
+      "AC": "NO",
+      "AD": null,
+      "AE": null,
+      "AG": 4,
+      "AH": "STARDELTA",
+      "AI": 3,
+      "AJ": 15,
+      "AK": 3,
+      "AL": 1,
+      "AM": "5 meter",
+      "AN": 27,
+      "AO": 300,
+      "AP": 2,
+      "AQ": 1,
+      "AR": 1,
+      "AS": 1,
+      "AU": 120,
+      "AV": 18,
+      "AW": 15,
+      "AX": 6,
+      "AY": 3,
+      "AZ": 3,
+      "BA": 6,
+      "BB": 3,
+      "BC": 9,
+      "BD": 12,
+      "BE": 3,
+      "BF": 1,
+      "BG": 2,
+      "BH": 4,
+      "BI": 6,
+      "BJ": 2,
+      "BK": 1,
+      "BL": 7650
+    },
+    "skus": {
+      "U": 5,
+      "V": 15,
+      "W": 17,
+      "X": "NOT REQUIRED",
+      "Y": "NOT FOUND",
+      "AA": "NOT FOUND",
+      "AB": "NOT FOUND",
+      "AD": "NOT REQUIRED",
+      "AE": "NOT REQUIRED",
+      "AG": "NOT FOUND",
+      "AI": 276,
+      "AJ": "NOT FOUND",
+      "AK": "NOT REQUIRED",
+      "AL": 276,
+      "AM": "\"359\":\"1.67\",\"360\":\"1.67\",\"361\":\"1.67\"",
+      "AN": "\"371\":\"3\",\"372\":\"3\",\"373\":\"3\"",
+      "AO": 387,
+      "AP": 421,
+      "AR": 420,
+      "AU": "\"399\":\"84\",\"398\":\"36\"",
+      "AV": "\"331\":\"6\",\"332\":\"6\",\"333\":\"6\",\"349\":\"14\"",
+      "AW": 408,
+      "AX": "\"425\":\"1\",\"426\":\"6\"",
+      "AY": 423,
+      "AZ": 441,
+      "BA": 442,
+      "BB": 443,
+      "BC": "NOT REQUIRED",
+      "BD": 449,
+      "BE": 20,
+      "BF": 475,
+      "BG": 475,
+      "BI": 427,
+      "BJ": 2345,
+      "BK": 2432
+    },
+    "labour": 7650,
+    "materialTotal": 101197.69,
+    "grandTotal": 108847.69,
+    "itemCount": 35,
+    "items": [
+      {
+        "sku": "5",
+        "name": "AIPCU  HMI CONTROLLER MULTIVFD",
+        "category": "Controller",
+        "qty": 1,
+        "unitPrice": 40000,
+        "totalPrice": 40000
+      },
+      {
+        "sku": "15",
+        "name": "AI-PCU POWER SUPPLY",
+        "category": "POWER SUPPLY",
+        "qty": 1,
+        "unitPrice": 585,
+        "totalPrice": 585
+      },
+      {
+        "sku": "17",
+        "name": "RELAY CARD FOR MANUAL PROTECTION",
+        "category": "Switch",
+        "qty": 1,
+        "unitPrice": 320,
+        "totalPrice": 320
+      },
+      {
+        "sku": "NOT FOUND",
+        "name": "VFD Siemens 50HP (Not in Master)",
+        "category": "VFD",
+        "qty": 1,
+        "unitPrice": 0,
+        "totalPrice": 0
+      },
+      {
+        "sku": "276",
+        "name": "3HP 5.5 A VFD",
+        "category": "VFD",
+        "qty": 3,
+        "unitPrice": 11024,
+        "totalPrice": 33072
+      },
+      {
+        "sku": "276",
+        "name": "3HP 5.5 A VFD",
+        "category": "VFD",
+        "qty": 1,
+        "unitPrice": 11024,
+        "totalPrice": 11024
+      },
+      {
+        "sku": "359",
+        "name": "WIRE 25 SQMM RED",
+        "category": "Wire",
+        "qty": 1.67,
+        "unitPrice": 587.5,
+        "totalPrice": 981.13
+      },
+      {
+        "sku": "360",
+        "name": "WIRE 25 SQMM YELLOW",
+        "category": "Wire",
+        "qty": 1.67,
+        "unitPrice": 587.5,
+        "totalPrice": 981.13
+      },
+      {
+        "sku": "361",
+        "name": "WIRE 25 SQMM BLUE",
+        "category": "Wire",
+        "qty": 1.67,
+        "unitPrice": 587.5,
+        "totalPrice": 981.13
+      },
+      {
+        "sku": "371",
+        "name": "WIRE 6 SQMM RED",
+        "category": "Wire",
+        "qty": 3,
+        "unitPrice": 288,
+        "totalPrice": 864
+      },
+      {
+        "sku": "372",
+        "name": "WIRE 6 SQMM YELLOW",
+        "category": "Wire",
+        "qty": 3,
+        "unitPrice": 288,
+        "totalPrice": 864
+      },
+      {
+        "sku": "373",
+        "name": "WIRE 6 SQMM BLUE",
+        "category": "Wire",
+        "qty": 3,
+        "unitPrice": 288,
+        "totalPrice": 864
+      },
+      {
+        "sku": "387",
+        "name": "WIRE 0.5 SQMM GREY",
+        "category": "Wire",
+        "qty": 300,
+        "unitPrice": 12.5,
+        "totalPrice": 3750
+      },
+      {
+        "sku": "421",
+        "name": "FAN FILTER 4\" (AIR FILTER )",
+        "category": "AIR FILTER",
+        "qty": 2,
+        "unitPrice": 32.9,
+        "totalPrice": 65.8
+      },
+      {
+        "sku": "420",
+        "name": "Exaust Fan 4\" 230VAC",
+        "category": "Fan",
+        "qty": 1,
+        "unitPrice": 370,
+        "totalPrice": 370
+      },
+      {
+        "sku": "399",
+        "name": "LUGS 6 SQMM RING COPPER",
+        "category": "Lugs",
+        "qty": 84,
+        "unitPrice": 4,
+        "totalPrice": 336
+      },
+      {
+        "sku": "398",
+        "name": "LUGS 6 SQMM PIN COPPER",
+        "category": "Lugs",
+        "qty": 36,
+        "unitPrice": 3,
+        "totalPrice": 108
+      },
+      {
+        "sku": "331",
+        "name": "CTS 16U RED",
+        "category": "Terminal",
+        "qty": 6,
+        "unitPrice": 29.4,
+        "totalPrice": 176.4
+      },
+      {
+        "sku": "332",
+        "name": "CTS 16U YELLOW",
+        "category": "Terminal",
+        "qty": 6,
+        "unitPrice": 29.4,
+        "totalPrice": 176.4
+      },
+      {
+        "sku": "333",
+        "name": "CTS 16U BLUE",
+        "category": "Terminal",
+        "qty": 6,
+        "unitPrice": 29.4,
+        "totalPrice": 176.4
+      },
+      {
+        "sku": "349",
+        "name": "CTS 4U GREY",
+        "category": "Terminal",
+        "qty": 14,
+        "unitPrice": 10.23,
+        "totalPrice": 143.22
+      },
+      {
+        "sku": "408",
+        "name": "PG 7",
+        "category": "PG Gland",
+        "qty": 15,
+        "unitPrice": 1.62,
+        "totalPrice": 24.3
+      },
+      {
+        "sku": "425",
+        "name": "CABLE TREY 25X45 BTYPE",
+        "category": "Cable Tray",
+        "qty": 1,
+        "unitPrice": 102,
+        "totalPrice": 102
+      },
+      {
+        "sku": "426",
+        "name": "CABLE TREY 45X60 BTYPE",
+        "category": "Cable Tray",
+        "qty": 6,
+        "unitPrice": 187.2,
+        "totalPrice": 1123.2
+      },
+      {
+        "sku": "423",
+        "name": "Din Rail 35X7.5",
+        "category": "Din Rail",
+        "qty": 3,
+        "unitPrice": 62.16,
+        "totalPrice": 186.48
+      },
+      {
+        "sku": "441",
+        "name": "3 Pole selector switch (TNI)",
+        "category": "Switch",
+        "qty": 3,
+        "unitPrice": 105,
+        "totalPrice": 315
+      },
+      {
+        "sku": "442",
+        "name": "NO Element",
+        "category": "Switch",
+        "qty": 6,
+        "unitPrice": 60.9,
+        "totalPrice": 365.4
+      },
+      {
+        "sku": "443",
+        "name": "NC Element",
+        "category": "Switch",
+        "qty": 3,
+        "unitPrice": 60.9,
+        "totalPrice": 182.7
+      },
+      {
+        "sku": "449",
+        "name": "ALUMINIUM PLATE 22MM",
+        "category": "Label",
+        "qty": 12,
+        "unitPrice": 9,
+        "totalPrice": 108
+      },
+      {
+        "sku": "20",
+        "name": "60amp CT With Wire (3 HOLE )",
+        "category": "CT COIL",
+        "qty": 3,
+        "unitPrice": 795,
+        "totalPrice": 2385
+      },
+      {
+        "sku": "475",
+        "name": "Door Key",
+        "category": "Key",
+        "qty": 1,
+        "unitPrice": 25,
+        "totalPrice": 25
+      },
+      {
+        "sku": "475",
+        "name": "Door Key",
+        "category": "Key",
+        "qty": 2,
+        "unitPrice": 25,
+        "totalPrice": 50
+      },
+      {
+        "sku": "427",
+        "name": "FERRULE SOFT SLEEVE 3.2 MM",
+        "category": "Ferrule",
+        "qty": 6,
+        "unitPrice": 70,
+        "totalPrice": 420
+      },
+      {
+        "sku": "2345",
+        "name": "Z CLAMP",
+        "category": "Z Clamp",
+        "qty": 2,
+        "unitPrice": 11,
+        "totalPrice": 22
+      },
+      {
+        "sku": "2432",
+        "name": "Panel Guid Sticker",
+        "category": "Panel stickers",
+        "qty": 1,
+        "unitPrice": 50,
+        "totalPrice": 50
+      }
+    ]
+  }
+}

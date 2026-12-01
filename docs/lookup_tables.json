@@ -1,0 +1,332 @@
+{
+  "wireLookup": [
+    {
+      "maxCurrent": 22,
+      "gaugeSqmm": 2.5,
+      "skus": {
+        "RED": "379",
+        "YELLOW": "380",
+        "BLUE": "381",
+        "BLACK": "382"
+      }
+    },
+    {
+      "maxCurrent": 30,
+      "gaugeSqmm": 4.0,
+      "skus": {
+        "RED": "375",
+        "YELLOW": "376",
+        "BLUE": "377",
+        "BLACK": "378"
+      }
+    },
+    {
+      "maxCurrent": 44,
+      "gaugeSqmm": 6.0,
+      "skus": {
+        "RED": "371",
+        "YELLOW": "372",
+        "BLUE": "373",
+        "BLACK": "374"
+      }
+    },
+    {
+      "maxCurrent": 55,
+      "gaugeSqmm": 10.0,
+      "skus": {
+        "RED": "367",
+        "YELLOW": "368",
+        "BLUE": "369",
+        "BLACK": "370"
+      }
+    },
+    {
+      "maxCurrent": 70,
+      "gaugeSqmm": 16.0,
+      "skus": {
+        "RED": "363",
+        "YELLOW": "364",
+        "BLUE": "365",
+        "BLACK": "366"
+      }
+    },
+    {
+      "maxCurrent": 95,
+      "gaugeSqmm": 25.0,
+      "skus": {
+        "RED": "359",
+        "YELLOW": "360",
+        "BLUE": "361",
+        "BLACK": "362"
+      }
+    },
+    {
+      "maxCurrent": 120,
+      "gaugeSqmm": 35.0,
+      "skus": {
+        "RED": "354",
+        "YELLOW": "355",
+        "BLUE": "356",
+        "BLACK": "357"
+      }
+    },
+    {
+      "maxCurrent": 150,
+      "gaugeSqmm": 50.0,
+      "skus": {
+        "RED": "350",
+        "YELLOW": "351",
+        "BLUE": "352",
+        "BLACK": "353"
+      }
+    },
+    {
+      "maxCurrent": 185,
+      "gaugeSqmm": 70.0,
+      "skus": {}
+    },
+    {
+      "maxCurrent": 230,
+      "gaugeSqmm": 95.0,
+      "skus": {}
+    },
+    {
+      "maxCurrent": 270,
+      "gaugeSqmm": 120.0,
+      "skus": {}
+    },
+    {
+      "maxCurrent": 310,
+      "gaugeSqmm": 150.0,
+      "skus": {}
+    },
+    {
+      "maxCurrent": 360,
+      "gaugeSqmm": 185.0,
+      "skus": {}
+    },
+    {
+      "maxCurrent": 430,
+      "gaugeSqmm": 240.0,
+      "skus": {}
+    },
+    {
+      "maxCurrent": 500,
+      "gaugeSqmm": 300.0,
+      "skus": {}
+    }
+  ],
+  "lugsLookup": {
+    "0.5": {
+      "single": "391",
+      "twin": "392"
+    },
+    "2.5": {
+      "single": "393",
+      "twin": "394"
+    },
+    "4.0": {
+      "single": "397",
+      "twin": "396"
+    },
+    "6.0": {
+      "single": "399",
+      "twin": "398"
+    },
+    "10.0": {
+      "single": "401",
+      "twin": "400"
+    },
+    "16.0": {
+      "single": "403",
+      "twin": "402"
+    },
+    "25.0": {
+      "single": "405",
+      "twin": "404"
+    },
+    "35.0": {
+      "single": "407",
+      "twin": "406"
+    }
+  },
+  "terminalsLookup": [
+    {
+      "maxCurrent": 41,
+      "tag": "6U",
+      "red": "340",
+      "yellow": "341",
+      "blue": "342"
+    },
+    {
+      "maxCurrent": 57,
+      "tag": "10U",
+      "red": "334",
+      "yellow": "335",
+      "blue": "336"
+    },
+    {
+      "maxCurrent": 76,
+      "tag": "16U",
+      "red": "331",
+      "yellow": "332",
+      "blue": "333"
+    },
+    {
+      "maxCurrent": 9999,
+      "tag": "CBB",
+      "red": "326",
+      "yellow": "327",
+      "blue": "328"
+    }
+  ],
+  "controlTerminal": {
+    "sku": "349",
+    "name": "Control Terminal Block CTS 4U - GREY"
+  },
+  "yellowSwitches": {
+    "4P": [
+      {
+        "rating": 16,
+        "sku": "470"
+      },
+      {
+        "rating": 25,
+        "sku": "471"
+      },
+      {
+        "rating": 32,
+        "sku": "472"
+      },
+      {
+        "rating": 40,
+        "sku": "473"
+      },
+      {
+        "rating": 63,
+        "sku": "468"
+      },
+      {
+        "rating": 100,
+        "sku": "469"
+      }
+    ],
+    "3P": [
+      {
+        "rating": 16,
+        "sku": "463"
+      },
+      {
+        "rating": 25,
+        "sku": "464"
+      },
+      {
+        "rating": 32,
+        "sku": "465"
+      },
+      {
+        "rating": 40,
+        "sku": "466"
+      },
+      {
+        "rating": 63,
+        "sku": "461"
+      },
+      {
+        "rating": 100,
+        "sku": "462"
+      }
+    ]
+  },
+  "accessories": {
+    "fan": {
+      "sku": "420",
+      "name": "Panel Exhaust Fan 4\" 230VAC",
+      "make": "A"
+    },
+    "airFilter": {
+      "sku": "421",
+      "name": "Panel Louver & Air Filter 4\"",
+      "make": "A"
+    },
+    "dinRail": {
+      "sku": "423",
+      "name": "Slotted Aluminium Din Rail 35x7.5mm (1m)",
+      "make": "A"
+    },
+    "cableTray": {
+      "ctrl25x45": {
+        "sku": "425",
+        "name": "Slotted PVC Cable Tray 25x45mm (B-Type)"
+      },
+      "dol25x60": {
+        "sku": "424",
+        "name": "Slotted PVC Cable Tray 25x60mm (B-Type)"
+      },
+      "sd45x60": {
+        "sku": "426",
+        "name": "Slotted PVC Cable Tray 45x60mm (B-Type)"
+      }
+    },
+    "ferrule": {
+      "sku": "427",
+      "name": "Printed Numerical Soft Sleeve Ferrule 3.2mm",
+      "make": "PRINT"
+    },
+    "selectorSwitch": {
+      "sku": "441",
+      "name": "3-Way Rotary Selector Switch 22.5mm",
+      "make": "TNI"
+    },
+    "noElement": {
+      "sku": "442",
+      "name": "Push Button Contact Element NO",
+      "make": "TNI"
+    },
+    "ncElement": {
+      "sku": "443",
+      "name": "Push Button Contact Element NC",
+      "make": "TNI"
+    },
+    "indicatorPlate": {
+      "sku": "449",
+      "name": "Anodized Aluminium Legend Indicator Plate 22mm",
+      "make": "Mrugesh Engravers"
+    },
+    "ctCoil": {
+      "sku": "20",
+      "name": "Current Transformer (CT) Coil 60A / 3-Hole",
+      "make": "SAARK"
+    },
+    "doorLock": {
+      "sku": "475",
+      "name": "Quarter Turn Enclosure Door Lock 20mm",
+      "make": "DOOR"
+    },
+    "doorKey": {
+      "sku": "475",
+      "name": "Universal Enclosure Door Key",
+      "make": "LOCK"
+    },
+    "zClamp": {
+      "sku": "2345",
+      "name": "Mounting Channel Z-Clamp Brackets",
+      "make": "Z CLAMP"
+    },
+    "panelGuideSticker": {
+      "sku": "2432",
+      "name": "SAARK Industrial Safety & Warning Label Set",
+      "make": "PANEL GUID STICKER"
+    },
+    "endlock": {
+      "sku": "408",
+      "name": "End Lock / Terminal Stopper CA802",
+      "make": "CONNECTWELL"
+    },
+    "controlWire": {
+      "sku": "387",
+      "name": "FRLS Copper Control Wire 0.5 sqmm - GREY",
+      "make": "POLYCAB"
+    }
+  }
+}

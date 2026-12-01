@@ -27,10 +27,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       }
 
       if (/connection_limit=\d+/.test(dbUrl)) {
-        dbUrl = dbUrl.replace(/connection_limit=\d+/, 'connection_limit=3');
+        dbUrl = dbUrl.replace(/connection_limit=\d+/, 'connection_limit=15');
       } else {
         const sep = dbUrl.includes('?') ? '&' : '?';
-        dbUrl = `${dbUrl}${sep}connection_limit=3`;
+        dbUrl = `${dbUrl}${sep}connection_limit=15`;
       }
 
       if (!dbUrl.includes('connect_timeout=')) {

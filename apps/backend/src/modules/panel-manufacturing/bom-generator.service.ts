@@ -1,13 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service';
 import { CalculationResult } from './calculation-engine.service';
 
 export interface GeneratedBOMItem {
   itemNumber: number;
   itemCategory: string;
+  category?: string;
   componentName: string;
+  itemName?: string;
   specification?: string;
   manufacturer: string;
+  make?: string;
   sku: string;
   productId?: string;
   quantity: number;
@@ -42,8 +45,78 @@ export interface GeneratedBOM {
 }
 
 @Injectable()
-export class BomGeneratorService {
+export class BomGeneratorService implements OnModuleInit {
   private readonly logger = new Logger(BomGeneratorService.name);
+
+  // In-memory product cache to eliminate 30-40s remote database roundtrips
+  private cachedProducts: any[] | null = null;
+  private cacheTimestamp: number = 0;
+  private readonly CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes TTL
+
+  async onModuleInit() {
+    this.logger.log('Pre-warming Product Master cache for fast BOM generation...');
+    this.getAllProducts().catch((err) => {
+      this.logger.warn(`Initial product cache pre-warm failed: ${err.message}`);
+    });
+  }
+
+  async getAllProducts(forceRefresh = false): Promise<any[]> {
+    const isFresh = this.cachedProducts && (Date.now() - this.cacheTimestamp < this.CACHE_TTL_MS);
+    if (!forceRefresh && isFresh) {
+      return this.cachedProducts!;
+    }
+
+    try {
+      this.logger.log('Refreshing active products from database...');
+      const products = await this.prisma.product.findMany({
+        where: { status: 'ACTIVE' },
+        include: {
+          category: true,
+          unit: true,
+          stockItems: true,
+        },
+      });
+      this.cachedProducts = products;
+      this.cacheTimestamp = Date.now();
+      this.logger.log(`Product cache ready with ${products.length} products`);
+      return products;
+    } catch (err: any) {
+      this.logger.error(`Failed to refresh product cache: ${err.message}`);
+      if (this.cachedProducts && this.cachedProducts.length > 0) {
+        return this.cachedProducts;
+      }
+      throw err;
+    }
+  }
+
+  private readonly WIRE_SKU_MAP: Record<number, { RED: string; YELLOW: string; BLUE: string; BLACK: string }> = {
+    0.5: { RED: '383', YELLOW: '384', BLUE: '385', BLACK: '386' },
+    2.5: { RED: '379', YELLOW: '380', BLUE: '381', BLACK: '382' },
+    4.0: { RED: '375', YELLOW: '376', BLUE: '377', BLACK: '378' },
+    6.0: { RED: '371', YELLOW: '372', BLUE: '373', BLACK: '374' },
+    10.0: { RED: '367', YELLOW: '368', BLUE: '369', BLACK: '370' },
+    16.0: { RED: '363', YELLOW: '364', BLUE: '365', BLACK: '366' },
+    25.0: { RED: '359', YELLOW: '360', BLUE: '361', BLACK: '362' },
+    35.0: { RED: '354', YELLOW: '355', BLUE: '356', BLACK: '357' },
+  };
+
+  private readonly LUGS_SKU_MAP: Record<number, { SINGLE: string; TWIN: string }> = {
+    0.5: { SINGLE: '391', TWIN: '392' },
+    2.5: { SINGLE: '393', TWIN: '394' },
+    4.0: { SINGLE: '397', TWIN: '396' },
+    6.0: { SINGLE: '399', TWIN: '398' },
+    10.0: { SINGLE: '401', TWIN: '400' },
+    16.0: { SINGLE: '403', TWIN: '402' },
+    25.0: { SINGLE: '405', TWIN: '404' },
+    35.0: { SINGLE: '407', TWIN: '406' },
+  };
+
+  private getTerminalSkuMap(current: number) {
+    if (current <= 41) return { RED: '340', YELLOW: '341', BLUE: '342', tag: '6U' };
+    if (current <= 57) return { RED: '334', YELLOW: '335', BLUE: '336', tag: '10U' };
+    if (current <= 76) return { RED: '331', YELLOW: '332', BLUE: '333', tag: '16U' };
+    return { RED: '326', YELLOW: '327', BLUE: '328', tag: 'CBB' };
+  }
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -194,7 +267,7 @@ export class BomGeneratorService {
       });
 
       // Spreader
-      if (p.spreader !== 'NOT REQ') {
+      if (p.spreader !== 'NOT REQ' && p.spreader !== 'NOT REQUIRED') {
         requirements.push({
           category: 'MCCB SPREADER',
           componentName: `MCCB Spreader Busbar Connector (${is4P ? '4P' : '3P'})`,
@@ -207,10 +280,92 @@ export class BomGeneratorService {
             const sub2 = (prod.subCategory2 || '').toUpperCase();
             return sub1.includes('SPREADER') && sub2.includes(is4P ? '4P' : '3P');
           },
-          exactSku: '111',
+          exactSku: is4P ? '112' : '111',
         });
       }
     }
+
+    // 6a. Main Incomer Switch (Yellow Switch when current <= 63A)
+    if (p.mainIncomerType.includes('YELLOW SWITCH')) {
+      const is4P = p.mainIncomerType.includes('FOUR');
+      const ratings = is4P
+        ? [
+            { r: 16, sku: '470' },
+            { r: 25, sku: '471' },
+            { r: 32, sku: '472' },
+            { r: 40, sku: '473' },
+            { r: 63, sku: '468' },
+            { r: 100, sku: '469' },
+          ]
+        : [
+            { r: 16, sku: '463' },
+            { r: 25, sku: '464' },
+            { r: 32, sku: '465' },
+            { r: 40, sku: '466' },
+            { r: 63, sku: '461' },
+            { r: 100, sku: '462' },
+          ];
+      const matchedSwitch = ratings.find((s) => s.r >= p.totalCurrent) || ratings[ratings.length - 1];
+      requirements.push({
+        category: 'SWITCH',
+        componentName: `Main Incomer ${p.mainIncomerType} (${matchedSwitch.r}A Door Mount)`,
+        make: 'Salzer',
+        targetRule: `Switch ${is4P ? '4P' : '3P'} >= ${p.totalCurrent}A`,
+        quantity: 1,
+        unit: 'Nos',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('SWITCH') && (prod.sku === matchedSwitch.sku),
+        exactSku: matchedSwitch.sku,
+      });
+    }
+
+    // 6b. Individual Pump MCB / MCCB Protection (Sheet 2 Col AG)
+    const is1P = (cfg.pumpPhase || '').includes('1');
+    const pumpBreakerQty = cfg.numberOfVfd !== undefined && cfg.numberOfVfd < 2
+      ? (cfg.numberOfPumps || 2) + 1
+      : (cfg.numberOfPumps || 2);
+    const pumpCurrent = p.individualPumpCurrent || 80;
+    const isPumpMccb = pumpCurrent >= 60;
+    const isSchneider = (cfg.switchgearMake || 'Schneider').toUpperCase().includes('SCHNEIDER');
+
+    let pumpBreakerSku: string | undefined = undefined;
+    let pumpBreakerRating = pumpCurrent;
+
+    if (isPumpMccb) {
+      const standardMccbRatings = [63, 80, 100, 125, 160, 200, 250];
+      pumpBreakerRating = standardMccbRatings.find((r) => r >= pumpCurrent) || pumpCurrent;
+      if (pumpBreakerRating === 80 && isSchneider) pumpBreakerSku = '29';
+    } else {
+      const standardMcbRatings = [6, 10, 16, 20, 25, 32, 40, 50, 63];
+      pumpBreakerRating = standardMcbRatings.find((r) => r >= pumpCurrent) || pumpCurrent;
+      if (is1P && pumpBreakerRating === 32 && isSchneider) {
+        pumpBreakerSku = '150'; // MCB 2P 32A C-Curve
+      }
+    }
+
+    const breakerPole = is1P ? '2P' : '3P';
+    const breakerType = isPumpMccb ? 'MCCB' : 'MCB';
+
+    requirements.push({
+      category: breakerType,
+      componentName: `Individual Pump Protection ${breakerType} ${breakerPole} (${pumpBreakerRating}A Rating)`,
+      make: cfg.switchgearMake || 'Schneider',
+      targetRule: `${breakerType} ${breakerPole} >= ${pumpBreakerRating}A`,
+      quantity: pumpBreakerQty,
+      unit: 'Nos',
+      filterFn: (prod) => {
+        const cat = (prod.category?.name || '').toUpperCase();
+        const make = (prod.make || '').toUpperCase();
+        const sub1 = (prod.subCategory1 || '').toUpperCase();
+        const sub3Rating = parseFloat((prod.subCategory3 || prod.capacity || '').replace(/[^\d.]/g, '')) || 0;
+        return (
+          cat.includes(breakerType) &&
+          make.includes((cfg.switchgearMake || 'SCHNEIDER').toUpperCase()) &&
+          sub1.includes(breakerPole) &&
+          sub3Rating >= pumpBreakerRating
+        );
+      },
+      exactSku: pumpBreakerSku,
+    });
 
     // 7. Control MCB 1P 6A
     requirements.push({
@@ -235,9 +390,24 @@ export class BomGeneratorService {
       if (p.contactorBreakdown.isDol) {
         // DOL Contactor
         const targetRating = p.contactorBreakdown.dolTargetRating || 1.2 * p.individualPumpCurrent;
+        const dolRatings = [
+          { r: 6, sku: '206' },
+          { r: 9, sku: '208' },
+          { r: 12, sku: '210' },
+          { r: 18, sku: '212' },
+          { r: 25, sku: '214' },
+          { r: 32, sku: '216' },
+          { r: 38, sku: '218' },
+          { r: 40, sku: '220' },
+          { r: 50, sku: '223' },
+          { r: 65, sku: '224' },
+          { r: 80, sku: '225' },
+          { r: 95, sku: '226' },
+        ];
+        const matchedContactor = dolRatings.find((c) => c.r >= targetRating) || { r: 95, sku: '226' };
         requirements.push({
           category: 'CONTACTOR',
-          componentName: `AC Contactor DOL (${Math.round(targetRating)}A Rating, 230V Coil)`,
+          componentName: `AC Contactor DOL (${matchedContactor.r}A Rating, 230V Coil)`,
           make: cfg.switchgearMake || 'Schneider',
           targetRule: `Contactor DOL >= ${Math.round(targetRating)}A`,
           quantity: p.contactorQty,
@@ -248,6 +418,7 @@ export class BomGeneratorService {
             const rating = parseFloat((prod.subCategory3 || prod.capacity || '').replace(/[^\d.]/g, '')) || 0;
             return cat.includes('CONTACTOR') && make.includes((cfg.switchgearMake || 'SCHNEIDER').toUpperCase()) && rating >= targetRating;
           },
+          exactSku: (cfg.switchgearMake || 'Schneider').toUpperCase().includes('SCHNEIDER') ? matchedContactor.sku : undefined,
         });
       } else {
         // Star-Delta Contactors: Main/Delta + Star
@@ -323,99 +494,107 @@ export class BomGeneratorService {
       exactSku: '20',
     });
 
-    // 11. Input Wires (Red, Yellow, Blue)
-    requirements.push({
-      category: 'WIRE',
-      componentName: `FRLS Copper Input Power Wire ${w.inputWireSqmm} - RED`,
-      make: 'POLYCAB',
-      targetRule: `Wire ${w.inputWireSqmm} Red`,
-      quantity: w.inputWireSplit.red,
-      unit: 'Meters',
-      filterFn: (prod) => {
-        const cat = (prod.category?.name || '').toUpperCase();
-        const color = (prod.subCategory1 || '').toUpperCase();
-        const sqmm = parseFloat((prod.subCategory3 || '').replace(/[^\d.]/g, '')) || 0;
-        return cat.includes('WIRE') && color.includes('RED') && sqmm === 25;
-      },
-      exactSku: '359',
-    });
-    requirements.push({
-      category: 'WIRE',
-      componentName: `FRLS Copper Input Power Wire ${w.inputWireSqmm} - YELLOW`,
-      make: 'POLYCAB',
-      targetRule: `Wire ${w.inputWireSqmm} Yellow`,
-      quantity: w.inputWireSplit.yellow,
-      unit: 'Meters',
-      filterFn: (prod) => {
-        const cat = (prod.category?.name || '').toUpperCase();
-        const color = (prod.subCategory1 || '').toUpperCase();
-        const sqmm = parseFloat((prod.subCategory3 || '').replace(/[^\d.]/g, '')) || 0;
-        return cat.includes('WIRE') && color.includes('YELLOW') && sqmm === 25;
-      },
-      exactSku: '360',
-    });
-    requirements.push({
-      category: 'WIRE',
-      componentName: `FRLS Copper Input Power Wire ${w.inputWireSqmm} - BLUE`,
-      make: 'POLYCAB',
-      targetRule: `Wire ${w.inputWireSqmm} Blue`,
-      quantity: w.inputWireSplit.blue,
-      unit: 'Meters',
-      filterFn: (prod) => {
-        const cat = (prod.category?.name || '').toUpperCase();
-        const color = (prod.subCategory1 || '').toUpperCase();
-        const sqmm = parseFloat((prod.subCategory3 || '').replace(/[^\d.]/g, '')) || 0;
-        return cat.includes('WIRE') && color.includes('BLUE') && sqmm === 25;
-      },
-      exactSku: '361',
-    });
+    // 11 & 12. Input & Output Wires (Red, Yellow, Blue, Black)
+    const is3Ph = (cfg.pumpPhase || '').includes('3');
+    const inSqmm = parseFloat(w.inputWireSqmm.replace(/[^\d.]/g, '')) || 25;
+    const outSqmm = parseFloat(w.outputWireSqmm.replace(/[^\d.]/g, '')) || inSqmm;
 
-    // 12. Output Wires (Red, Yellow, Blue)
+    const inWireSkus = this.WIRE_SKU_MAP[inSqmm] || this.WIRE_SKU_MAP[25];
+    const outWireSkus = this.WIRE_SKU_MAP[outSqmm] || this.WIRE_SKU_MAP[4] || this.WIRE_SKU_MAP[6];
+
+    // Input wire: 5m
+    const inLenPerColor = is3Ph ? Math.round((5 / 3) * 100) / 100 : 2.5;
     requirements.push({
       category: 'WIRE',
-      componentName: `FRLS Copper Output Power Wire ${w.outputWireSqmm} - RED`,
+      componentName: `FRLS Copper Input Power Wire ${inSqmm} sqmm - RED`,
       make: 'POLYCAB',
-      targetRule: `Wire ${w.outputWireSqmm} Red`,
-      quantity: w.outputWireSplit.red,
+      targetRule: `Wire ${inSqmm} Red`,
+      quantity: inLenPerColor,
       unit: 'Meters',
-      filterFn: (prod) => {
-        const cat = (prod.category?.name || '').toUpperCase();
-        const color = (prod.subCategory1 || '').toUpperCase();
-        const sqmm = parseFloat((prod.subCategory3 || '').replace(/[^\d.]/g, '')) || 0;
-        return cat.includes('WIRE') && color.includes('RED') && sqmm === 6;
-      },
-      exactSku: '371',
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === inWireSkus.RED,
+      exactSku: inWireSkus.RED,
     });
+    if (is3Ph) {
+      requirements.push({
+        category: 'WIRE',
+        componentName: `FRLS Copper Input Power Wire ${inSqmm} sqmm - YELLOW`,
+        make: 'POLYCAB',
+        targetRule: `Wire ${inSqmm} Yellow`,
+        quantity: inLenPerColor,
+        unit: 'Meters',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === inWireSkus.YELLOW,
+        exactSku: inWireSkus.YELLOW,
+      });
+      requirements.push({
+        category: 'WIRE',
+        componentName: `FRLS Copper Input Power Wire ${inSqmm} sqmm - BLUE`,
+        make: 'POLYCAB',
+        targetRule: `Wire ${inSqmm} Blue`,
+        quantity: inLenPerColor,
+        unit: 'Meters',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === inWireSkus.BLUE,
+        exactSku: inWireSkus.BLUE,
+      });
+    } else {
+      requirements.push({
+        category: 'WIRE',
+        componentName: `FRLS Copper Input Power Wire ${inSqmm} sqmm - BLACK`,
+        make: 'POLYCAB',
+        targetRule: `Wire ${inSqmm} Black`,
+        quantity: inLenPerColor,
+        unit: 'Meters',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === inWireSkus.BLACK,
+        exactSku: inWireSkus.BLACK,
+      });
+    }
+
+    // Output wire: J2 * 9 meters
+    const numP = cfg.numberOfPumps || 2;
+    const outTotLen = numP * 9;
+    const outLenPerColor = is3Ph ? outTotLen / (numP * 3) : outTotLen / (numP * 2);
     requirements.push({
       category: 'WIRE',
-      componentName: `FRLS Copper Output Power Wire ${w.outputWireSqmm} - YELLOW`,
+      componentName: `FRLS Copper Output Power Wire ${outSqmm} sqmm - RED`,
       make: 'POLYCAB',
-      targetRule: `Wire ${w.outputWireSqmm} Yellow`,
-      quantity: w.outputWireSplit.yellow,
+      targetRule: `Wire ${outSqmm} Red`,
+      quantity: outLenPerColor,
       unit: 'Meters',
-      filterFn: (prod) => {
-        const cat = (prod.category?.name || '').toUpperCase();
-        const color = (prod.subCategory1 || '').toUpperCase();
-        const sqmm = parseFloat((prod.subCategory3 || '').replace(/[^\d.]/g, '')) || 0;
-        return cat.includes('WIRE') && color.includes('YELLOW') && sqmm === 6;
-      },
-      exactSku: '372',
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === outWireSkus.RED,
+      exactSku: outWireSkus.RED,
     });
-    requirements.push({
-      category: 'WIRE',
-      componentName: `FRLS Copper Output Power Wire ${w.outputWireSqmm} - BLUE`,
-      make: 'POLYCAB',
-      targetRule: `Wire ${w.outputWireSqmm} Blue`,
-      quantity: w.outputWireSplit.blue,
-      unit: 'Meters',
-      filterFn: (prod) => {
-        const cat = (prod.category?.name || '').toUpperCase();
-        const color = (prod.subCategory1 || '').toUpperCase();
-        const sqmm = parseFloat((prod.subCategory3 || '').replace(/[^\d.]/g, '')) || 0;
-        return cat.includes('WIRE') && color.includes('BLUE') && sqmm === 6;
-      },
-      exactSku: '373',
-    });
+    if (is3Ph) {
+      requirements.push({
+        category: 'WIRE',
+        componentName: `FRLS Copper Output Power Wire ${outSqmm} sqmm - YELLOW`,
+        make: 'POLYCAB',
+        targetRule: `Wire ${outSqmm} Yellow`,
+        quantity: outLenPerColor,
+        unit: 'Meters',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === outWireSkus.YELLOW,
+        exactSku: outWireSkus.YELLOW,
+      });
+      requirements.push({
+        category: 'WIRE',
+        componentName: `FRLS Copper Output Power Wire ${outSqmm} sqmm - BLUE`,
+        make: 'POLYCAB',
+        targetRule: `Wire ${outSqmm} Blue`,
+        quantity: outLenPerColor,
+        unit: 'Meters',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === outWireSkus.BLUE,
+        exactSku: outWireSkus.BLUE,
+      });
+    } else {
+      requirements.push({
+        category: 'WIRE',
+        componentName: `FRLS Copper Output Power Wire ${outSqmm} sqmm - BLACK`,
+        make: 'POLYCAB',
+        targetRule: `Wire ${outSqmm} Black`,
+        quantity: outLenPerColor,
+        unit: 'Meters',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === outWireSkus.BLACK,
+        exactSku: outWireSkus.BLACK,
+      });
+    }
 
     // 13. Control Wire 0.5 sqmm Grey
     requirements.push({
@@ -425,77 +604,82 @@ export class BomGeneratorService {
       targetRule: 'Wire 0.5 sqmm Grey',
       quantity: w.controlWireLengthMeter,
       unit: 'Meters',
-      filterFn: (prod) => {
-        const cat = (prod.category?.name || '').toUpperCase();
-        const color = (prod.subCategory1 || '').toUpperCase();
-        const sqmm = parseFloat((prod.subCategory3 || '').replace(/[^\d.]/g, '')) || 0;
-        return cat.includes('WIRE') && color.includes('GREY') && sqmm === 0.5;
-      },
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('WIRE') && prod.sku === '387',
       exactSku: '387',
     });
 
-    // 14. Terminals (Red, Yellow, Blue, Grey)
+    // 14. Terminals
+    const termConfig = this.getTerminalSkuMap(p.individualPumpCurrent);
+    const pwrTermQty = p.effectiveStarterType === 'DOL' ? numP * 3 : numP * 6;
+    const termQtyPerColor = Math.round(pwrTermQty / 3);
     requirements.push({
       category: 'TERMINAL',
-      componentName: `Feed Through Terminal CBB - RED`,
+      componentName: `Feed Through Terminal ${termConfig.tag} - RED`,
       make: 'CONNECTWELL',
-      targetRule: 'Terminal CBB Red',
-      quantity: w.terminalPwrQtyPerColor,
+      targetRule: `Terminal ${termConfig.tag} Red`,
+      quantity: termQtyPerColor,
       unit: 'Nos',
-      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('TERMINAL') && (prod.subCategory1 || '').toUpperCase().includes('RED'),
-      exactSku: '326',
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('TERMINAL') && prod.sku === termConfig.RED,
+      exactSku: termConfig.RED,
     });
     requirements.push({
       category: 'TERMINAL',
-      componentName: `Feed Through Terminal CBB - YELLOW`,
+      componentName: `Feed Through Terminal ${termConfig.tag} - YELLOW`,
       make: 'CONNECTWELL',
-      targetRule: 'Terminal CBB Yellow',
-      quantity: w.terminalPwrQtyPerColor,
+      targetRule: `Terminal ${termConfig.tag} Yellow`,
+      quantity: termQtyPerColor,
       unit: 'Nos',
-      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('TERMINAL') && (prod.subCategory1 || '').toUpperCase().includes('YELLOW'),
-      exactSku: '327',
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('TERMINAL') && prod.sku === termConfig.YELLOW,
+      exactSku: termConfig.YELLOW,
     });
     requirements.push({
       category: 'TERMINAL',
-      componentName: `Feed Through Terminal CBB - BLUE`,
+      componentName: `Feed Through Terminal ${termConfig.tag} - BLUE`,
       make: 'CONNECTWELL',
-      targetRule: 'Terminal CBB Blue',
-      quantity: w.terminalPwrQtyPerColor,
+      targetRule: `Terminal ${termConfig.tag} Blue`,
+      quantity: termQtyPerColor,
       unit: 'Nos',
-      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('TERMINAL') && (prod.subCategory1 || '').toUpperCase().includes('BLUE'),
-      exactSku: '328',
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('TERMINAL') && prod.sku === termConfig.BLUE,
+      exactSku: termConfig.BLUE,
     });
+
+    // Control Terminals: AV4 in Sheet 2 = 10 + numP (for HMI) = 12
+    const ctrlTermQty = p.controllerType === 'HMI' ? 10 + numP : 10;
     requirements.push({
       category: 'TERMINAL',
-      componentName: `Control Terminal Block CTS 4U - GREY`,
+      componentName: 'Control Terminal Block CTS 4U - GREY',
       make: 'CONNECTWELL',
       targetRule: 'Terminal CTS 4U Grey',
-      quantity: w.terminalCtrlQty,
+      quantity: ctrlTermQty,
       unit: 'Nos',
-      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('TERMINAL') && (prod.subCategory1 || '').toUpperCase().includes('GREY'),
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('TERMINAL') && prod.sku === '349',
       exactSku: '349',
     });
 
-    // 15. Lugs (Single Ring & Twin Pin)
+    // 15. Lugs (Single Ring/Pin & Twin Pin)
+    const lugSkus = this.LUGS_SKU_MAP[outSqmm] || this.LUGS_SKU_MAP[25];
+    const totLugQty = p.contactorQty * 8;
+    const singleLugQty = Math.round(totLugQty * 0.7);
+    const twinLugQty = totLugQty - singleLugQty;
     requirements.push({
       category: 'LUGS',
-      componentName: `Copper Lugs ${w.lugsSqmm} sqmm Single Ring`,
+      componentName: `Copper Lugs ${outSqmm} sqmm Single Ring/Pin`,
       make: 'S',
-      targetRule: `Lugs ${w.lugsSqmm} sqmm Single Ring`,
-      quantity: w.lugsSingleQty,
+      targetRule: `Lugs ${outSqmm} sqmm Single`,
+      quantity: singleLugQty,
       unit: 'Nos',
-      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('LUGS') && (prod.subCategory2 || '').toUpperCase().includes('SINGLE'),
-      exactSku: '399',
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('LUGS') && prod.sku === lugSkus.SINGLE,
+      exactSku: lugSkus.SINGLE,
     });
     requirements.push({
       category: 'LUGS',
-      componentName: `Copper Lugs ${w.lugsSqmm} sqmm Twin Pin`,
+      componentName: `Copper Lugs ${outSqmm} sqmm Twin Pin`,
       make: 'S',
-      targetRule: `Lugs ${w.lugsSqmm} sqmm Twin Pin`,
-      quantity: w.lugsTwinQty,
+      targetRule: `Lugs ${outSqmm} sqmm Twin`,
+      quantity: twinLugQty,
       unit: 'Nos',
-      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('LUGS') && (prod.subCategory2 || '').toUpperCase().includes('TWIN'),
-      exactSku: '398',
+      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('LUGS') && prod.sku === lugSkus.TWIN,
+      exactSku: lugSkus.TWIN,
     });
 
     // 16. Hardware & Panel Accessories
@@ -547,27 +731,37 @@ export class BomGeneratorService {
       exactSku: '423',
     });
 
-    requirements.push({
-      category: 'CABLE TRAY',
-      componentName: 'Slotted PVC Cable Tray 25x45mm (B-Type)',
-      make: 'A',
-      targetRule: 'Cable Tray 25x45',
-      quantity: 1,
-      unit: 'Nos',
-      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('CABLE TRAY') && (prod.name || '').includes('25X45'),
-      exactSku: '425',
-    });
+    const isStarDelta = (p.effectiveStarterType || '').toUpperCase().includes('STAR');
+    const mainTraySku = isStarDelta ? '426' : '424';
+    const mainTrayDesc = isStarDelta
+      ? 'Slotted PVC Cable Tray 45x60mm (B-Type)'
+      : 'Slotted PVC Cable Tray 25x60mm (B-Type)';
 
-    requirements.push({
-      category: 'CABLE TRAY',
-      componentName: 'Slotted PVC Cable Tray 45x60mm (B-Type)',
-      make: 'A',
-      targetRule: 'Cable Tray 45x60',
-      quantity: acc.cableTrayQty,
-      unit: 'Nos',
-      filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('CABLE TRAY') && (prod.name || '').includes('45X60'),
-      exactSku: '426',
-    });
+    if (p.controllerType) {
+      requirements.push({
+        category: 'CABLE TRAY',
+        componentName: 'Slotted PVC Cable Tray 25x45mm (B-Type)',
+        make: 'A',
+        targetRule: 'Cable Tray 25x45',
+        quantity: 1,
+        unit: 'Nos',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('CABLE TRAY') && (prod.name || '').includes('25X45'),
+        exactSku: '425',
+      });
+    }
+
+    if (acc.cableTrayQty > 0) {
+      requirements.push({
+        category: 'CABLE TRAY',
+        componentName: mainTrayDesc,
+        make: 'A',
+        targetRule: isStarDelta ? 'Cable Tray 45x60' : 'Cable Tray 25x60',
+        quantity: acc.cableTrayQty,
+        unit: 'Nos',
+        filterFn: (prod) => (prod.category?.name || '').toUpperCase().includes('CABLE TRAY') && (prod.name || '').includes(isStarDelta ? '45X60' : '25X60'),
+        exactSku: mainTraySku,
+      });
+    }
 
     requirements.push({
       category: 'FERRULE',
@@ -668,15 +862,8 @@ export class BomGeneratorService {
       exactSku: '2432',
     });
 
-    // Load active products and stock items from database
-    const allProducts = await this.prisma.product.findMany({
-      where: { status: 'ACTIVE' },
-      include: {
-        category: true,
-        unit: true,
-        stockItems: true,
-      },
-    });
+    // Load active products using fast in-memory cache
+    const allProducts = await this.getAllProducts();
 
     const generatedItems: GeneratedBOMItem[] = [];
     let itemNumber = 1;
@@ -719,7 +906,7 @@ export class BomGeneratorService {
         sku = matchedProduct.sku;
         productId = matchedProduct.id;
         specification = matchedProduct.name || req.componentName;
-        unitPrice = matchedProduct.sellingPrice || matchedProduct.listPrice || 0;
+        unitPrice = matchedProduct.sellingPrice || matchedProduct.dealerPrice || matchedProduct.listPrice || 0;
         internalPrice = matchedProduct.dealerPrice || matchedProduct.purchasePrice || unitPrice * 0.7;
 
         physicalStock = matchedProduct.currentStock || 0;
@@ -743,9 +930,12 @@ export class BomGeneratorService {
       generatedItems.push({
         itemNumber: itemNumber++,
         itemCategory: req.category,
+        category: req.category,
         componentName: req.componentName,
+        itemName: req.componentName,
         specification,
         manufacturer: req.make,
+        make: req.make,
         sku,
         productId,
         quantity: req.quantity,

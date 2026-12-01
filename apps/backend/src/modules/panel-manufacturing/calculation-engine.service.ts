@@ -42,6 +42,7 @@ export interface CalculationResult {
     busbarIsolator: string;
     individualPumpMcbOrMccb: 'MCB' | 'MCCB';
     individualPumpRating: number;
+    individualPumpBreakerQty: number;
     effectiveStarterType: 'DOL' | 'STARDELTA';
     sdTimerQty: number;
     contactorQty: number;
@@ -225,6 +226,12 @@ export class CalculationEngineService {
     // 15. Individual Pump MCB or MCCB: AF7 = IF(S2>=60, "MCCB", "MCB")
     const individualPumpMcbOrMccb: 'MCB' | 'MCCB' = individualPumpCurrent >= 60 ? 'MCCB' : 'MCB';
     const individualPumpRating = Math.max(10, individualPumpCurrent);
+    const individualPumpBreakerQty =
+      controllerType === 'HMI'
+        ? vfdQty < 2
+          ? pumpQty + 1
+          : pumpQty
+        : pumpQty;
 
     // 16. Effective Starter Type: AH2
     let effectiveStarterType: 'DOL' | 'STARDELTA';
@@ -413,6 +420,7 @@ export class CalculationEngineService {
         busbarIsolator,
         individualPumpMcbOrMccb,
         individualPumpRating,
+        individualPumpBreakerQty,
         effectiveStarterType,
         sdTimerQty,
         contactorQty,
