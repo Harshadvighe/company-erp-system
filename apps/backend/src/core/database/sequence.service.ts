@@ -60,8 +60,8 @@ export class SequenceService {
   }
 
   async nextPanelCode(): Promise<string> {
-    return this.nextSafe('panel', () =>
-      this.prisma.panelSpecification.count().then((n) => `PANEL-${new Date().getFullYear()}-${String(n + 1).padStart(4, '0')}`),
+    return this.nextSafe('panel', (offset) =>
+      this.prisma.panelSpecification.count().then((n) => `PANEL-${new Date().getFullYear()}-${String(n + 1 + offset).padStart(4, '0')}`),
       (num) => this.prisma.panelSpecification.findUnique({ where: { panelCode: num } }),
     );
   }

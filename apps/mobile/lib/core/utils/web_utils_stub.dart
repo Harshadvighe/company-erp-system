@@ -14,3 +14,7 @@ void pickAndUploadWebFile({
 void downloadExcelFile(String content, String filename) {
   debugPrint('downloadExcelFile (non-web): $filename');
 }
+
+void openPrintableDocument(String htmlContent, String title) {
+  debugPrint('openPrintableDocument (non-web): $title');
+}

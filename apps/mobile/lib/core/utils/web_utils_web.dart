@@ -69,3 +69,25 @@ void downloadExcelFile(String content, String filename) {
     debugPrint('Error downloading file: $e');
   }
 }
+
+void openPrintableDocument(String htmlContent, String title) {
+  try {
+    final blob = html.Blob([htmlContent], 'text/html;charset=utf-8');
+    final url = html.Url.createObjectUrlFromBlob(blob);
+    final win = html.window.open(url, '_blank');
+    if (win == null) {
+      // In case popups are blocked, download as HTML file
+      final anchor = html.AnchorElement(href: url)
+        ..setAttribute('download', '$title.html')
+        ..style.display = 'none';
+      html.document.body?.children.add(anchor);
+      anchor.click();
+      html.document.body?.children.remove(anchor);
+    }
+    Future.delayed(const Duration(seconds: 15), () {
+      html.Url.revokeObjectUrl(url);
+    });
+  } catch (e) {
+    debugPrint('Error opening printable document: $e');
+  }
+}

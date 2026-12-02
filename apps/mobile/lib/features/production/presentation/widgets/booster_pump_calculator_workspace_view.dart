@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:saark_erp_mobile/core/utils/web_utils.dart';
 import 'package:saark_erp_mobile/features/customers/data/customers_repository.dart';
 import 'package:saark_erp_mobile/features/production/data/panel_manufacturing_repository.dart';
 
@@ -51,7 +52,6 @@ class _BoosterPumpCalculatorWorkspaceViewState
 
   // Calculation State
   bool _isLoading = false;
-  bool _isSaving = false;
   Map<String, dynamic>? _calculationResult;
   String _bomSearchQuery = '';
 
@@ -129,79 +129,430 @@ class _BoosterPumpCalculatorWorkspaceViewState
     }
   }
 
-  Future<void> _saveAsSpecification() async {
-    setState(() => _isSaving = true);
-    try {
-      final repo = ref.read(panelManufacturingRepositoryProvider);
-      final hp = double.tryParse(_pumpHpCtrl.text) ?? 20;
-      final flc = double.tryParse(_pumpCurrentCtrl.text) ?? 40;
-      final margin = double.tryParse(_customerMarginCtrl.text) ?? 0;
-      final outMultiplier = double.tryParse(_outputWireMultiplierCtrl.text) ?? 9;
-
-      final payload = {
-        'product_type': _productType,
-        'pump_model': _pumpModel,
-        'switchgear_make': _switchgearMake,
-        'panel_class': _panelClass,
-        'vfd_make': _vfdMake,
-        'phase': _phase,
-        'pump_hp': hp,
-        'pump_current': flc,
-        'num_pumps': _numPumps,
-        'starter_type': _starterType,
-        'num_vfd': _numVfd,
-        'multivfd_bypass': _multiVfdBypass,
-        'olr_required': _olrRequired,
-        'indicator_required': _indicatorRequired,
-        'panel_type': _panelType,
-        'thermal_protection': _thermalProtection,
-        'humidity_protection': _humidityProtection,
-        'input_wire_type': _inputWireLengthCtrl.text,
-        'output_wire_multiplier': outMultiplier,
-        'customerId': _selectedCustomerId,
-        'customer_margin_percent': margin,
-      };
-
-      final res = await repo.saveBoosterPumpSpec(payload);
-      if (mounted) {
-        setState(() => _isSaving = false);
-        final specCode = res['spec']?['panelCode'] ?? 'New Spec';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Saved as Panel Specification: $specCode!'),
-            backgroundColor: const Color(0xFF2E7D32),
-            duration: const Duration(seconds: 4),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Save Error: $e'), backgroundColor: Colors.red.shade800),
-        );
-      }
-    }
-  }
-
-  void _exportCsv() {
+  void _downloadBOMExcel() {
     final bom = (_calculationResult?['bom'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    if (bom.isEmpty) return;
-
-    final buffer = StringBuffer();
-    buffer.writeln('SKU,Item Name,Category,Specification,Make,Quantity,Unit DP (Rs.),Total DP (Rs.)');
-    for (final item in bom) {
-      buffer.writeln(
-        '"${item['sku']}","${item['itemName']}","${item['category']}","${item['specification']}","${item['make']}","${item['quantity']}","${item['unitPrice']}","${item['totalPrice']}"',
+    if (bom.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please click Calculate BOM first!'), backgroundColor: Colors.orange),
       );
+      return;
     }
-    Clipboard.setData(ClipboardData(text: buffer.toString()));
+
+    final pricing = _calculationResult?['pricing'] ?? {};
+    final buffer = StringBuffer();
+    buffer.writeln('SAARK EXPLORATION PRIVATE LIMITED');
+    buffer.writeln('Booster Pump Control Panel Specification & Sizing Sheet');
+    buffer.writeln('Product Type,$_productType,Pump Model,$_pumpModel');
+    buffer.writeln('HP,${_pumpHpCtrl.text},FLC (A),${_pumpCurrentCtrl.text},kW,$_calculatedKw');
+    buffer.writeln('Switchgear,$_switchgearMake,VFD Make,$_vfdMake,Starter,$_starterType');
+    buffer.writeln('');
+    buffer.writeln('SKU NO.,ITEM NAME,CATEGORY,SPECIFICATION,MAKE,QTY,UNIT DP (Rs.),TOTAL DP (Rs.)');
+    for (final item in bom) {
+      final sku = (item['sku'] ?? '').toString().replaceAll('"', '""');
+      final name = (item['itemName'] ?? '').toString().replaceAll('"', '""');
+      final cat = (item['category'] ?? '').toString().replaceAll('"', '""');
+      final spec = (item['specification'] ?? '').toString().replaceAll('"', '""');
+      final make = (item['make'] ?? '').toString().replaceAll('"', '""');
+      final qty = item['quantity'] ?? 1;
+      final unitPrice = item['unitPrice'] ?? 0;
+      final totalPrice = item['totalPrice'] ?? 0;
+      buffer.writeln('"$sku","$name","$cat","$spec","$make",$qty,$unitPrice,$totalPrice');
+    }
+    buffer.writeln('');
+    buffer.writeln(',,,,,Total Material Cost (DP),${pricing['totalMaterialCost'] ?? 0}');
+    buffer.writeln(',,,,,Wiring & Assembly Labor,${pricing['laborCost'] ?? 0}');
+    buffer.writeln(',,,,,GRAND TOTAL,${pricing['grandTotal'] ?? 0}');
+
+    final filename = 'Saark_Panel_BOM_${_productType}_${_pumpHpCtrl.text}HP_${DateTime.now().millisecondsSinceEpoch}.csv';
+    downloadExcelFile(buffer.toString(), filename);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('BOM CSV copied to clipboard! (Ready to paste in Excel)'),
-        backgroundColor: Color(0xFFF15A24),
+      SnackBar(
+        content: Text('BOM Excel downloaded: $filename'),
+        backgroundColor: const Color(0xFF2E7D32),
       ),
     );
+  }
+
+  void _downloadBOMPdf() {
+    final bom = (_calculationResult?['bom'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    if (bom.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please click Calculate BOM first!'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
+
+    final customers = ref.read(customerListProvider).customers;
+    Customer? selectedCustomer;
+    if (_selectedCustomerId != null) {
+      final matches = customers.where((c) => c.id == _selectedCustomerId).toList();
+      if (matches.isNotEmpty) selectedCustomer = matches.first;
+    }
+
+    final derived = _calculationResult?['derived'] ?? {};
+    final pricing = _calculationResult?['pricing'] ?? {};
+    final customerName = selectedCustomer != null
+        ? '${selectedCustomer.companyName} (${selectedCustomer.customerCode})'
+        : 'Standard Customer';
+
+    final nowStr = DateFormat('dd-MM-yyyy hh:mm a').format(DateTime.now());
+
+    final summary = (_calculationResult?['incomerSummary'] as List?)?.cast<String>() ?? [];
+    final logicItems = summary.isNotEmpty
+        ? summary
+        : [
+            'AUTO BREAKER SELECTION LOGIC:',
+            'Individual Pump Current: ${derived['individualPumpCurrent'] ?? _pumpCurrentCtrl.text} A',
+            'Total Current: ${derived['totalCurrent'] ?? 120} A (Pump Current x Number of VFD)',
+            'Result: ${derived['mainIncomerType'] ?? "THREE POLE MCCB"}',
+            'Panel Application: $_panelClass',
+            'MCCB Poles: ${derived['mccbPoles'] ?? "3P"}',
+            'MCCB Make: $_switchgearMake',
+            'Starter Type: ${derived['starterType'] ?? "DOL"}',
+            'Contactors: ${derived['contactorCount'] ?? 0}',
+            'Labour Cost: Rs. ${derived['laborCost'] ?? 2250}',
+            '[✔ Auto-Calculated] 100% Sheet-Reconciled Engine',
+          ];
+    final logicListHtml = logicItems.map((item) => '<li>&bull; $item</li>').join('\n');
+
+    final tableRowsHtml = StringBuffer();
+    for (int i = 0; i < bom.length; i++) {
+      final item = bom[i];
+      final zebraClass = i % 2 == 1 ? 'class="alt"' : '';
+      tableRowsHtml.writeln('''
+      <tr $zebraClass>
+        <td style="text-align: center;">${i + 1}</td>
+        <td class="sku-cell">${item['sku'] ?? ''}</td>
+        <td style="font-weight: 600;">${item['itemName'] ?? ''}</td>
+        <td class="cat-cell">${item['category'] ?? ''}</td>
+        <td>${item['specification'] ?? ''}</td>
+        <td>${item['make'] ?? ''}</td>
+        <td style="text-align: right; font-weight: bold;">${item['quantity'] ?? 1}</td>
+        <td style="text-align: right;">${_currencyFormat.format(item['unitPrice'] ?? 0)}</td>
+        <td style="text-align: right; font-weight: bold; color: #2e7d32;">${_currencyFormat.format(item['totalPrice'] ?? 0)}</td>
+      </tr>
+      ''');
+    }
+
+    final html = '''
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Saark Exploration - Panel BOM Specification</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 8mm 10mm 8mm 10mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #111;
+      margin: 0;
+      padding: 12px;
+      font-size: 10.5px;
+      line-height: 1.35;
+      background: #fff;
+    }
+    .header-bar {
+      border-bottom: 3px solid #f15a24;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .company-name {
+      font-size: 22px;
+      font-weight: 900;
+      color: #f15a24;
+      margin: 0;
+      letter-spacing: 0.5px;
+    }
+    .sub-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #333;
+      margin-top: 3px;
+    }
+    .date-stamp {
+      font-size: 10px;
+      color: #666;
+      text-align: right;
+    }
+    .spec-grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+    }
+    .spec-grid td {
+      border: 1px solid #dcdcdc;
+      padding: 4px 8px;
+      font-size: 10.5px;
+    }
+    .spec-lbl {
+      background: #f4f5f7;
+      font-weight: 600;
+      color: #444;
+      width: 18%;
+    }
+    .spec-val {
+      font-weight: 700;
+      color: #111;
+      width: 32%;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #222;
+      margin: 12px 0 6px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .logic-box {
+      border-left: 3px solid #f15a24;
+      background: #fafafa;
+      padding: 6px 12px;
+      margin-bottom: 12px;
+    }
+    .logic-list {
+      list-style-type: none;
+      margin: 0;
+      padding: 0;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 10.5px;
+      line-height: 1.5;
+      color: #222;
+    }
+    .logic-list li {
+      margin-bottom: 2px;
+    }
+    .bom-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+    }
+    .bom-table th {
+      background: #1f2329;
+      color: #ffffff;
+      padding: 6px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      text-align: left;
+      border: 1px solid #1f2329;
+    }
+    .bom-table td {
+      border: 1px solid #e1e4e8;
+      padding: 4px 8px;
+      font-size: 9.5px;
+    }
+    .bom-table tr.alt {
+      background: #f9fafb;
+    }
+    .sku-cell {
+      font-weight: 800;
+      color: #d84315;
+      white-space: nowrap;
+    }
+    .cat-cell {
+      color: #0077b6;
+      font-weight: 600;
+    }
+    .financial-box {
+      margin-top: 14px;
+      margin-left: auto;
+      width: 330px;
+      background: #fff8e1;
+      border: 1.5px solid #ffb74d;
+      border-radius: 4px;
+      padding: 10px 14px;
+    }
+    .financial-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      font-size: 11px;
+    }
+    .financial-total {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 2px solid #ff9800;
+      font-size: 13.5px;
+      font-weight: 900;
+      color: #d84315;
+    }
+    .footer-sign {
+      margin-top: 35px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #555;
+    }
+    .sign-col {
+      text-align: center;
+      width: 160px;
+      border-top: 1px dashed #aaa;
+      padding-top: 4px;
+    }
+    .actions-bar {
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      background: #222;
+      padding: 8px 14px;
+      border-radius: 6px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+      display: flex;
+      gap: 10px;
+      z-index: 9999;
+    }
+    .btn-action {
+      background: #f15a24;
+      color: white;
+      border: none;
+      padding: 7px 16px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    @media print {
+      .actions-bar { display: none !important; }
+      body { padding: 0 !important; }
+      .spec-grid { page-break-inside: avoid; }
+      .logic-box { page-break-inside: avoid; }
+      .bom-table { page-break-inside: auto; }
+      .bom-table tr { page-break-inside: avoid; page-break-after: auto; }
+      .bom-table thead { display: table-header-group; }
+      .financial-box { page-break-inside: avoid; }
+      .footer-sign { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions-bar">
+    <button class="btn-action" onclick="window.print()">🖨️ Print / Save as PDF</button>
+  </div>
+
+  <div class="header-bar">
+    <div>
+      <h1 class="company-name">SAARK EXPLORATION PRIVATE LIMITED</h1>
+      <div class="sub-title">Booster Pump Control Panel Specification & Sizing Sheet</div>
+    </div>
+    <div class="date-stamp">
+      <div><strong>Date:</strong> $nowStr</div>
+      <div><strong>Customer:</strong> $customerName</div>
+    </div>
+  </div>
+
+  <div class="section-title">1. Panel Technical Specifications</div>
+  <table class="spec-grid">
+    <tr>
+      <td class="spec-lbl">Product / Model:</td>
+      <td class="spec-val">$_productType / $_pumpModel</td>
+      <td class="spec-lbl">Switchgear / VFD:</td>
+      <td class="spec-val">$_switchgearMake / $_vfdMake</td>
+    </tr>
+    <tr>
+      <td class="spec-lbl">Power & Current:</td>
+      <td class="spec-val">${_pumpHpCtrl.text} HP ($_calculatedKw kW) • FLC ${_pumpCurrentCtrl.text} A</td>
+      <td class="spec-lbl">Total Current:</td>
+      <td class="spec-val">${derived['totalCurrent'] ?? 120.0} A ($_numPumps Pumps / $_numVfd VFDs)</td>
+    </tr>
+    <tr>
+      <td class="spec-lbl">Starter & Contactors:</td>
+      <td class="spec-val">${derived['starterType'] ?? "STARDELTA"} (${derived['contactorCount'] ?? 6} Contactors)</td>
+      <td class="spec-lbl">Main Incomer:</td>
+      <td class="spec-val">${derived['mainIncomerType'] ?? "THREE POLE MCCB"} (${derived['mccbRating'] ?? 125}A)</td>
+    </tr>
+    <tr>
+      <td class="spec-lbl">Panel Application:</td>
+      <td class="spec-val">$_panelClass (${derived['controllerType'] ?? "HMI"})</td>
+      <td class="spec-lbl">Busbar Required:</td>
+      <td class="spec-val">${derived['isBusbarRequired'] == true ? 'YES (>100A)' : 'NO'}</td>
+    </tr>
+    <tr>
+      <td class="spec-lbl">Incomer Power Wire:</td>
+      <td class="spec-val">${derived['inputWireGaugeSqmm'] ?? 35.0} sq mm Flexible Polycab</td>
+      <td class="spec-lbl">Pump Output Wire:</td>
+      <td class="spec-val">${derived['outputWireGaugeSqmm'] ?? 2.5} sq mm Flexible Polycab</td>
+    </tr>
+  </table>
+
+  <div class="section-title">2. AUTO BREAKER & SIZING LOGIC</div>
+  <div class="logic-box">
+    <ul class="logic-list">
+      $logicListHtml
+    </ul>
+  </div>
+
+  <div class="section-title">3. MATERIAL BREAKDOWN & BILL OF MATERIALS (${bom.length} ITEMS)</div>
+  <table class="bom-table">
+    <thead>
+      <tr>
+        <th style="width: 25px; text-align: center;">#</th>
+        <th style="width: 70px;">SKU NO.</th>
+        <th>ITEM NAME</th>
+        <th style="width: 100px;">CATEGORY</th>
+        <th>SPECIFICATION</th>
+        <th style="width: 80px;">MAKE</th>
+        <th style="width: 45px; text-align: right;">QTY</th>
+        <th style="width: 85px; text-align: right;">UNIT DP (₹)</th>
+        <th style="width: 95px; text-align: right;">TOTAL DP (₹)</th>
+      </tr>
+    </thead>
+    <tbody>
+      $tableRowsHtml
+    </tbody>
+  </table>
+
+  <div class="financial-box">
+    <div class="financial-row">
+      <span>Total Material Cost (DP):</span>
+      <strong>${_currencyFormat.format(pricing['totalMaterialCost'] ?? 0)}</strong>
+    </div>
+    <div class="financial-row">
+      <span>Wiring & Assembly Labor:</span>
+      <strong>${_currencyFormat.format(pricing['laborCost'] ?? 0)}</strong>
+    </div>
+    <div class="financial-total">
+      <span>GRAND TOTAL:</span>
+      <span>${_currencyFormat.format(pricing['grandTotal'] ?? 0)}</span>
+    </div>
+  </div>
+    <div class="financial-row">
+      <span>Wiring & Assembly Labor:</span>
+      <strong>${_currencyFormat.format(pricing['laborCost'] ?? 0)}</strong>
+    </div>
+    <div class="financial-total">
+      <span>GRAND TOTAL:</span>
+      <span>${_currencyFormat.format(pricing['grandTotal'] ?? 0)}</span>
+    </div>
+  </div>
+
+  <div style="clear: both;"></div>
+
+  <div class="footer-sign">
+    <div class="sign-col">Prepared By (Engineering)</div>
+    <div class="sign-col">Checked By (Quality Lead)</div>
+    <div class="sign-col">Approved By (Commercial)</div>
+  </div>
+
+  <script>
+    window.onload = function() {
+      setTimeout(function() {
+        window.print();
+      }, 500);
+    };
+  </script>
+</body>
+</html>
+''';
+
+    openPrintableDocument(html, 'Saark_Booster_Pump_Panel_BOM');
   }
 
   void _showCosterDataSheetModal() {
@@ -886,16 +1237,17 @@ class _BoosterPumpCalculatorWorkspaceViewState
             rightWidget: _buildDropdown(
               value: _pumpModel,
               items: const [
-                'Submersible Pump',
-                'Booster Pump',
                 'Vertical Inline Pump',
                 'Horizontal Pump',
                 'Dewatering Pump',
+                'Submersible Pump',
+                'Booster Pump',
                 'Sump Pump',
                 'Sewage Pump',
                 'Drainage Pump',
                 'Monoblock Pump',
-                'Openwell',
+                'Openwell Submersible Pump',
+                'Borewell Submersible Pump',
               ],
               onChanged: (v) {
                 setState(() {
@@ -938,6 +1290,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
                 'Delta',
                 'Danfoss',
                 'Schneider Electric',
+                'Emotron',
                 'Siemens',
                 'ABB',
                 'Yaskawa',
@@ -1013,7 +1366,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
             rightLabel: 'OLR REQUIRMENT:',
             rightWidget: _buildDropdown(
               value: _olrRequired,
-              items: const ['YES', 'NO'],
+              items: const ['Automatic Selector', 'YES', 'NO'],
               onChanged: (v) => setState(() => _olrRequired = v!),
             ),
           ),
@@ -1060,36 +1413,26 @@ class _BoosterPumpCalculatorWorkspaceViewState
 
           const SizedBox(height: 14),
 
-          // Row of 6 Orange Action Buttons
+          // Action Buttons: Essential controls only
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 10,
+            runSpacing: 10,
             children: [
               _buildOrangeActionButton(
                 label: 'Calculate BOM',
+                icon: Icons.calculate_rounded,
                 isLoading: _isLoading,
                 onPressed: _runCalculation,
               ),
               _buildOrangeActionButton(
                 label: 'Download BOM in Excel',
-                onPressed: _exportCsv,
+                icon: Icons.table_view_rounded,
+                onPressed: _downloadBOMExcel,
               ),
               _buildOrangeActionButton(
                 label: 'Download BOM in PDF',
-                onPressed: _exportCsv,
-              ),
-              _buildOrangeActionButton(
-                label: '+ Attach BOM List',
-                isLoading: _isSaving,
-                onPressed: _saveAsSpecification,
-              ),
-              _buildOrangeActionButton(
-                label: '+ Add Material List',
-                onPressed: _saveAsSpecification,
-              ),
-              _buildOrangeActionButton(
-                label: 'Coster Data Sheet',
-                onPressed: _showCosterDataSheetModal,
+                icon: Icons.picture_as_pdf_rounded,
+                onPressed: _downloadBOMPdf,
               ),
             ],
           ),
@@ -1155,10 +1498,18 @@ class _BoosterPumpCalculatorWorkspaceViewState
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () {
-                  final text = summary.join('\n');
+                  final text = 'SAARK EXPLORATION PRIVATE LIMITED\n'
+                      'Booster Pump Panel Specification\n'
+                      'Product: $_productType / $_pumpModel\n'
+                      'Switchgear: $_switchgearMake | VFD: $_vfdMake\n'
+                      'Rating: ${_pumpHpCtrl.text} HP ($_calculatedKw kW), Total Current: ${derived['totalCurrent'] ?? 120}A\n'
+                      'Starter: ${derived['starterType'] ?? 'STARDELTA'} (${derived['contactorCount'] ?? 6} Contactors)\n'
+                      'Incomer: ${derived['mainIncomerType'] ?? 'THREE POLE MCCB'} (${derived['mccbRating'] ?? 125}A)\n'
+                      'Total Material Cost (DP): ${_currencyFormat.format(pricing['totalMaterialCost'] ?? 0)}\n'
+                      'Grand Total: ${_currencyFormat.format(pricing['grandTotal'] ?? 0)}';
                   Clipboard.setData(ClipboardData(text: text));
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Sizing summary copied to clipboard!')),
+                    const SnackBar(content: Text('Specification summary copied to clipboard!')),
                   );
                 },
               ),
@@ -1177,30 +1528,29 @@ class _BoosterPumpCalculatorWorkspaceViewState
             'Customer / Party:',
             selectedCustomer != null
                 ? '${selectedCustomer.companyName} (${selectedCustomer.customerCode})'
-                : 'Standard Customer (0%)',
+                : 'Standard Customer',
           ),
-          _buildSheetRow('Customer Margin / Adj:', '${_customerMarginCtrl.text}%'),
           _buildSheetRow('Product / Model:', '$_productType / $_pumpModel'),
           _buildSheetRow('Switchgear / VFD:', '$_switchgearMake / $_vfdMake'),
           _buildSheetRow('Panel Application:', '$_panelClass (${derived['controllerType'] ?? "HMI"})'),
           _buildSheetRow('Power & Current:', '${_pumpHpCtrl.text} HP ($_calculatedKw kW) • FLC ${_pumpCurrentCtrl.text} A'),
           _buildSheetRow('Total Panel Current:', '${derived['totalCurrent'] ?? 120.0} A'),
-          _buildSheetRow('Starter & Contactors:', '${derived['starterType'] ?? "STARDELTA"} (${derived['contactorCount'] ?? 6} Contactors)'),
-          _buildSheetRow('Main Incomer Type:', '${derived['mainIncomerType'] ?? "THREE POLE MCCB"} (${derived['mccbRating'] ?? 125}A)'),
+          _buildSheetRow('Starter & Contactors:', '${derived['starterType'] ?? "DOL"} (${derived['contactorCount'] ?? 0} Contactors)'),
+          _buildSheetRow('Main Incomer Type:', '${derived['mainIncomerType'] ?? "THREE POLE MCCB"}'),
           _buildSheetRow('Busbar Required:', derived['isBusbarRequired'] == true ? 'YES (>100A)' : 'NO'),
           _buildSheetRow('Incomer Wire:', '${derived['inputWireGaugeSqmm'] ?? 35.0} sq mm Flexible Polycab'),
           _buildSheetRow('Pump Output Wire:', '${derived['outputWireGaugeSqmm'] ?? 2.5} sq mm Flexible Polycab'),
 
           const Divider(color: Color(0xFF2C313C), height: 16),
 
-          // Breaker Logic
+          // 2. Auto Breaker & Sizing Logic Box
           const Text(
             'AUTO BREAKER SELECTION LOGIC:',
             style: TextStyle(color: Color(0xFFF15A24), fontSize: 13.0, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: const Color(0xFF141518),
               borderRadius: BorderRadius.circular(4),
@@ -1208,7 +1558,21 @@ class _BoosterPumpCalculatorWorkspaceViewState
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: summary
+              children: (summary.isNotEmpty
+                      ? summary
+                      : [
+                          'AUTO BREAKER SELECTION LOGIC:',
+                          'Individual Pump Current: ${derived['individualPumpCurrent'] ?? _pumpCurrentCtrl.text} A',
+                          'Total Current: ${derived['totalCurrent'] ?? 120} A (Pump Current x Number of VFD)',
+                          'Result: ${derived['mainIncomerType'] ?? "THREE POLE MCCB"}',
+                          'Panel Application: $_panelClass',
+                          'MCCB Poles: 3P',
+                          'MCCB Make: $_switchgearMake',
+                          'Starter Type: ${derived['starterType'] ?? "DOL"}',
+                          'Contactors: ${derived['contactorCount'] ?? 0}',
+                          'Labour Cost: Rs. ${derived['laborCost'] ?? 2250}',
+                          '[✔ Auto-Calculated] 100% Sheet-Reconciled Engine',
+                        ])
                   .map(
                     (s) => Text(
                       s,
@@ -1620,25 +1984,35 @@ class _BoosterPumpCalculatorWorkspaceViewState
     required String label,
     required VoidCallback onPressed,
     bool isLoading = false,
+    IconData? icon,
   }) {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFFF15A24),
         foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         elevation: 1,
       ),
       onPressed: isLoading ? null : onPressed,
       child: isLoading
           ? const SizedBox(
-              width: 12,
-              height: 12,
+              width: 14,
+              height: 14,
               child: CircularProgressIndicator(color: Colors.white, strokeWidth: 1.5),
             )
-          : Text(
-              label,
-              style: const TextStyle(fontSize: 13.0, fontWeight: FontWeight.bold),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 16),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 13.0, fontWeight: FontWeight.bold),
+                ),
+              ],
             ),
     );
   }

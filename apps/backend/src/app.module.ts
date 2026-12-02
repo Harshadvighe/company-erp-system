@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DatabaseModule } from './core/database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -25,15 +26,18 @@ import { B2bTradingModule } from './modules/b2b-trading/b2b-trading.module';
 import { AttendanceModule } from './modules/attendance/attendance-sync.module';
 import { NpdModule } from './modules/npd/npd.module';
 import { GovernanceModule } from './modules/governance/governance.module';
+import { MaterialsModule } from './modules/materials/materials.module';
 
 @Module({
   imports: [
+    DatabaseModule,
     BiometricsModule,
     AuthModule,
     AdminModule,
     CustomersModule,
     VendorsModule,
     ProductsModule,
+    MaterialsModule,
     CrmModule,
     SalesModule,
     PanelManufacturingModule,
@@ -57,4 +61,3 @@ import { GovernanceModule } from './modules/governance/governance.module';
   ],
 })
 export class AppModule {}
-

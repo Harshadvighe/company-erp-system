@@ -35,6 +35,19 @@ export class AuditService {
     }
   }
 
+  async recordAction(data: any) {
+    return this.log({
+      userId: data.actor?.id || data.userId,
+      userEmail: data.actor?.email || data.userEmail,
+      action: data.action || 'ACTION',
+      module: data.module || 'MATERIALS',
+      entityType: data.entityType || data.entity,
+      entityId: data.entityId,
+      details: typeof data.details === 'object' ? JSON.stringify(data.details) : data.details,
+      ipAddress: data.actor?.ip || data.ipAddress,
+    });
+  }
+
   async getRecentLogs(limit = 50) {
     return this.prisma.auditLog.findMany({
       orderBy: { timestamp: 'desc' },
