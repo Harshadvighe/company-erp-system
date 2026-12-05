@@ -30,7 +30,7 @@ if not exist "node_modules\@nestjs\core" (
 )
 
 :: Verify dist build
-if not exist "dist\src\main.js" (
+if not exist "dist\main.js" (
     echo [INFO] Backend build not found. Building now...
     call npx prisma generate
     call npm run build
@@ -47,7 +47,7 @@ echo [Localhost Web App]: http://localhost:3000
 echo [Swagger Docs]:      http://localhost:3000/api/docs
 echo ========================================================
 
-"!NODE_CMD!" dist/src/main.js
+"!NODE_CMD!" dist/main.js
 if !errorlevel! neq 0 (
     echo.
     echo [ERROR] Server exited with an error code: !errorlevel!

@@ -39,6 +39,18 @@ class PanelManufacturingRepository {
     return data as Map<String, dynamic>;
   }
 
+  Future<List<Map<String, dynamic>>> getBoosterPumpControllers() async {
+    final response = await _dio.get('/panel-manufacturing/booster-pump/controllers');
+    final data = response.data;
+    if (data is Map && data.containsKey('data')) {
+      return (data['data'] as List).cast<Map<String, dynamic>>();
+    }
+    if (data is List) {
+      return data.cast<Map<String, dynamic>>();
+    }
+    return [];
+  }
+
   Future<Map<String, dynamic>> calculateBoosterPump(Map<String, dynamic> input) async {
     final response = await _dio.post('/panel-manufacturing/booster-pump/calculate', data: input);
     final data = response.data;

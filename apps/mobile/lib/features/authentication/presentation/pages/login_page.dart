@@ -53,11 +53,10 @@ class _LoginPageState extends ConsumerState<LoginPage>
   late Animation<Offset> _slideAnimation;
   late Animation<double> _scaleAnimation;
 
-  // ── Running Status & Cyber Motion Controllers ──
+  // ── Running Status & Motion Controllers ──
   late AnimationController _pulseController;
   late Animation<double> _floatAnimation;
   late Animation<double> _glowAnimation;
-  late AnimationController _scanController;
 
   @override
   void initState() {
@@ -90,11 +89,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
     _glowAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
-
-    _scanController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3000),
-    )..repeat();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkRouteQueryParams();
@@ -135,7 +129,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
     _passwordController.dispose();
     _fadeController.dispose();
     _pulseController.dispose();
-    _scanController.dispose();
     super.dispose();
   }
 
@@ -387,39 +380,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 ),
               ),
 
-              // 3. Cyber Scanning Laser Beam (smooth 60fps Positioned.fill Align)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _scanController,
-                    builder: (context, _) {
-                      return Align(
-                        alignment: Alignment(0.0, -1.2 + 2.4 * _scanController.value),
-                        child: Container(
-                          height: 80,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                const Color(0xFFF15A24).withValues(alpha: 0.05),
-                                const Color(0xFFF15A24).withValues(alpha: 0.22),
-                                Colors.white.withValues(alpha: 0.55),
-                                const Color(0xFFFF7A00).withValues(alpha: 0.22),
-                                Colors.transparent,
-                              ],
-                              stops: const [0.0, 0.25, 0.47, 0.5, 0.53, 1.0],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-
-              // 4. Foreground Content with Animated "Running Status" Elements
+              // 3. Foreground Content with Animated "Running Status" Elements
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

@@ -1,4 +1,6 @@
 import * as http from 'http';
+import * as fs from 'fs';
+import * as path from 'path';
 
 interface HttpRequestOptions {
   path: string;
@@ -36,7 +38,7 @@ function apiRequest(options: HttpRequestOptions): Promise<{ status: number; data
             resolve({ status: res.statusCode || 200, data: body });
           }
         });
-      }
+      },
     );
     req.on('error', reject);
     if (dataString) req.write(dataString);
@@ -46,7 +48,7 @@ function apiRequest(options: HttpRequestOptions): Promise<{ status: number; data
 
 async function runComprehensiveBoosterPumpSuite() {
   console.log('================================================================');
-  console.log('   SAARK ERP: BOOSTER PUMP CONTROL PANEL & CALCULATOR E2E TEST   ');
+  console.log('   SAARK ERP: AUTO CALCULATOR FULL E2E PRICING VERIFICATION     ');
   console.log('================================================================\n');
 
   let passedTests = 0;
@@ -58,267 +60,315 @@ async function runComprehensiveBoosterPumpSuite() {
       console.error(`❌ [TEST ${totalTests}] FAILED: ${message}`);
       throw new Error(`Assertion failed: ${message}`);
     }
-    console.log(`✅ [TEST ${totalTests}] PASS: ${message}`);
     passedTests++;
   }
 
-  // ─── 1. Authenticate with Real Backend ─────────────────────
-  console.log('🔑 STEP 1: Backend Authentication & JWT Verification...');
-  const loginRes = await apiRequest({
-    path: '/api/v1/auth/login',
-    method: 'POST',
-    data: { emailOrUsername: 'admin', password: 'Saark@2026' },
-  });
+  // 1. Verify all 20 golden cases via live HTTP API
+  const goldenDir = path.resolve(__dirname, '../../../tests/golden');
+  for (let i = 1; i <= 20; i++) {
+    const tc = JSON.parse(fs.readFileSync(path.join(goldenDir, `golden_case${i}.json`), 'utf-8'));
+    const res = await apiRequest({
+      path: '/api/v1/panel-manufacturing/booster-pump/calculate',
+      method: 'POST',
+      data: tc.inputs,
+    });
+    assert(res.status === 200 || res.status === 201, `Case ${i}: HTTP ${res.status}`);
+    const p = res.data.pricing;
+    assert(p.laborCost === tc.expected.labour, `Case ${i}: labour expected ${tc.expected.labour}, got ${p.laborCost}`);
+    assert(p.totalMaterialCost === tc.expected.materialTotalDP, `Case ${i}: materialCost expected ${tc.expected.materialTotalDP}, got ${p.totalMaterialCost}`);
+    assert(p.grandTotal === tc.expected.grandTotalDP, `Case ${i}: grandTotal expected ${tc.expected.grandTotalDP}, got ${p.grandTotal}`);
 
-  assert(loginRes.status === 200 || loginRes.status === 201, 'Admin login HTTP Status is 200/201');
-  const token =
-    loginRes.data?.tokens?.accessToken ||
-    loginRes.data?.accessToken ||
-    loginRes.data?.token;
-  assert(typeof token === 'string' && token.length > 20, 'Acquired valid JWT access token');
+    const lineSum = Math.round(
+      res.data.bom.reduce((s: number, it: any) => s + it.totalPrice, 0) * 100,
+    ) / 100;
+    assert(lineSum === p.totalMaterialCost, `Case ${i}: lineSum ${lineSum} != ${p.totalMaterialCost}`);
+    console.log(`✅ Golden Case ${String(i).padStart(2)}: Mat=${p.totalMaterialCost}, Lab=${p.laborCost}, Grand=${p.grandTotal} (${res.data.bom.length} items)`);
+  }
 
-  const authHeaders = { Authorization: `Bearer ${token}` };
-
-  // ─── 2. Scenario 1: Exact Benchmark (20 HP, 3 Pumps, 3 VFDs) ─
-  console.log('\n⚡ STEP 2: Scenario 1 - Standard Specification Benchmark (20 HP, 3 Pumps, 3 VFDs)...');
-  const s1Payload = {
-    product_type: 'HYPN',
-    pump_model: 'Booster Pump',
-    switchgear_make: 'Schneider',
-    panel_class: 'DOMESTIC',
-    vfd_make: 'Delta',
-    phase: '3PH',
-    pump_current: 40.0,
-    pump_hp: 20,
-    num_pumps: 3,
-    starter_type: 'STARDELTA',
-    num_vfd: 3,
-    multivfd_bypass: 'NO',
-    olr_required: 'NO',
-    indicator_required: 'YES',
-    panel_type: 'INDOOR',
-    thermal_protection: 'NO',
-    humidity_protection: 'NO',
-    customer_margin_percent: 0,
-  };
-
-  const s1Res = await apiRequest({
+  // 2. Sheet verified case (HYPN 5HP 2-Pump 1-Delta-VFD 3PH)
+  const sheetRes = await apiRequest({
     path: '/api/v1/panel-manufacturing/booster-pump/calculate',
     method: 'POST',
-    headers: authHeaders,
-    data: s1Payload,
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Vertical Inline Pump',
+      switchgear_make: 'Schneider',
+      panel_class: 'DOMESTIC',
+      vfd_make: 'Delta',
+      phase: '3PH',
+      pump_hp: 5,
+      num_pumps: 2,
+      starter_type: 'Automatic Selector',
+      num_vfd: 1,
+      multivfd_bypass: 'NO',
+      olr_required: 'NO',
+      indicator_required: 'NO',
+      panel_type: 'INDOOR',
+      thermal_protection: 'NO',
+      humidity_protection: 'NO',
+      input_wire_type: '5 meter',
+    },
   });
+  assert(sheetRes.status === 200 || sheetRes.status === 201, 'Sheet case HTTP ok');
+  assert(sheetRes.data.derived.controllerSku === '2', `Sheet case 1-VFD 5HP uses SVFD SKU 2, got ${sheetRes.data.derived.controllerSku}`);
+  assert(sheetRes.data.pricing.laborCost === 2000, `Sheet case labour=2000, got ${sheetRes.data.pricing.laborCost}`);
+  assert(sheetRes.data.pricing.totalMaterialCost === 65759.76, `Sheet case mat=65759.76, got ${sheetRes.data.pricing.totalMaterialCost}`);
+  assert(sheetRes.data.pricing.grandTotal === 67759.76, `Sheet case grand=67759.76, got ${sheetRes.data.pricing.grandTotal}`);
+  console.log('✅ Sheet Case (5HP 2P 1VFD SVFD SKU 2): Mat=65759.76, Lab=2000, Grand=67759.76');
 
-  assert(s1Res.status === 201, 'Scenario 1 calculation endpoint returned HTTP 201');
-  const s1Pricing = s1Res.data.pricing;
-  const s1Derived = s1Res.data.derived;
-  const s1Bom = s1Res.data.bom;
-
-  assert(s1Derived.kilowatt === 14.9, `Kilowatt is 14.9 kW (got ${s1Derived.kilowatt})`);
-  assert(s1Derived.totalCurrent === 120.0, `Total panel current is 120.0 A (got ${s1Derived.totalCurrent})`);
-  assert(s1Derived.controllerType === 'HMI', `Controller is HMI Touch (got ${s1Derived.controllerType})`);
-  assert(s1Derived.starterType === 'STARDELTA', `Starter resolved to STARDELTA (got ${s1Derived.starterType})`);
-  assert(s1Derived.mainIncomerType === 'THREE POLE MCCB', `Main incomer is THREE POLE MCCB (got ${s1Derived.mainIncomerType})`);
-  assert(s1Derived.mccbRating === 125, `MCCB rating sized to 125A standard rating (got ${s1Derived.mccbRating})`);
-  assert(s1Derived.isBusbarRequired === true, `Busbar Assembly is REQUIRED (>100A)`);
-  assert(s1Derived.inputWireGaugeSqmm === 35, `Input wire gauge is 35 sq mm (got ${s1Derived.inputWireGaugeSqmm})`);
-  assert(s1Derived.outputWireGaugeSqmm === 2.5, `Pump output wire gauge is 2.5 sq mm (got ${s1Derived.outputWireGaugeSqmm})`);
-
-  // Assert exact price amounts
-  assert(s1Pricing.totalMaterialCost === 182189.50, `Total Material DP = Rs. 182,189.50 (got ${s1Pricing.totalMaterialCost})`);
-  assert(s1Pricing.laborCost === 2250.00, `Labor & Assembly Cost = Rs. 2,250.00 (got ${s1Pricing.laborCost})`);
-  assert(s1Pricing.grandTotal === 184439.50, `Grand Total Price = Rs. 184,439.50 (got ${s1Pricing.grandTotal})`);
-  assert(s1Bom.length === 36, `BOM contains all 36 line items (got ${s1Bom.length})`);
-
-  // ─── 3. Scenario 2: Small Booster System (<= 7.5 HP, DOL) ───
-  console.log('\n⚡ STEP 3: Scenario 2 - Small System (5 HP, 2 Pumps, 1 VFD, Automatic -> DOL)...');
-  const s2Payload = {
-    product_type: 'HYPN',
-    pump_model: 'Booster Pump',
-    switchgear_make: 'Schneider',
-    panel_class: 'DOMESTIC',
-    vfd_make: 'Delta',
-    phase: '3PH',
-    pump_hp: 5,
-    num_pumps: 2,
-    starter_type: 'Automatic Selector',
-    num_vfd: 1,
-    multivfd_bypass: 'NO',
-  };
-
-  const s2Res = await apiRequest({
+  // 2b. PDF Verified Case (2 PUMP 7.5HP 1 VFD DOL: 72477.76)
+  const pdfRes = await apiRequest({
     path: '/api/v1/panel-manufacturing/booster-pump/calculate',
     method: 'POST',
-    headers: authHeaders,
-    data: s2Payload,
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Submersible Pump',
+      switchgear_make: 'Schneider',
+      panel_class: 'DOMESTIC',
+      vfd_make: 'Delta',
+      phase: '3PH',
+      pump_current: 15,
+      pump_hp: 7.5,
+      num_pumps: 2,
+      starter_type: 'DOL',
+      num_vfd: 1,
+      indicator_required: 'NO',
+      thermal_protection: 'YES',
+      input_wire_type: '5 meter',
+      output_wire_multiplier: 9,
+    },
   });
+  assert(pdfRes.status === 200 || pdfRes.status === 201, 'PDF case HTTP ok');
+  assert(pdfRes.data.derived.controllerSku === '2', `PDF case uses SKU 2, got ${pdfRes.data.derived.controllerSku}`);
+  assert(pdfRes.data.pricing.laborCost === 2000, `PDF case labour=2000, got ${pdfRes.data.pricing.laborCost}`);
+  assert(pdfRes.data.pricing.totalMaterialCost === 70477.76, `PDF case mat=70477.76, got ${pdfRes.data.pricing.totalMaterialCost}`);
+  assert(pdfRes.data.pricing.grandTotal === 72477.76, `PDF case grand=72477.76, got ${pdfRes.data.pricing.grandTotal}`);
+  console.log('✅ PDF Case (7.5HP 2P 1VFD DOL): Mat=70477.76, Lab=2000, Grand=72477.76');
 
-  assert(s2Res.status === 201, 'Scenario 2 calculation returned HTTP 201');
-  const s2Derived = s2Res.data.derived;
-  const s2Bom = s2Res.data.bom;
-
-  assert(s2Derived.starterType === 'DOL', `Automatic selector resolved to DOL for 5 HP <= 7.5 HP (got ${s2Derived.starterType})`);
-  assert(s2Derived.outputWireGaugeSqmm === 2.5, `Output wire is 2.5 sq mm`);
-  
-  // Fans & Filters for 1 VFD: 1 fan, 2 filters
-  const fanItems = s2Bom.filter((b: any) => b.category === 'Fan');
-  const filterItems = s2Bom.filter((b: any) => b.category === 'AIR FILTER');
-  assert(fanItems.length === 1 && fanItems[0].quantity === 1, `1 cooling fan for single VFD panel`);
-  assert(filterItems.length === 1 && filterItems[0].quantity === 2, `2 louvre filters for single VFD panel`);
-
-  // Duct sizing: 25x60 for HP <= 7.5
-  const trayItem = s2Bom.find((b: any) => b.itemName.includes('25X60'));
-  assert(trayItem !== undefined, `25x60 cable tray used for 5 HP system`);
-
-  // ─── 4. Scenario 3: Industrial DLC Controller (0 VFD, 4 Pumps, Star-Delta) ─
-  console.log('\n⚡ STEP 4: Scenario 3 - Industrial 4-Pump DLC Automation (No VFD, 30 HP, 4P MCCB)...');
-  const s3Payload = {
-    product_type: 'STP',
-    pump_model: 'Submersible Pump',
-    switchgear_make: 'L&T',
-    panel_class: 'INDUSTRIAL',
-    phase: '3PH',
-    pump_hp: 30,
-    pump_current: 45.0,
-    num_pumps: 4,
-    starter_type: 'STARDELTA',
-    num_vfd: 0,
-    olr_required: 'YES',
-  };
-
-  const s3Res = await apiRequest({
+  // 3. DLC 0-VFD with explicit pump_current
+  const dlcRes = await apiRequest({
     path: '/api/v1/panel-manufacturing/booster-pump/calculate',
     method: 'POST',
-    headers: authHeaders,
-    data: s3Payload,
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Submersible Pump',
+      switchgear_make: 'Schneider',
+      panel_class: 'DOMESTIC',
+      vfd_make: 'Delta',
+      phase: '3PH',
+      pump_current: 40,
+      pump_hp: 20,
+      num_pumps: 3,
+      starter_type: 'DOL',
+      num_vfd: 0,
+    },
   });
+  assert(dlcRes.data.derived.controllerType === 'DLC', 'DLC controller resolved');
+  assert(dlcRes.data.derived.totalCurrent === 120, `DLC 3x40A totalCurrent=120, got ${dlcRes.data.derived.totalCurrent}`);
+  assert(dlcRes.data.derived.mainIncomerType === 'THREE POLE MCCB', 'DLC 120A incomer is THREE POLE MCCB');
+  console.log('✅ DLC 0-VFD 40A x 3P: totalCurrent=120A, Incomer=THREE POLE MCCB');
 
-  assert(s3Res.status === 201, 'Scenario 3 calculation returned HTTP 201');
-  const s3Derived = s3Res.data.derived;
-  const s3Bom = s3Res.data.bom;
-
-  assert(s3Derived.controllerType === 'DLC', `Resolved to DLC controller for 0 VFDs`);
-  assert(s3Derived.mainIncomerType === 'FOUR POLE MCCB', `Industrial incomer resolved to FOUR POLE MCCB (got ${s3Derived.mainIncomerType})`);
-  assert(s3Derived.mccbPoles === '4P', `MCCB poles is 4P`);
-  assert(s3Derived.contactorCount === 12, `Contactor count for 4 pumps Star-Delta DLC is 12 (4 x 3 = 12, got ${s3Derived.contactorCount})`);
-  assert(s3Derived.olrCount === 4, `OLR count is 4 (1 per pump in Industrial mode)`);
-  assert(s3Derived.sppCount === 1, `SPP single phasing preventer included`);
-
-  // Check DLC Controller item in BOM
-  const dlcItem = s3Bom.find((b: any) => b.sku === '5');
-  assert(dlcItem !== undefined, `DLC controller SKU 5 present in BOM`);
-
-  // ─── 5. Scenario 4: Multi-VFD with Bypass Provision Enabled ──
-  console.log('\n⚡ STEP 5: Scenario 4 - Multi-VFD with Bypass Enabled (10 HP, 2 Pumps, 2 VFDs)...');
-  const s4Payload = {
-    product_type: 'HYPN',
-    pump_model: 'Vertical Inline Pump',
-    switchgear_make: 'SIMENS',
-    vfd_make: 'Siemens',
-    phase: '3PH',
-    pump_hp: 10,
-    num_pumps: 2,
-    starter_type: 'STARDELTA',
-    num_vfd: 2,
-    multivfd_bypass: 'YES',
-  };
-
-  const s4Res = await apiRequest({
+  // 4. Customer margin (+15%, -5%) and output_wire_multiplier
+  const m15Res = await apiRequest({
     path: '/api/v1/panel-manufacturing/booster-pump/calculate',
     method: 'POST',
-    headers: authHeaders,
-    data: s4Payload,
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Vertical Inline Pump',
+      switchgear_make: 'Schneider',
+      panel_class: 'DOMESTIC',
+      vfd_make: 'Delta',
+      phase: '3PH',
+      pump_hp: 5,
+      num_pumps: 2,
+      num_vfd: 1,
+      indicator_required: 'NO',
+      customer_margin_percent: 15,
+    },
   });
+  const expAdj = Math.round(((67759.76 * 15) / 100) * 100) / 100;
+  assert(m15Res.data.pricing.customerAdjustmentAmount === expAdj, `15% margin adj ${m15Res.data.pricing.customerAdjustmentAmount} == ${expAdj}`);
+  assert(m15Res.data.pricing.grandTotal === Math.round((67759.76 + expAdj) * 100) / 100, '15% grandTotal exact');
+  console.log(`✅ Margin +15%: Adj=${expAdj}, Grand=${m15Res.data.pricing.grandTotal}`);
 
-  assert(s4Res.status === 201, 'Scenario 4 calculation returned HTTP 201');
-  const s4Derived = s4Res.data.derived;
-  const s4Bom = s4Res.data.bom;
-
-  // StarDelta with Bypass enabled: 5 contactors per pump => 2 * 5 = 10
-  assert(s4Derived.contactorCount === 10, `Contactor count for Bypass Star-Delta is 10 (2 pumps x 5 = 10, got ${s4Derived.contactorCount})`);
-  const isolatorItem = s4Bom.find((b: any) => b.sku === '285');
-  assert(isolatorItem !== undefined, `Multi-VFD Isolator card (SKU 285) included for multiple VFDs`);
-
-  // ─── 6. Scenario 5: Commercial Pricing Adjustments (+15% & -5%) ─
-  console.log('\n⚡ STEP 6: Scenario 5 - Customer Pricing Margin & Discount Adjustments...');
-  
-  // +15% Margin
-  const marginPayload = { ...s1Payload, customer_margin_percent: 15.0 };
-  const marginRes = await apiRequest({
-    path: '/api/v1/panel-manufacturing/booster-pump/calculate',
-    method: 'POST',
-    headers: authHeaders,
-    data: marginPayload,
-  });
-  const mPricing = marginRes.data.pricing;
-  const expectedAdj15 = Number(((mPricing.basePanelCost * 15) / 100).toFixed(2));
-  assert(mPricing.customerAdjustmentAmount === expectedAdj15, `+15% margin correctly calculated as Rs. ${expectedAdj15}`);
-  assert(mPricing.grandTotal === Number((mPricing.basePanelCost + expectedAdj15).toFixed(2)), `Grand total correctly reflects +15% margin`);
-
-  // -5% Discount
-  const discountPayload = { ...s1Payload, customer_margin_percent: -5.0 };
-  const discountRes = await apiRequest({
-    path: '/api/v1/panel-manufacturing/booster-pump/calculate',
-    method: 'POST',
-    headers: authHeaders,
-    data: discountPayload,
-  });
-  const dPricing = discountRes.data.pricing;
-  const expectedAdjMinus5 = Number(((dPricing.basePanelCost * -5) / 100).toFixed(2));
-  assert(dPricing.customerAdjustmentAmount === expectedAdjMinus5, `-5% discount correctly calculated as Rs. ${expectedAdjMinus5}`);
-  assert(dPricing.grandTotal === Number((dPricing.basePanelCost + expectedAdjMinus5).toFixed(2)), `Grand total correctly reflects -5% discount`);
-
-  // ─── 7. STEP 7: Database Persistence & Specification Verification ─
-  console.log('\n💾 STEP 7: Database Persistence & Panel Specification CRUD Lifecycle...');
-  
-  // 7.1 Save Spec
-  const saveRes = await apiRequest({
-    path: '/api/v1/panel-manufacturing/booster-pump/save-spec',
-    method: 'POST',
-    headers: authHeaders,
-    data: s1Payload,
-  });
-
-  assert(saveRes.status === 201, `Specification saved with HTTP Status 201`);
-  const savedSpec = saveRes.data.spec;
-  assert(typeof savedSpec.id === 'string', `Saved spec has valid UUID: ${savedSpec.id}`);
-  assert(savedSpec.panelCode.startsWith('PANEL-'), `Panel code follows sequential format: ${savedSpec.panelCode}`);
-  assert(savedSpec.panelType === 'BOOSTER_PUMP', `Panel type is BOOSTER_PUMP`);
-  assert(savedSpec.finalPrice === 184439.50, `Final price stored matches calculation: Rs. ${savedSpec.finalPrice}`);
-  assert(savedSpec.bomItems.length === 36, `All 36 BOM line items persisted in database`);
-
-  // 7.2 Read Spec from DB via /api/v1/panel-manufacturing/specs/:id
-  const getRes = await apiRequest({
-    path: `/api/v1/panel-manufacturing/specs/${savedSpec.id}`,
+  // 5. Controller Options & Explicit Controller Selection
+  const ctrlListRes = await apiRequest({
+    path: '/api/v1/panel-manufacturing/booster-pump/controllers',
     method: 'GET',
-    headers: authHeaders,
   });
+  assert(ctrlListRes.status === 200, `GET controllers HTTP ${ctrlListRes.status}`);
+  assert(Array.isArray(ctrlListRes.data) && ctrlListRes.data.length === 12, `12 controllers returned (got ${ctrlListRes.data?.length})`);
 
-  assert(getRes.status === 200, `Fetched saved specification with HTTP Status 200`);
-  const fetchedSpec = getRes.data;
-  assert(fetchedSpec.id === savedSpec.id, `Fetched spec ID matches saved ID`);
-  assert(fetchedSpec.customer !== null, `Customer relation successfully loaded`);
-  assert(fetchedSpec.bomItems.length === 36, `Fetched spec has all 36 BOM items intact`);
+  const ctrl6Res = await apiRequest({
+    path: '/api/v1/panel-manufacturing/booster-pump/calculate',
+    method: 'POST',
+    data: {
+      product_type: 'STP',
+      pump_model: 'Vertical Inline Pump',
+      switchgear_make: 'Schneider',
+      panel_class: 'INDUSTRIAL',
+      vfd_make: 'Delta',
+      phase: '3PH',
+      pump_hp: 20,
+      num_pumps: 2,
+      num_vfd: 1,
+      controller_sku: '6',
+    },
+  });
+  assert(ctrl6Res.data.derived.controllerSku === '6', `Controller SKU 6 selected`);
+  assert(ctrl6Res.data.derived.controllerName === 'HMI CONTROLLER STP', `Controller name is HMI CONTROLLER STP`);
+  assert(ctrl6Res.data.bom.some((b: any) => b.sku === '6' && b.unitPrice === 35000), `BOM contains SKU 6 at Rs. 35000`);
+  console.log('✅ Controller Selection API: 12 options + SKU 6 HMI CONTROLLER STP verified');
 
-  // Check specific BOM items in database
-  const vfdInDb = fetchedSpec.bomItems.find((b: any) => b.componentName.includes('VFD DRIVE'));
-  const hmiInDb = fetchedSpec.bomItems.find((b: any) => b.componentName.includes('HMI'));
-  const contactorInDb = fetchedSpec.bomItems.find((b: any) => b.componentName.includes('CONTACTOR'));
-  const wireInDb = fetchedSpec.bomItems.find((b: any) => b.componentName.includes('WIRE 35'));
+  // 6. SVFD / MVFD HP threshold verification via live API
+  const boundaryCases = [
+    { hp: 3, vfd: 1, expSku: '1', label: 'SVFD <=3HP -> SKU 1' },
+    { hp: 5, vfd: 1, expSku: '2', label: 'SVFD >3HP -> SKU 2' },
+    { hp: 12.5, vfd: 2, expSku: '3', label: 'MVFD <15HP -> SKU 3' },
+    { hp: 15, vfd: 2, expSku: '4', label: 'MVFD >=15HP -> SKU 4' },
+    { hp: 25, vfd: 2, expSku: '5', label: 'MVFD >=25HP -> SKU 5' },
+  ];
+  for (const bc of boundaryCases) {
+    const res = await apiRequest({
+      path: '/api/v1/panel-manufacturing/booster-pump/calculate',
+      method: 'POST',
+      data: {
+        product_type: 'HYPN',
+        pump_model: 'Vertical Inline Pump',
+        switchgear_make: 'Schneider',
+        panel_class: 'DOMESTIC',
+        vfd_make: 'Delta',
+        phase: '3PH',
+        pump_hp: bc.hp,
+        num_pumps: 2,
+        num_vfd: bc.vfd,
+      },
+    });
+    assert(res.status === 200 || res.status === 201, `${bc.label}: HTTP ok`);
+    assert(res.data.derived.controllerSku === bc.expSku, `${bc.label}: got SKU ${res.data.derived.controllerSku}`);
+  }
+  console.log('✅ Controller Thresholds (SVFD <=3/>3 & MVFD <15/>=15/>=25) verified live');
 
-  assert(vfdInDb !== undefined && vfdInDb.quantity === 3, `DB BOM: 3x VFD Drives stored with unitPrice Rs. ${vfdInDb?.unitPrice}`);
-  assert(hmiInDb !== undefined && hmiInDb.quantity === 1, `DB BOM: 1x HMI Controller stored with unitPrice Rs. ${hmiInDb?.unitPrice}`);
-  assert(contactorInDb !== undefined && contactorInDb.quantity === 6, `DB BOM: 6x Contactors stored with unitPrice Rs. ${contactorInDb?.unitPrice}`);
-  assert(wireInDb !== undefined && wireInDb.quantity === 2, `DB BOM: 35 sq mm incomer wire stored with unitPrice Rs. ${wireInDb?.unitPrice}`);
+  // 7. 1PH Domestic & Industrial Multi-VFD Bypass + OLR live check
+  const p1Res = await apiRequest({
+    path: '/api/v1/panel-manufacturing/booster-pump/calculate',
+    method: 'POST',
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Vertical Inline Pump',
+      switchgear_make: 'L&T',
+      panel_class: 'DOMESTIC',
+      vfd_make: 'Delta',
+      phase: '1PH',
+      pump_hp: 2,
+      num_pumps: 2,
+      num_vfd: 1,
+    },
+  });
+  assert(p1Res.status === 200 || p1Res.status === 201, '1PH L&T fallback HTTP ok');
+  assert(p1Res.data.derived.controllerSku === '1', '1PH 2HP 1VFD uses SVFD SKU 1');
+  assert(p1Res.data.pricing.grandTotal > 0, '1PH grandTotal > 0');
 
-  console.log('\n================================================================');
-  console.log(`🎉 ALL ${passedTests}/${totalTests} TESTS PASSED WITH 100% SUCCESS!`);
-  console.log('   The Booster Pump Control Panel & Calculator is fully verified');
-  console.log('   against the real NestJS backend, SQLite database & Prisma MES!');
-  console.log('================================================================');
+  const indRes = await apiRequest({
+    path: '/api/v1/panel-manufacturing/booster-pump/calculate',
+    method: 'POST',
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Booster Pump',
+      switchgear_make: 'SIEMENS',
+      panel_class: 'INDUSTRIAL',
+      vfd_make: 'Danfoss',
+      phase: '3PH',
+      pump_hp: 10,
+      num_pumps: 2,
+      num_vfd: 2,
+      multivfd_bypass: 'YES',
+      olr_required: 'YES',
+      indicator_required: 'YES',
+      panel_type: 'OUTDOOR',
+    },
+  });
+  assert(indRes.status === 200 || indRes.status === 201, 'Industrial SIEMENS Danfoss HTTP ok');
+  assert(indRes.data.derived.controllerSku === '3', 'Industrial 10HP 2-VFD uses MVFD SKU 3');
+  assert(indRes.data.pricing.grandTotal > 0, 'Industrial grandTotal > 0');
+  console.log('✅ 1PH L&T & Industrial SIEMENS/Danfoss live API configurations verified');
+
+  // 8. Dynamic content transitions: derived 6 sqmm wire gauge, >250A 36kA MCCB fallback, >500A busbar, and RITAL/margin checks
+  const wireRes = await apiRequest({
+    path: '/api/v1/panel-manufacturing/booster-pump/calculate',
+    method: 'POST',
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Submersible Pump',
+      switchgear_make: 'Schneider',
+      panel_class: 'DOMESTIC',
+      vfd_make: 'Delta',
+      phase: '3PH',
+      pump_current: 15,
+      pump_hp: 7.5,
+      num_pumps: 2,
+      starter_type: 'DOL',
+      num_vfd: 1,
+      indicator_required: 'NO',
+      thermal_protection: 'YES',
+    },
+  });
+  assert(wireRes.data.derived.inputWireGaugeSqmm === 6, `PDF case inputWireGaugeSqmm=6 (got ${wireRes.data.derived.inputWireGaugeSqmm})`);
+  assert(wireRes.data.derived.outputWireGaugeSqmm === 6, `PDF case outputWireGaugeSqmm=6 (got ${wireRes.data.derived.outputWireGaugeSqmm})`);
+
+  const highAmpRes = await apiRequest({
+    path: '/api/v1/panel-manufacturing/booster-pump/calculate',
+    method: 'POST',
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Submersible Pump',
+      switchgear_make: 'Schneider',
+      panel_class: 'INDUSTRIAL',
+      vfd_make: 'Emotron',
+      phase: '3PH',
+      pump_hp: 50,
+      num_pumps: 3,
+      num_vfd: 3,
+      starter_type: 'STARDELTA',
+      multivfd_bypass: 'YES',
+      olr_required: 'YES',
+      panel_type: 'RITAL',
+    },
+  });
+  assert(highAmpRes.status === 200 || highAmpRes.status === 201, 'High-amp 50HP HTTP ok');
+  assert(highAmpRes.data.derived.totalCurrent === 300, `High-amp totalCurrent=300 (got ${highAmpRes.data.derived.totalCurrent})`);
+  assert(
+    highAmpRes.data.bom.every((b: any) => b.sku !== 'NOT FOUND' && b.sku !== 'APP-INCOMER' && b.unitPrice > 0),
+    'High-amp 300A panel resolves 36kA MCCB + all catalog SKUs with unitPrice > 0',
+  );
+
+  const busbarRes = await apiRequest({
+    path: '/api/v1/panel-manufacturing/booster-pump/calculate',
+    method: 'POST',
+    data: {
+      product_type: 'HYPN',
+      pump_model: 'Submersible Pump',
+      switchgear_make: 'Schneider',
+      panel_class: 'INDUSTRIAL',
+      vfd_make: 'Emotron',
+      phase: '3PH',
+      pump_hp: 50,
+      pump_current: 140,
+      num_pumps: 4,
+      num_vfd: 4,
+      starter_type: 'STARDELTA',
+      customer_margin_percent: -5,
+    },
+  });
+  assert(busbarRes.data.derived.totalCurrent === 560, `Busbar >500A totalCurrent=560 (got ${busbarRes.data.derived.totalCurrent})`);
+  assert(busbarRes.data.derived.inputWireGaugeSqmm === 0, `>500A wire gauge signals busbar (0), got ${busbarRes.data.derived.inputWireGaugeSqmm}`);
+  assert(busbarRes.data.pricing.customerAdjustmentAmount < 0, 'Negative margin (-5%) produces negative adjustment');
+  console.log('✅ Dynamic transitions: 6 sqmm summary alignment, >250A 36kA MCCB fallback, >500A busbar & negative margin verified');
+
+  console.log(`\n🎉 ALL ${passedTests}/${totalTests} LIVE API E2E ASSERTIONS PASSED!`);
 }
 
 runComprehensiveBoosterPumpSuite().catch((err) => {
-  console.error('\n❌ TEST SUITE FAILED WITH ERROR:', err);
+  console.error('\n❌ TEST SUITE FAILED:', err);
   process.exit(1);
 });

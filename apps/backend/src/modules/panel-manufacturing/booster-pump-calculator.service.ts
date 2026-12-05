@@ -48,6 +48,8 @@ export interface BoosterPumpInputDto {
   humidity_protection?: string; // YES, NO (default: NO)
   input_wire_type?: string; // e.g. "5 meter"
   output_wire_multiplier?: number; // default: 9
+  controller_sku?: string; // 'AUTO' or explicit controller SKU ('1'..'12')
+  controller_type?: string; // 'HMI' | 'DLC'
   customerId?: string;
   customer_margin_percent?: number; // default: 0
 }
@@ -72,6 +74,8 @@ export interface BoosterPumpCalculationResult {
     totalCurrent: number;
     starterType: string;
     controllerType: 'HMI' | 'DLC';
+    controllerSku: string;
+    controllerName: string;
     powerSupply: string;
     mainIncomerType: string;
     mccbRating?: number;
@@ -107,7 +111,24 @@ export class BoosterPumpCalculatorService {
     private readonly sequenceService: SequenceService,
     private readonly calculationEngine: CalculationEngineService,
     private readonly bomGenerator: BomGeneratorService,
-  ) {}
+  ) { }
+
+  getControllerOptions() {
+    return (materialMasterSnapshot as any[])
+      .filter((it) => String(it.category || '').trim().toUpperCase() === 'CONTROLLER')
+      .map((it) => {
+        const sub1 = String(it.subCategory1 || '').trim().toUpperCase();
+        const name = String(it.itemName || '').trim();
+        const family = (sub1.includes('DLC') || name.toUpperCase().includes('DLC')) ? 'DLC' : 'HMI';
+        return {
+          sku: String(it.sku || '').trim(),
+          name,
+          family,
+          description: String(it.subCategory2 || '').trim(),
+          dp: Number(it.dp) || 0,
+        };
+      });
+  }
 
   // ─── MAIN CALCULATION ENGINE ────────────────────────────────
   async calculate(input: BoosterPumpInputDto): Promise<BoosterPumpCalculationResult> {
@@ -115,7 +136,7 @@ export class BoosterPumpCalculatorService {
     const customerMargin = Number(input.customer_margin_percent || raw.customerMargin) || 0;
 
     // Execute pure, authoritative Google Sheet calculation engine (< 5ms in-memory)
-    const res = calculateBOM(input, materialMasterSnapshot, { includeMainIncomer: true });
+    const res = calculateBOM(input, materialMasterSnapshot, { includeMainIncomer: true, debug: true });
     const q = res.quantities;
 
     // Map generated BOM to CalculatedBOMItem format expected by frontend
@@ -136,7 +157,7 @@ export class BoosterPumpCalculatorService {
     const laborCost = res.labour;
     const basePanelCost = res.grandTotal;
     const customerAdjustmentPercent = customerMargin;
-    const customerAdjustmentAmount = Math.round((basePanelCost * customerAdjustmentPercent) / 100);
+    const customerAdjustmentAmount = Math.round(((basePanelCost * customerAdjustmentPercent) / 100) * 100) / 100;
     const grandTotal = Math.round((basePanelCost + customerAdjustmentAmount) * 100) / 100;
 
     const panelClass = (input.panel_class || raw.panel_class || raw.panelCategory || raw.panelType || 'DOMESTIC').toUpperCase();
@@ -144,10 +165,15 @@ export class BoosterPumpCalculatorService {
     const isMccb = String(q['Z'] || '').toUpperCase().includes('MCCB');
 
     // Clean, 100% sheet-reconciled sizing logic (NO invented lines, NO neutral protection MCB, NO breaking capacity)
+    const warnings = (res as any).debug?.warnings || [];
+    const inter = (res as any).debug?.intermediateValues || {};
+    const controllerSku = String(inter.controllerSku || res.skus?.['U'] || '');
+    const controllerName = String(inter.controllerName || q['U'] || '');
     const incomerSummary = [
       'AUTO BREAKER SELECTION LOGIC:',
+      `Controller Selected: ${q['U']} — ${controllerName} (SKU ${controllerSku})`,
       `Individual Pump Current: ${q['S']} A`,
-      `Total Current: ${q['T']} A (Pump Current x Number of VFD)`,
+      `Total Current: ${q['T']} A (${Number(q['Y']) > 0 ? 'Pump Current x Number of VFD' : 'Pump Current x Number of Pumps'})`,
       `Result: ${q['Z']}`,
       `Panel Application: ${panelClass}`,
       `Spreader: ${q['AA']}`,
@@ -157,6 +183,7 @@ export class BoosterPumpCalculatorService {
       `Starter Type: ${q['AH']}`,
       `Contactors Required: ${q['AJ']}`,
       `Labour Cost: Rs. ${res.labour}`,
+      ...warnings.map((w: string) => `[!] ${w}`),
       '[✔ Auto-Calculated] 100% Sheet-Reconciled Engine',
     ];
 
@@ -167,6 +194,8 @@ export class BoosterPumpCalculatorService {
       totalCurrent: q['T'],
       starterType: q['AH'],
       controllerType: (q['U'] === 'HMI' ? 'HMI' : 'DLC') as 'HMI' | 'DLC',
+      controllerSku,
+      controllerName,
       powerSupply: q['V'],
       mainIncomerType: q['Z'],
       mccbRating: q['T'],
@@ -177,8 +206,12 @@ export class BoosterPumpCalculatorService {
       olrCount: q['AK'] || 0,
       sppCount: q['AL'] || 0,
       timerCount: q['AI'] || 0,
-      inputWireGaugeSqmm: parseFloat(String((res as any).debug?.intermediateValues?.inputWireSqmm || '').replace(/[^\d.]/g, '')) || 25,
-      outputWireGaugeSqmm: parseFloat(String((res as any).debug?.intermediateValues?.outputWireSqmm || '').replace(/[^\d.]/g, '')) || 25,
+      inputWireGaugeSqmm: String((res as any).debug?.intermediateValues?.inputWireSqmm || '').toLowerCase().includes('busbar')
+        ? 0
+        : parseFloat(String((res as any).debug?.intermediateValues?.inputWireSqmm || '').replace(/[^\d.]/g, '')) || 6,
+      outputWireGaugeSqmm: String((res as any).debug?.intermediateValues?.outputWireSqmm || '').toLowerCase().includes('busbar')
+        ? 0
+        : parseFloat(String((res as any).debug?.intermediateValues?.outputWireSqmm || '').replace(/[^\d.]/g, '')) || 6,
       laborCost: res.labour,
     };
 

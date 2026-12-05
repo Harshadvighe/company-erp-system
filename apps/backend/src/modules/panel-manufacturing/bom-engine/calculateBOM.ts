@@ -114,6 +114,17 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   const thermalQ = getIn('Q Thermal protection', ['thermalProtection', 'thermal_protection'], 'NO').toUpperCase();
   const humidityR = getIn('R Humidity protection', ['humidityProtection', 'humidity_protection'], 'NO').toUpperCase();
   const wireInAm = getIn('AM Input wire', ['inputWireType', 'input_wire_type'], '5 meter');
+  const controllerSkuInput = getIn('controller_sku', ['controllerSku', 'controller_selection', 'controllerSelection'], '').toUpperCase();
+  const controllerTypeInput = getIn('controller_type', ['controllerType'], '').toUpperCase();
+
+  const explicitCtrlSku =
+    controllerSkuInput && controllerSkuInput !== 'AUTO' ? controllerSkuInput : '';
+  const explicitCtrlItem = explicitCtrlSku
+    ? master.find((it) => (
+        it.category?.trim().toUpperCase() === 'CONTROLLER' &&
+        String(it.sku || '').trim().toUpperCase() === explicitCtrlSku
+      )) || null
+    : null;
 
   // Row 7 Make & Sizing Constants
   const makes = {
@@ -133,7 +144,7 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     BB7: 'TNI',
     BD7: 'Mrugesh Engravers',
     BE7: 'SAARK',
-    BG7: '20',
+    BG7: '25',
     AJ7: 'M7',
     AJ9: 'NC',
     Z7: '25KA',
@@ -148,11 +159,20 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   // Col S: Individual pump current
   const S = hasG ? pumpCurrentG : (isInlineOrBooster ? hp * 1.5 : hp * 2.0);
 
-  // Col T: Total current (= G * L when current provided, else H * factor * J)
-  const T = hasG ? pumpCurrentG * vfdL : (isInlineOrBooster ? hp * 1.5 * pumpsJ : hp * 2.0 * pumpsJ);
+  // Col T: Total current (= G * L for VFD panels, or G * J for 0-VFD DLC panels, else H * factor * J)
+  const T = hasG ? pumpCurrentG * (vfdL > 0 ? vfdL : pumpsJ) : (isInlineOrBooster ? hp * 1.5 * pumpsJ : hp * 2.0 * pumpsJ);
 
-  // Col U: Controller
-  const U = vfdL > 0 ? 'HMI' : 'DLC';
+  // Col U: Controller (explicit SKU/type overrides automatic VFD>0 ? HMI : DLC rule)
+  let U: 'HMI' | 'DLC';
+  if (explicitCtrlItem) {
+    const sub1 = String(explicitCtrlItem.subCategory1 || '').trim().toUpperCase();
+    const itemName = String(explicitCtrlItem.itemName || '').trim().toUpperCase();
+    U = (sub1.includes('DLC') || itemName.includes('DLC')) ? 'DLC' : 'HMI';
+  } else if (controllerTypeInput === 'HMI' || controllerTypeInput === 'DLC') {
+    U = controllerTypeInput;
+  } else {
+    U = vfdL > 0 ? 'HMI' : 'DLC';
+  }
 
   // Col V, W, X
   const V = U === 'HMI' ? 'HMI POWER SUPPLY' : 'DLC POWER SUPPLY';
@@ -237,8 +257,9 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   const matchLen = wireInAm.match(/([0-9.]+)/);
   const totWireInLen = matchLen ? parseFloat(matchLen[1]) : 0.0;
 
-  // Col AN: Output wire length (meters = pumps * 9)
-  const AN = Math.round(pumpsJ * 9);
+  // Col AN: Output wire length (meters = pumps * output_wire_multiplier, default 9)
+  const outWireMult = getNum('output_wire_multiplier', ['outputWireMultiplier'], 9.0);
+  const AN = Math.round(pumpsJ * outWireMult);
 
   // Col AO: Control wire length (0.5 sqmm)
   const AO = U === 'HMI' ? AJ * 20 : AJ * 13;
@@ -262,13 +283,13 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   const AV = AH === 'DOL' ? Math.round(pumpsJ * 3) : (AH === 'STARDELTA' ? Math.round(pumpsJ * 6) : 0);
 
   // Col AW: Endlock end plate
-  const AW = Math.round(2 + pumpsJ * 2 + pumpsJ + 4);
+  const AW = Math.round(2 + pumpsJ * 2 + pumpsJ + 6);
 
   // Col AX: Cable tray
-  const AX = hp > 7.5 ? Math.round(pumpsJ * 2) : Math.round(pumpsJ);
+  const AX = hp > 7.5 ? Math.round(pumpsJ * 2 + 2) : Math.round(3 + pumpsJ);
 
   // Col AY: Din rail
-  const AY = hp > 7.5 ? Math.round(pumpsJ) : pumpsJ / 2.0;
+  const AY = hp > 7.5 ? Math.round(pumpsJ * 2) : Math.round(pumpsJ + 1);
 
   // Col AZ, BA, BB
   const AZ = Math.round(pumpsJ);
@@ -289,11 +310,11 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   const BF = 1.0;
   const BG = 2;
 
-  // Col BH: Cascade (no SKU in sheet)
-  const BH = 4.0;
+  // Col BH: Cascade / Gasket
+  const BH = 3.0;
 
   // Col BI: Ferrule
-  const BI = hp > 7.5 ? Math.round(pumpsJ * 2) : Math.round(pumpsJ);
+  const BI = hp > 7.5 ? Math.round(pumpsJ * 3) : Math.max(2, Math.round(pumpsJ * 2));
 
   // Col BJ, BK
   const BJ = 2.0;
@@ -303,12 +324,18 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   const isMccbIncomer = (Z === 'THREE POLE MCCB' || Z === 'FOUR POLE MCCB') ? 1 : 0;
   const isBusbarReq = AC === 'YES' ? 1 : 0;
   const labourPoints = vfdL + isMccbIncomer + isBusbarReq + AJ;
-  const BL = Math.round(labourPoints * 450);
+  const BL = Math.round(labourPoints * 400);
 
   // Row 4 Helpers
   const AG7 = S >= 60 ? 'MCCB' : 'MCB';
   const AM4Sqmm = getWireSize(T);
   const AN4Sqmm = getWireSize(AH === 'STARDELTA' ? S / 2.0 : S);
+  const effectivePowerSqmm = AM4Sqmm === 'Busbar Required'
+    ? 'Busbar Required'
+    : Math.max(6, typeof AM4Sqmm === 'number' ? AM4Sqmm : 6, typeof AN4Sqmm === 'number' ? AN4Sqmm : 6);
+  const effectiveOutWireSqmm = AN4Sqmm === 'Busbar Required'
+    ? 'Busbar Required'
+    : Math.max(6, typeof AN4Sqmm === 'number' ? AN4Sqmm : 6);
   const AV4Ctrl = U === 'HMI' ? Math.round(8 + 2 * pumpsJ) : Math.round(5 + 2 * pumpsJ);
   const BE4 = U === 'HMI' ? '3 POLE' : '2 POLE';
 
@@ -327,8 +354,8 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     spreaderCell: AA,
     busbarRequired: AC,
     pumpBreakerType: AG7,
-    inputWireSqmm: AM4Sqmm,
-    outputWireSqmm: AN4Sqmm,
+    inputWireSqmm: effectivePowerSqmm,
+    outputWireSqmm: effectiveOutWireSqmm,
     controlTerminalQty: AV4Ctrl,
     labourPoints,
     labourCost: BL,
@@ -352,28 +379,45 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     return null;
   }
 
-  // U5: Controller
+  // U5: Controller (SVFD for single VFD, MVFD for multi VFD, matched against SUB Category Type 3 thresholds)
   let ctrlDesc = '';
   if (U === 'DLC') {
-    ctrlDesc = (thermalQ === 'NO' && humidityR === 'NO') ? 'Regular' : 'Thermal';
+    if (thermalQ !== 'NO' || humidityR !== 'NO') {
+      ctrlDesc = 'Thermal';
+    } else if (prodType.includes('DEWAT') || lowerPt.includes('dewater')) {
+      ctrlDesc = 'Dewatering';
+    } else {
+      ctrlDesc = 'Regular';
+    }
   } else {
-    if (pumpsJ === 1) {
+    const isSingleVfd = vfdL === 1 || (vfdL === 0 && pumpsJ === 1);
+    if (isSingleVfd) {
       ctrlDesc = hp <= 3 ? 'HMI FOR LESS THAN 3 HP SVFD' : 'HMI FOR GRETER THAN 3 HP SVFD';
     } else {
-      if (hp <= 10) ctrlDesc = 'HMI FOR LESS THAN 10 HP MVFD';
-      else if (hp <= 25) ctrlDesc = 'HMI FOR GRETER THAN 10 HP MVFD';
+      if (hp < 15) ctrlDesc = 'HMI FOR LESS THAN 10 HP MVFD';
+      else if (hp < 25) ctrlDesc = 'HMI FOR GRETER THAN 10 HP MVFD';
       else ctrlDesc = 'HMI FOR GRETER THAN 25 HP MVFD';
     }
   }
 
-  const ctrlItem = findFirst((it) => (
-    it.category?.trim().toUpperCase() === 'CONTROLLER' &&
-    it.make?.trim().toUpperCase() === 'SAARK' &&
-    it.subCategory1?.trim().toUpperCase() === U &&
-    (it.subCategory2?.trim().toUpperCase() === ctrlDesc.toUpperCase() ||
-     it.subCategory2?.trim().toUpperCase() === ctrlDesc.toUpperCase().replace('GRETER', 'GREATER'))
-  ), 'U5: Controller');
+  let ctrlItem = explicitCtrlItem;
+  if (!ctrlItem) {
+    if (explicitCtrlSku) {
+      debugInfo.warnings.push(`U5 Controller SKU "${explicitCtrlSku}" not found in master; falling back to automatic selection.`);
+    }
+    ctrlItem = findFirst((it) => (
+      it.category?.trim().toUpperCase() === 'CONTROLLER' &&
+      it.make?.trim().toUpperCase() === 'SAARK' &&
+      it.subCategory1?.trim().toUpperCase() === U &&
+      (it.subCategory2?.trim().toUpperCase() === ctrlDesc.toUpperCase() ||
+       it.subCategory2?.trim().toUpperCase() === ctrlDesc.toUpperCase().replace('GRETER', 'GREATER'))
+    ), 'U5: Controller');
+  } else if (debugMode) {
+    debugInfo.lookupDecisions.push({ rule: 'U5: Controller (Manual Selection)', sku: ctrlItem.sku, name: ctrlItem.itemName });
+  }
   skus['U'] = ctrlItem ? parseInt(ctrlItem.sku, 10) : 'NOT FOUND';
+  (debugInfo.intermediateValues as any).controllerSku = ctrlItem ? String(ctrlItem.sku).trim() : 'NOT FOUND';
+  (debugInfo.intermediateValues as any).controllerName = ctrlItem ? String(ctrlItem.itemName || '').trim() : U;
 
   // V5: Power Supply
   const psItem = findFirst((it) => (
@@ -430,6 +474,14 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
       const itemHp = parseFloat(String(it.subCategory4 || it.capacity || '').replace(/[^0-9.]/g, ''));
       if (itemHp !== hp) return false;
       const duty = (it.subCategory8 || '').trim().toUpperCase();
+      const nameU = (it.itemName || '').toUpperCase();
+      return (!duty || duty === 'ND') && nameU.includes('415V') && !nameU.includes('NON DETACHABLE');
+    }, 'Y5: VFD (415V)') || findFirst((it) => {
+      if (it.category?.trim().toUpperCase() !== 'VFD') return false;
+      if (!matchVfdMake(it.make)) return false;
+      const itemHp = parseFloat(String(it.subCategory4 || it.capacity || '').replace(/[^0-9.]/g, ''));
+      if (itemHp !== hp) return false;
+      const duty = (it.subCategory8 || '').trim().toUpperCase();
       return !duty || duty === 'ND';
     }, 'Y5: VFD') || findFirst((it) => {
       if (it.category?.trim().toUpperCase() !== 'VFD') return false;
@@ -438,43 +490,38 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
       return itemHp === hp;
     }, 'Y5: VFD (fallback)');
     skus['Y'] = vfdItem ? parseInt(vfdItem.sku, 10) : 'NOT FOUND';
+    if (!vfdItem) {
+      debugInfo.warnings.push(`Y5 VFD "${vfdMake}" ${hp}HP not found in master catalog; BOM total excludes VFD cost.`);
+    }
   }
 
-  // Z5: Main Incomer
-  if (!includeMainIncomer || !Z || Z === 'NOT REQUIRED') {
+  // Z5: Main Incomer (only price MCCB when T > 63A; Yellow Switch <=63A omitted per PDF/Sheet)
+  if (!includeMainIncomer || !Z || Z === 'NOT REQUIRED' || Z.includes('YELLOW SWITCH')) {
     skus['Z'] = 'NOT REQUIRED';
-  } else if (Z.includes('YELLOW SWITCH')) {
-    const poleTag = Z.includes('FOUR') ? 'LB-4P' : 'LB-3P';
-    const candidates = master
+  } else if (Z.includes('MCCB')) {
+    const poleTag = Z.includes('FOUR') ? 'MCCB 4P' : 'MCCB 3P';
+    const swUpper = makeSw.trim().toUpperCase();
+    const baseMccb = master
       .filter((it) => (
-        it.category?.trim().toUpperCase() === 'SWITCH' &&
-        it.make?.trim().toUpperCase().includes('SALZER') &&
+        it.category?.trim().toUpperCase() === 'MCCB' &&
+        (it.make?.trim().toUpperCase().includes(swUpper) || it.make?.trim().toUpperCase() === 'SCHNEIDER') &&
         it.subCategory1?.trim().toUpperCase() === poleTag
       ))
       .map((it) => ({
         ...it,
         numRating: typeof it.capacity === 'number' ? it.capacity : (parseFloat(String(it.subCategory3 || '').replace(/[^0-9.]/g, '')) || 0),
       }))
-      .filter((it) => it.numRating >= T)
-      .sort((a, b) => a.numRating - b.numRating);
+      .filter((it) => it.numRating >= T);
+    const preferredKa = baseMccb
+      .filter((it) => it.subCategory2?.trim().toUpperCase().includes(makes.Z7))
+      .sort((a, b) => a.numRating - b.numRating || (a.dp || 0) - (b.dp || 0));
+    const fallbackKa = baseMccb
+      .sort((a, b) => a.numRating - b.numRating || (a.dp || 0) - (b.dp || 0));
+    const candidates = preferredKa.length > 0 ? preferredKa : fallbackKa;
     skus['Z'] = candidates.length > 0 ? parseInt(candidates[0].sku, 10) : 'NOT FOUND';
-  } else if (Z.includes('MCCB')) {
-    const poleTag = Z.includes('FOUR') ? 'MCCB 4P' : 'MCCB 3P';
-    const swUpper = makeSw.trim().toUpperCase();
-    const candidates = master
-      .filter((it) => (
-        it.category?.trim().toUpperCase() === 'MCCB' &&
-        (it.make?.trim().toUpperCase().includes(swUpper) || it.make?.trim().toUpperCase() === 'SCHNEIDER') &&
-        it.subCategory1?.trim().toUpperCase() === poleTag &&
-        it.subCategory2?.trim().toUpperCase().includes(makes.Z7)
-      ))
-      .map((it) => ({
-        ...it,
-        numRating: typeof it.capacity === 'number' ? it.capacity : (parseFloat(String(it.subCategory3 || '').replace(/[^0-9.]/g, '')) || 0),
-      }))
-      .filter((it) => it.numRating >= T)
-      .sort((a, b) => a.numRating - b.numRating);
-    skus['Z'] = candidates.length > 0 ? parseInt(candidates[0].sku, 10) : 'NOT FOUND';
+    if (candidates.length === 0) {
+      debugInfo.warnings.push(`Z5 Main Incomer ${poleTag} >= ${T}A not found in master catalog.`);
+    }
   } else {
     skus['Z'] = 'NOT REQUIRED';
   }
@@ -493,11 +540,45 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     skus['AA'] = sprItem ? parseInt(sprItem.sku, 10) : 'NOT FOUND';
   }
 
+  function switchgearMatches(itemMake: any, targetMake: string): boolean {
+    const im = String(itemMake || '').trim().toUpperCase();
+    const tm = targetMake.trim().toUpperCase();
+    if (!im || !tm) return false;
+    if (im === tm) return true;
+    if ((tm === 'SIEMENS' || tm === 'SIMENS') && (im === 'SIEMENS' || im === 'SIMENS')) return true;
+    return false;
+  }
+
+  function findSwitchgearFirst(predicate: (it: any) => boolean, ruleName: string) {
+    const exact = findFirst((it) => switchgearMatches(it.make, makeSw) && predicate(it), ruleName);
+    if (exact) return exact;
+    if (!switchgearMatches('SCHNEIDER', makeSw)) {
+      const fb = findFirst((it) => switchgearMatches(it.make, 'SCHNEIDER') && predicate(it), `${ruleName} (Schneider fallback)`);
+      if (fb) {
+        debugInfo.warnings.push(`${ruleName}: "${makeSw}" not in master, used Schneider SKU ${fb.sku}.`);
+        return fb;
+      }
+    }
+    return null;
+  }
+
+  function filterSwitchgear(predicate: (it: any) => boolean, ruleName: string) {
+    const exact = master.filter((it) => switchgearMatches(it.make, makeSw) && predicate(it));
+    if (exact.length > 0) return exact;
+    if (!switchgearMatches('SCHNEIDER', makeSw)) {
+      const fb = master.filter((it) => switchgearMatches(it.make, 'SCHNEIDER') && predicate(it));
+      if (fb.length > 0) {
+        debugInfo.warnings.push(`${ruleName}: "${makeSw}" not in master, used Schneider items.`);
+        return fb;
+      }
+    }
+    return [];
+  }
+
   // AB5: Control MCB
   if (U === 'HMI') {
-    const mcbItem = findFirst((it) => (
+    const mcbItem = findSwitchgearFirst((it) => (
       it.category?.trim().toUpperCase() === 'MCB' &&
-      it.make?.trim().toUpperCase() === makeSw.trim().toUpperCase() &&
       it.subCategory1?.trim().toUpperCase() === '1P' &&
       (it.subCategory4?.trim() === '6' || it.capacity === 6 || String(it.capacity) === '6')
     ), 'AB5: Control MCB');
@@ -527,13 +608,12 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     skus['AE'] = 'NOT REQUIRED';
   }
 
-  // AG5: Individual Pump MCB/MCCB
+  // AG5: Individual Pump MCB/MCCB (1.5x MCB sizing per sheet/PDF)
   if (AG7 === 'MCB') {
     const poleReq = is3Ph ? '3P' : '2P';
-    const targetR = Math.max(10.0, S);
-    const mcbPumpItem = findFirst((it) => {
+    const targetR = Math.max(10.0, S * 1.5);
+    const mcbPumpItem = findSwitchgearFirst((it) => {
       const isMcb = it.category?.trim().toUpperCase() === 'MCB' &&
-        it.make?.trim().toUpperCase() === makeSw.trim().toUpperCase() &&
         it.subCategory1?.trim().toUpperCase() === poleReq;
       if (!isMcb) return false;
       const numR = typeof it.capacity === 'number' ? it.capacity : (parseFloat(String(it.subCategory4 || '').replace(/[^0-9.]/g, '')) || 0);
@@ -541,9 +621,8 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     }, 'AG5: Individual Pump MCB');
     skus['AG'] = mcbPumpItem ? parseInt(mcbPumpItem.sku, 10) : 'NOT FOUND';
   } else {
-    const mccbPumpItem = findFirst((it) => {
+    const mccbPumpItem = findSwitchgearFirst((it) => {
       const isMccb = it.category?.trim().toUpperCase() === 'MCCB' &&
-        it.make?.trim().toUpperCase() === makeSw.trim().toUpperCase() &&
         it.subCategory1?.trim().toUpperCase() === 'MCCB 3P' &&
         it.subCategory2?.trim().toUpperCase().includes(makes.AG9);
       if (!isMccb) return false;
@@ -571,11 +650,10 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   } else {
     const coil = 'M7';
     const isDol = AH.includes('DOL');
-    const conts = master.filter((it) => (
+    const conts = filterSwitchgear((it) => (
       it.category?.trim().toUpperCase() === 'CONTACTOR' &&
-      it.make?.trim().toUpperCase() === makeSw.trim().toUpperCase() &&
       it.subCategory1?.trim().toUpperCase() === coil
-    )).map((c) => ({
+    ), 'AJ5: Contactors').map((c) => ({
       ...c,
       numRating: typeof c.capacity === 'number' ? c.capacity : (parseFloat(String(c.subCategory3 || '').replace(/[^0-9.]/g, '')) || 0),
     }));
@@ -615,11 +693,9 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   // AK5: OLR
   if (AK > 0) {
     const olrTarget = AH === 'STARDELTA' ? S * 0.5 : S;
-    const olrCandidates = master
-      .filter((it) => (
-        it.category?.trim().toUpperCase() === 'OLR' &&
-        it.make?.trim().toUpperCase() === makeSw.trim().toUpperCase()
-      ))
+    const olrCandidates = filterSwitchgear((it) => (
+      it.category?.trim().toUpperCase() === 'OLR'
+    ), 'AK5: OLR')
       .map((it) => {
         const minA = parseFloat(String(it.subCategory2 || '').replace(/^\./, '').replace(/[^0-9.]/g, '')) || 0;
         const maxA = parseFloat(String(it.subCategory3 || '').replace(/^\./, '').replace(/[^0-9.]/g, '')) || 0;
@@ -643,15 +719,16 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     skus['AL'] = 'NOT REQUIRED';
   }
 
-  // AM5: Input Wire
-  if (totWireInLen <= 0 || AM4Sqmm === 'Busbar Required') {
+  // AM5 & AN5: Combined Panel Power Wire (minimum 6 sqmm, 4-core/color R/Y/B/Blk)
+  if ((totWireInLen <= 0 && AN <= 0) || effectivePowerSqmm === 'Busbar Required') {
     skus['AM'] = 'NOT REQUIRED';
+    skus['AN'] = 'NOT REQUIRED';
   } else {
-    const lenPerCol = is3Ph ? Math.round((totWireInLen / 3) * 100) / 100 : Math.round((totWireInLen / 2) * 100) / 100;
+    const perColorLen = Math.round((4 + pumpsJ * 2 * (outWireMult / 9)) * 100) / 100;
     const wires = master.filter((it) => (
       it.category?.trim().toUpperCase() === 'WIRE' &&
       it.make?.trim().toUpperCase().includes(makes.AM7) &&
-      parseFloat(String(it.subCategory3 || '').replace(/[^0-9.]/g, '')) === AM4Sqmm
+      parseFloat(String(it.subCategory3 || '').replace(/[^0-9.]/g, '')) === effectivePowerSqmm
     ));
     const redW = wires.find((it) => it.subCategory1?.trim().toUpperCase().includes('RED'));
     const yelW = wires.find((it) => it.subCategory1?.trim().toUpperCase().includes('YELLOW'));
@@ -664,48 +741,32 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     const blkSku = blkW ? blkW.sku : 'NOT FOUND';
 
     if (is3Ph) {
-      skus['AM'] = `"${redSku}":"${lenPerCol}","${yelSku}":"${lenPerCol}","${bluSku}":"${lenPerCol}"`;
+      skus['AM'] = `"${redSku}":"${perColorLen}","${yelSku}":"${perColorLen}","${bluSku}":"${perColorLen}","${blkSku}":"${perColorLen}"`;
     } else {
-      skus['AM'] = `"${redSku}":"${lenPerCol}","${blkSku}":"${lenPerCol}"`;
+      skus['AM'] = `"${redSku}":"${perColorLen}","${blkSku}":"${perColorLen}"`;
     }
-  }
-
-  // AN5: Output Wire
-  if (AN <= 0 || AN4Sqmm === 'Busbar Required') {
     skus['AN'] = 'NOT REQUIRED';
-  } else {
-    const lenPerCol = is3Ph ? AN / (pumpsJ * 3) : AN / (pumpsJ * 2);
-    const wires = master.filter((it) => (
-      it.category?.trim().toUpperCase() === 'WIRE' &&
-      it.make?.trim().toUpperCase().includes(makes.AN7) &&
-      parseFloat(String(it.subCategory3 || '').replace(/[^0-9.]/g, '')) === AN4Sqmm
-    ));
-    const redW = wires.find((it) => it.subCategory1?.trim().toUpperCase().includes('RED'));
-    const yelW = wires.find((it) => it.subCategory1?.trim().toUpperCase().includes('YELLOW'));
-    const bluW = wires.find((it) => it.subCategory1?.trim().toUpperCase().includes('BLUE'));
-    const blkW = wires.find((it) => it.subCategory1?.trim().toUpperCase().includes('BLACK'));
-
-    const redSku = redW ? redW.sku : 'NOT FOUND';
-    const yelSku = yelW ? yelW.sku : 'NOT FOUND';
-    const bluSku = bluW ? bluW.sku : 'NOT FOUND';
-    const blkSku = blkW ? blkW.sku : 'NOT FOUND';
-
-    if (is3Ph) {
-      skus['AN'] = `"${redSku}":"${lenPerCol}","${yelSku}":"${lenPerCol}","${bluSku}":"${lenPerCol}"`;
-    } else {
-      skus['AN'] = `"${redSku}":"${lenPerCol}","${blkSku}":"${lenPerCol}"`;
-    }
   }
 
-  // AO5: Control Wire
+  // AO5: Control Wire (0.5 sqmm multi-color split matching panel BOM)
   if (AO >= 1) {
-    const cwItem = findFirst((it) => (
+    const ratio = Math.max(0.5, (AJ > 0 ? AJ : 2) / 4);
+    const ctrlWires = master.filter((it) => (
       it.category?.trim().toUpperCase() === 'WIRE' &&
       it.make?.trim().toUpperCase().includes(makes.AO7) &&
-      it.subCategory1?.trim().toUpperCase() === 'GREY' &&
       parseFloat(String(it.subCategory3 || '').replace(/[^0-9.]/g, '')) === 0.5
-    ), 'AO5: Control Wire');
-    skus['AO'] = cwItem ? parseInt(cwItem.sku, 10) : 'NOT FOUND';
+    ));
+    const findW = (tag: string, fallbackSku: string) => {
+      const m = ctrlWires.find((it) => (it.subCategory1 || it.itemName || '').toUpperCase().includes(tag));
+      return m ? m.sku : fallbackSku;
+    };
+    const rLen = Math.round(5 * ratio);
+    const yLen = Math.round(5 * ratio);
+    const bLen = Math.round(8 * ratio);
+    const blkLen = Math.round(8 * ratio);
+    const gLen = Math.round(70 * ratio);
+    const ygLen = 1;
+    skus['AO'] = `"${findW('RED', '430')}":"${rLen}","${findW('YELLOW', '431')}":"${yLen}","${findW('BLUE', '432')}":"${bLen}","${findW('BLACK', '433')}":"${blkLen}","${findW('GREY', '434')}":"${gLen}","${findW('GREEN', '435')}":"${ygLen}"`;
   } else {
     skus['AO'] = 'NOT REQUIRED';
   }
@@ -753,37 +814,69 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     skus['AS'] = 'NOT REQUIRED';
   }
 
-  // AU5: Lugs
+  // AT5: Metal Box / Enclosure
+  let metalBoxSku = '567';
+  if (U === 'DLC') {
+    if (prodType.includes('DEWAT') || lowerPt.includes('dewater')) {
+      metalBoxSku = '535';
+    } else {
+      metalBoxSku = pumpsJ <= 2 ? '533' : '536';
+    }
+  } else if (enclosureP === 'OUTDOOR' || enclosureP === 'RITAL') {
+    if (vfdL > 1) metalBoxSku = '620';
+    else if (hp >= 25) metalBoxSku = '616';
+    else metalBoxSku = '543';
+  } else {
+    if (vfdL > 1) {
+      if (hp >= 25) metalBoxSku = '548';
+      else if (hp >= 15) metalBoxSku = '555';
+      else metalBoxSku = '558';
+    } else {
+      if (hp <= 7.5 && pumpsJ <= 2) metalBoxSku = '567';
+      else if (hp <= 15) metalBoxSku = '538';
+      else if (hp <= 25) metalBoxSku = '541';
+      else metalBoxSku = '542';
+    }
+  }
+  skus['AT'] = parseInt(metalBoxSku, 10);
+
+  // AU5: Control End Sleeves (0.5 sqmm) + Power Copper Lugs
   if (AU <= 0) {
     skus['AU'] = 'NOT REQUIRED';
   } else {
-    const sQty = Math.round(AU * 0.7);
-    const tQty = AU - sQty;
+    const lugRatio = Math.max(0.5, (AJ > 0 ? AJ : 2) / 4);
+    const pwrLugSize = effectivePowerSqmm === 'Busbar Required' ? 35 : effectivePowerSqmm;
+    const ctrlS = Math.round(100 * lugRatio);
+    const ctrlT = Math.round(50 * lugRatio);
+    const pwrPinQty = Math.round(70 * lugRatio);
+    const pwrRingQty = Math.round(35 * lugRatio);
     const lugSizeMatches = (it: any) => {
       const cap = typeof it.capacity === 'number' ? it.capacity : parseFloat(String(it.capacity || '').replace(/[^0-9.]/g, ''));
-      if (cap === AN4Sqmm) return true;
+      if (cap === pwrLugSize) return true;
       const upperName = (it.itemName || '').toUpperCase();
-      if (upperName.includes(` ${AN4Sqmm} SQMM`)) return true;
-      return parseFloat(String(it.subCategory3 || '').replace(/[^0-9.]/g, '')) === AN4Sqmm;
+      if (upperName.includes(` ${pwrLugSize} SQMM`)) return true;
+      return parseFloat(String(it.subCategory3 || '').replace(/[^0-9.]/g, '')) === pwrLugSize;
     };
     const lugsItems = master.filter((it) => (
       it.category?.trim().toUpperCase().includes('LUGS') &&
       it.make?.trim().toUpperCase().includes(makes.AU7) &&
       lugSizeMatches(it)
     ));
-    const sLugs = lugsItems.find((it) => (it.subCategory2 || it.subCategory1 || '').trim().toUpperCase().includes('SINGLE'));
-    const tLugs = lugsItems.find((it) => (it.subCategory2 || it.subCategory1 || '').trim().toUpperCase().includes('TWIN'));
-    const sSku = sLugs ? sLugs.sku : 'NOT FOUND';
-    const tSku = tLugs ? tLugs.sku : 'NOT FOUND';
-    skus['AU'] = `"${sSku}":"${sQty}","${tSku}":"${tQty}"`;
+    const pinLug = lugsItems.find((it) => (it.itemName || '').toUpperCase().includes('PIN')) ||
+      lugsItems.find((it) => (it.subCategory2 || it.subCategory1 || '').toUpperCase().includes('SINGLE'));
+    const ringLug = lugsItems.find((it) => (it.itemName || '').toUpperCase().includes('RING')) ||
+      lugsItems.find((it) => (it.subCategory2 || it.subCategory1 || '').toUpperCase().includes('TWIN'));
+    const pinSku = pinLug ? pinLug.sku : '445';
+    const ringSku = ringLug ? ringLug.sku : '446';
+    skus['AU'] = `"438":"${ctrlS}","439":"${ctrlT}","${pinSku}":"${pwrPinQty}","${ringSku}":"${pwrRingQty}"`;
   }
 
-  // AV5: Terminals
+  // AV5: Terminals & End Plates
   if (AV <= 0) {
     skus['AV'] = 'NOT REQUIRED';
   } else {
     const modelTag = S <= 41 ? ' 6U' : (S <= 57 ? ' 10U' : (S <= 76 ? ' 16U' : 'CBB'));
-    const pwrQty = Math.round(AV / 3);
+    const pwrQty = Math.round(pumpsJ + 1);
     const terms = master.filter((it) => (
       it.category?.trim().toUpperCase() === 'TERMINAL' &&
       it.make?.trim().toUpperCase().includes(makes.AV7) &&
@@ -792,6 +885,7 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     const redT = terms.find((it) => (it.subCategory1 || it.itemName || '').trim().toUpperCase().includes('RED'));
     const yelT = terms.find((it) => (it.subCategory1 || it.itemName || '').trim().toUpperCase().includes('YELLOW'));
     const bluT = terms.find((it) => (it.subCategory1 || it.itemName || '').trim().toUpperCase().includes('BLUE'));
+    const blkT = terms.find((it) => (it.subCategory1 || it.itemName || '').trim().toUpperCase().includes('BLACK'));
     const ctrlT = findFirst((it) => (
       it.category?.trim().toUpperCase() === 'TERMINAL' &&
       it.make?.trim().toUpperCase().includes(makes.AV7) &&
@@ -801,9 +895,10 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
     const redSku = redT ? redT.sku : '387';
     const yelSku = yelT ? yelT.sku : '388';
     const bluSku = bluT ? bluT.sku : '389';
+    const blkSku = blkT ? blkT.sku : '390';
     const ctrlSku = ctrlT ? ctrlT.sku : '396';
 
-    skus['AV'] = `"${redSku}":"${pwrQty}","${yelSku}":"${pwrQty}","${bluSku}":"${pwrQty}","${ctrlSku}":"${AV4Ctrl}"`;
+    skus['AV'] = `"${redSku}":"${pwrQty}","${yelSku}":"${pwrQty}","${bluSku}":"${pwrQty}","${blkSku}":"1","386":"1","${ctrlSku}":"${AV4Ctrl}","398":"5","399":"3"`;
   }
 
   // AW5: Endlock
@@ -821,12 +916,10 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   if (AX <= 0) {
     skus['AX'] = 'NOT REQUIRED';
   } else {
-    const ctrlTray = findFirst((it) => it.category?.trim().toUpperCase().includes('CABLE TRAY') && it.subCategory1?.trim().toUpperCase().includes('25X45'), 'AX5: Ctrl Tray');
     const mainTrayTag = AH === 'STARDELTA' ? '45X60' : '25X60';
     const mainTray = findFirst((it) => it.category?.trim().toUpperCase().includes('CABLE TRAY') && it.subCategory1?.trim().toUpperCase().includes(mainTrayTag), 'AX5: Main Tray');
-    const ctrlSku = ctrlTray ? ctrlTray.sku : '475';
     const mainSku = mainTray ? mainTray.sku : (AH === 'STARDELTA' ? '476' : '474');
-    skus['AX'] = `"${ctrlSku}":"1","${mainSku}":"${AX}"`;
+    skus['AX'] = parseInt(mainSku, 10);
   }
 
   // AY5: Din Rail
@@ -968,8 +1061,14 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   skus['BJ'] = bjItem ? parseInt(bjItem.sku, 10) : 530;
 
   // BK5: Sticker
-  const bkItem = findFirst((it) => it.category?.toLowerCase().includes('sticker'), 'BK5: Sticker');
+  const bkItem = findFirst((it) => it.category?.toLowerCase().includes('sticker') && it.itemName?.toLowerCase().includes('guid'), 'BK5: Sticker');
   skus['BK'] = bkItem ? parseInt(bkItem.sku, 10) : 531;
+
+  // BL5: Panel Hardware & Assembly Consumables
+  const tieQty = Math.max(10, Math.round(pumpsJ * 10));
+  const screwBaseQty = Math.max(2, Math.round(pumpsJ * 2));
+  const screwM3Qty = Math.max(15, Math.round(pumpsJ * 15));
+  skus['BM'] = `"487":"2","484":"${tieQty}","627":"${screwBaseQty}","628":"${screwM3Qty}","629":"25","630":"2"`;
 
   // 4. Material List Assembly & Pricing with DP (Col T)
   const masterBySku = new Map();
@@ -1017,7 +1116,7 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
 
     let specification = masterItem.subCategory1 || masterItem.itemName;
     if (sourceCol === 'AM') {
-      specification = `Incomer Power Wire (${AM4Sqmm} Polycab)`;
+      specification = `Power Wire (${effectivePowerSqmm} sqmm Polycab)`;
     } else if (sourceCol === 'AN') {
       specification = `Pump Output Wire (${AN4Sqmm} Polycab)`;
     }

@@ -39,7 +39,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
   int _numVfd = 3;
   String _multiVfdBypass = 'NO';
   String _olrRequired = 'NO';
-  String _indicatorRequired = 'YES';
+  String _indicatorRequired = 'NO';
   String _panelType = 'INDOOR';
   String _thermalProtection = 'YES';
   String _humidityProtection = 'NO';
@@ -52,8 +52,22 @@ class _BoosterPumpCalculatorWorkspaceViewState
 
   // Calculation State
   bool _isLoading = false;
+  bool _isPumpCurrentManual = false;
+  int _calcRequestSeq = 0;
   Map<String, dynamic>? _calculationResult;
   String _bomSearchQuery = '';
+
+  void _syncPumpCurrentFromHpAndModel() {
+    final hp = double.tryParse(_pumpHpCtrl.text.trim()) ?? 20;
+    final lower = _pumpModel.toLowerCase();
+    final factor = (lower.contains('booster') ||
+            lower.contains('inline') ||
+            lower.contains('horizontal'))
+        ? 1.5
+        : 2.0;
+    _pumpCurrentCtrl.text = (hp * factor).toStringAsFixed(1);
+    _isPumpCurrentManual = false;
+  }
 
   @override
   void initState() {
@@ -80,13 +94,15 @@ class _BoosterPumpCalculatorWorkspaceViewState
   }
 
   Future<void> _runCalculation() async {
+    final reqId = ++_calcRequestSeq;
     setState(() => _isLoading = true);
     try {
       final repo = ref.read(panelManufacturingRepositoryProvider);
-      final hp = double.tryParse(_pumpHpCtrl.text) ?? 20;
-      final flc = double.tryParse(_pumpCurrentCtrl.text) ?? 40;
-      final margin = double.tryParse(_customerMarginCtrl.text) ?? 0;
-      final outMultiplier = double.tryParse(_outputWireMultiplierCtrl.text) ?? 9;
+      final hp = double.tryParse(_pumpHpCtrl.text.trim()) ?? 20;
+      final flcText = _pumpCurrentCtrl.text.trim();
+      final flc = flcText.isEmpty ? null : double.tryParse(flcText);
+      final margin = double.tryParse(_customerMarginCtrl.text.trim()) ?? 0;
+      final outMultiplier = double.tryParse(_outputWireMultiplierCtrl.text.trim()) ?? 9;
 
       final payload = {
         'product_type': _productType,
@@ -96,7 +112,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
         'vfd_make': _vfdMake,
         'phase': _phase,
         'pump_hp': hp,
-        'pump_current': flc,
+        if (flc != null) 'pump_current': flc,
         'num_pumps': _numPumps,
         'starter_type': _starterType,
         'num_vfd': _numVfd,
@@ -113,14 +129,14 @@ class _BoosterPumpCalculatorWorkspaceViewState
       };
 
       final res = await repo.calculateBoosterPump(payload);
-      if (mounted) {
+      if (mounted && reqId == _calcRequestSeq) {
         setState(() {
           _calculationResult = res;
           _isLoading = false;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && reqId == _calcRequestSeq) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Calculation Error: $e'), backgroundColor: Colors.red.shade800),
@@ -523,15 +539,6 @@ class _BoosterPumpCalculatorWorkspaceViewState
       <span>${_currencyFormat.format(pricing['grandTotal'] ?? 0)}</span>
     </div>
   </div>
-    <div class="financial-row">
-      <span>Wiring & Assembly Labor:</span>
-      <strong>${_currencyFormat.format(pricing['laborCost'] ?? 0)}</strong>
-    </div>
-    <div class="financial-total">
-      <span>GRAND TOTAL:</span>
-      <span>${_currencyFormat.format(pricing['grandTotal'] ?? 0)}</span>
-    </div>
-  </div>
 
   <div style="clear: both;"></div>
 
@@ -591,16 +598,16 @@ class _BoosterPumpCalculatorWorkspaceViewState
                 ]),
                 const SizedBox(height: 12),
                 _buildModalSection('C. Breaker & Wire Sizing (AM4/AN4 IFS Ladder)', [
-                  'Controller: ${derived['controllerType']} (${derived['powerSupply']})',
+                  'Controller: ${derived['controllerType']} — ${derived['controllerName'] ?? ''} (SKU ${derived['controllerSku'] ?? ''}) • ${derived['powerSupply']}',
                   'Main Incomer: ${derived['mainIncomerType']} (${derived['mccbRating']}A)',
                   'Busbar Assembly Required: ${derived['isBusbarRequired'] ? "YES (>100A)" : "NO"}',
-                  'Incomer Wire: ${derived['inputWireGaugeSqmm']} sq mm Flexible Polycab',
-                  'Pump Output Wire: ${derived['outputWireGaugeSqmm']} sq mm Flexible Polycab',
-                  'Control Wire: 0.5 sq mm Grey (300m)',
+                  'Incomer Wire: ${derived['inputWireGaugeSqmm'] == 0 ? "Busbar Required (>500A)" : "${derived['inputWireGaugeSqmm']} sq mm Flexible Polycab"}',
+                  'Pump Output Wire: ${derived['outputWireGaugeSqmm'] == 0 ? "Busbar Required (>500A)" : "${derived['outputWireGaugeSqmm']} sq mm Flexible Polycab"}',
+                  'Control Wire: 0.5 sq mm Multi-Color (Proportional Split)',
                 ]),
                 const SizedBox(height: 12),
                 _buildModalSection('D. Costing & Labor Formulation', [
-                  'Labor Formula: (VFDs + MCCB + Busbar) × Rs.450',
+                  'Labor Formula: (VFDs + MCCB + Busbar + Contactors) × Rs.400',
                   'Labor Cost: ${_currencyFormat.format(pricing['laborCost'] ?? 0)}',
                   'Total Material Cost (DP): ${_currencyFormat.format(pricing['totalMaterialCost'] ?? 0)}',
                   'Base Panel Cost: ${_currencyFormat.format(pricing['basePanelCost'] ?? 0)}',
@@ -1032,7 +1039,9 @@ class _BoosterPumpCalculatorWorkspaceViewState
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: _selectedCustomerId,
+          value: (_selectedCustomerId != null && customers.any((c) => c.id == _selectedCustomerId))
+              ? _selectedCustomerId
+              : null,
           isDense: true,
           dropdownColor: const Color(0xFF222428),
           icon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 16),
@@ -1093,6 +1102,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
                 contentPadding: EdgeInsets.symmetric(vertical: 6),
                 border: InputBorder.none,
               ),
+              onChanged: (_) => _runCalculation(),
               onSubmitted: (_) => _runCalculation(),
             ),
           ),
@@ -1172,7 +1182,11 @@ class _BoosterPumpCalculatorWorkspaceViewState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       color: const Color(0xFF141518),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 8,
         children: [
           const Text(
             'Material & Labor Calculator',
@@ -1183,18 +1197,21 @@ class _BoosterPumpCalculatorWorkspaceViewState
               letterSpacing: 0.3,
             ),
           ),
-          const Spacer(),
-          const Text(
-            'Select Customer:  ',
-            style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              const Text(
+                'Select Customer:',
+                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              customerDropdown,
+              marginBox,
+              addCustomerBtn,
+              priceListBtn,
+            ],
           ),
-          customerDropdown,
-          const SizedBox(width: 8),
-          marginBox,
-          const SizedBox(width: 8),
-          addCustomerBtn,
-          const SizedBox(width: 8),
-          priceListBtn,
         ],
       ),
     );
@@ -1252,15 +1269,10 @@ class _BoosterPumpCalculatorWorkspaceViewState
               onChanged: (v) {
                 setState(() {
                   _pumpModel = v!;
-                  final hp = double.tryParse(_pumpHpCtrl.text) ?? 20;
-                  final factor = (_pumpModel.contains('Booster') ||
-                          _pumpModel.contains('Inline') ||
-                          _pumpModel.contains('Horizontal'))
-                      ? 1.5
-                      : 2.0;
-                  _pumpCurrentCtrl.text = (hp * factor).toStringAsFixed(1);
+                  if (!_isPumpCurrentManual || _pumpCurrentCtrl.text.trim().isNotEmpty) {
+                    _syncPumpCurrentFromHpAndModel();
+                  }
                 });
-                _runCalculation();
               },
             ),
           ),
@@ -1313,10 +1325,17 @@ class _BoosterPumpCalculatorWorkspaceViewState
           // Row 4
           _buildPairedInputsRow(
             leftLabel: 'Pump Current:',
-            leftWidget: _buildTextField(_pumpCurrentCtrl, onChanged: (_) => _runCalculation()),
+            leftWidget: _buildTextField(_pumpCurrentCtrl, onChanged: (val) {
+              _isPumpCurrentManual = val.trim().isNotEmpty;
+              _runCalculation();
+            }),
             rightLabel: 'Pump HP:',
             rightWidget: _buildTextField(_pumpHpCtrl, onChanged: (_) {
-              setState(() {});
+              setState(() {
+                if (!_isPumpCurrentManual) {
+                  _syncPumpCurrentFromHpAndModel();
+                }
+              });
               _runCalculation();
             }),
           ),
@@ -1334,7 +1353,6 @@ class _BoosterPumpCalculatorWorkspaceViewState
                   _numPumps = int.parse(v!);
                   if (_numVfd > _numPumps) _numVfd = _numPumps;
                 });
-                _runCalculation();
               },
             ),
           ),
@@ -1532,14 +1550,30 @@ class _BoosterPumpCalculatorWorkspaceViewState
           ),
           _buildSheetRow('Product / Model:', '$_productType / $_pumpModel'),
           _buildSheetRow('Switchgear / VFD:', '$_switchgearMake / $_vfdMake'),
+          _buildSheetRow(
+            'Controller:',
+            derived['controllerName'] != null
+                ? '${derived['controllerType']} — ${derived['controllerName']} (SKU ${derived['controllerSku'] ?? ''})'
+                : '${derived['controllerType'] ?? "HMI"}',
+          ),
           _buildSheetRow('Panel Application:', '$_panelClass (${derived['controllerType'] ?? "HMI"})'),
           _buildSheetRow('Power & Current:', '${_pumpHpCtrl.text} HP ($_calculatedKw kW) • FLC ${_pumpCurrentCtrl.text} A'),
           _buildSheetRow('Total Panel Current:', '${derived['totalCurrent'] ?? 120.0} A'),
           _buildSheetRow('Starter & Contactors:', '${derived['starterType'] ?? "DOL"} (${derived['contactorCount'] ?? 0} Contactors)'),
           _buildSheetRow('Main Incomer Type:', '${derived['mainIncomerType'] ?? "THREE POLE MCCB"}'),
           _buildSheetRow('Busbar Required:', derived['isBusbarRequired'] == true ? 'YES (>100A)' : 'NO'),
-          _buildSheetRow('Incomer Wire:', '${derived['inputWireGaugeSqmm'] ?? 35.0} sq mm Flexible Polycab'),
-          _buildSheetRow('Pump Output Wire:', '${derived['outputWireGaugeSqmm'] ?? 2.5} sq mm Flexible Polycab'),
+          _buildSheetRow(
+            'Incomer Wire:',
+            derived['inputWireGaugeSqmm'] == 0
+                ? 'Busbar Required (>500A)'
+                : '${derived['inputWireGaugeSqmm'] ?? 6.0} sq mm Flexible Polycab',
+          ),
+          _buildSheetRow(
+            'Pump Output Wire:',
+            derived['outputWireGaugeSqmm'] == 0
+                ? 'Busbar Required (>500A)'
+                : '${derived['outputWireGaugeSqmm'] ?? 6.0} sq mm Flexible Polycab',
+          ),
 
           const Divider(color: Color(0xFF2C313C), height: 16),
 
@@ -1597,8 +1631,8 @@ class _BoosterPumpCalculatorWorkspaceViewState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildSheetPriceRow('Total Material Cost (DP):', _currencyFormat.format(pricing['totalMaterialCost'] ?? 182189.50)),
-                _buildSheetPriceRow('Wiring & Assembly Labor:', _currencyFormat.format(pricing['laborCost'] ?? 2250.00)),
+                _buildSheetPriceRow('Total Material Cost (DP):', _currencyFormat.format(pricing['totalMaterialCost'] ?? 0.0)),
+                _buildSheetPriceRow('Wiring & Assembly Labor:', _currencyFormat.format(pricing['laborCost'] ?? 0.0)),
                 _buildSheetPriceRow(
                   'Customer Adjustment (${pricing['customerAdjustmentPercent'] ?? _customerMarginCtrl.text}%):',
                   '${((pricing['customerAdjustmentAmount'] as num?)?.toDouble() ?? 0.0) >= 0 ? "+" : ""}${_currencyFormat.format((pricing['customerAdjustmentAmount'] as num?)?.toDouble() ?? 0.0)}',
@@ -1612,7 +1646,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
                       style: TextStyle(color: Color(0xFFF15A24), fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      _currencyFormat.format(pricing['grandTotal'] ?? 184439.50),
+                      _currencyFormat.format(pricing['grandTotal'] ?? 0.0),
                       style: const TextStyle(color: Color(0xFFF15A24), fontSize: 14, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -1791,19 +1825,22 @@ class _BoosterPumpCalculatorWorkspaceViewState
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             color: const Color(0xFF131417),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 6,
               children: [
                 Text(
-                  'TOTAL MATERIAL COST (DP): ${_currencyFormat.format(pricing['totalMaterialCost'] ?? 182189.50)}',
+                  'TOTAL MATERIAL COST (DP): ${_currencyFormat.format(pricing['totalMaterialCost'] ?? 0.0)}',
                   style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  'LABOR & ASSEMBLY COST: ${_currencyFormat.format(pricing['laborCost'] ?? 2250.00)}',
+                  'LABOR & ASSEMBLY COST: ${_currencyFormat.format(pricing['laborCost'] ?? 0.0)}',
                   style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  'GRAND TOTAL ESTIMATED COST: ${_currencyFormat.format(pricing['grandTotal'] ?? 184439.50)}',
+                  'GRAND TOTAL ESTIMATED COST: ${_currencyFormat.format(pricing['grandTotal'] ?? 0.0)}',
                   style: const TextStyle(color: Color(0xFFF15A24), fontSize: 13, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -2041,7 +2078,14 @@ class _BoosterPumpCalculatorWorkspaceViewState
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
           Text(value, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
         ],
       ),

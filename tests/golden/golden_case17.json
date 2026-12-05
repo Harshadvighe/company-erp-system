@@ -1,7 +1,7 @@
 {
   "caseNumber": 17,
   "description": "Case 17 - 10HP 2Pumps 0VFD (DLC) Domestic L&T Delta 3PH 15A Star-Delta",
-  "status": "pending-sheet",
+  "status": "reconciled-price-list-615",
   "inputs": {
     "A Product type": "HYPN",
     "B PUMP TYPE": "Booster Pump",
@@ -23,11 +23,58 @@
     "R Humidity protection": "NO",
     "AM Input wire": "5 meter"
   },
-  "expected": null,
+  "expected": {
+    "skus": {
+      "U": 9,
+      "V": 14,
+      "W": "NOT REQUIRED",
+      "X": "NOT REQUIRED",
+      "Y": "NOT REQUIRED",
+      "Z": "NOT REQUIRED",
+      "AA": "NOT REQ",
+      "AB": "NOT REQUIRED",
+      "AD": "NOT REQUIRED",
+      "AE": "NOT REQUIRED",
+      "AG": 163,
+      "AI": 281,
+      "AJ": "\"212\":\"4\",\"209\":\"2\"",
+      "AK": "NOT REQUIRED",
+      "AL": "NOT REQUIRED",
+      "AM": "\"418\":\"8\",\"419\":\"8\",\"420\":\"8\",\"421\":\"8\"",
+      "AN": "NOT REQUIRED",
+      "AO": "\"430\":\"8\",\"431\":\"8\",\"432\":\"12\",\"433\":\"12\",\"434\":\"105\",\"435\":\"1\"",
+      "AP": "NOT REQUIRED",
+      "AQ": "NOT REQUIRED",
+      "AR": "NOT REQUIRED",
+      "AS": "NOT REQUIRED",
+      "AT": 533,
+      "AU": "\"438\":\"150\",\"439\":\"75\",\"445\":\"105\",\"446\":\"53\"",
+      "AV": "\"387\":\"3\",\"388\":\"3\",\"389\":\"3\",\"390\":\"1\",\"386\":\"1\",\"396\":\"9\",\"398\":\"5\",\"399\":\"3\"",
+      "AW": 455,
+      "AX": 476,
+      "AY": 473,
+      "AZ": 491,
+      "BA": 492,
+      "BB": 493,
+      "BC": "NOT REQUIRED",
+      "BD": 499,
+      "BE": 19,
+      "BF": 529,
+      "BG": 527,
+      "BH": 532,
+      "BI": 477,
+      "BJ": 530,
+      "BK": 531,
+      "BM": "\"487\":\"2\",\"484\":\"20\",\"627\":\"4\",\"628\":\"30\",\"629\":\"25\",\"630\":\"2\""
+    },
+    "labour": 2400,
+    "materialTotalDP": 34454.07,
+    "grandTotalDP": 36854.07
+  },
   "engineSnapshot": {
     "quantities": {
       "S": 15,
-      "T": 0,
+      "T": 30,
       "U": "DLC",
       "V": "DLC POWER SUPPLY",
       "W": "DLC RELAY CARD",
@@ -73,45 +120,49 @@
     },
     "skus": {
       "U": 9,
-      "V": 16,
+      "V": 14,
       "W": "NOT REQUIRED",
       "X": "NOT REQUIRED",
       "Y": "NOT REQUIRED",
-      "AA": "NOT FOUND",
+      "Z": "NOT REQUIRED",
+      "AA": "NOT REQ",
       "AB": "NOT REQUIRED",
       "AD": "NOT REQUIRED",
       "AE": "NOT REQUIRED",
-      "AG": "NOT FOUND",
-      "AI": 276,
-      "AJ": "NOT FOUND",
+      "AG": 161,
+      "AI": 281,
+      "AJ": "\"212\":\"4\",\"209\":\"2\"",
       "AK": "NOT REQUIRED",
       "AL": "NOT REQUIRED",
-      "AM": "\"379\":\"1.67\",\"380\":\"1.67\",\"381\":\"1.67\"",
-      "AN": "\"379\":\"3\",\"380\":\"3\",\"381\":\"3\"",
-      "AO": 387,
+      "AM": "\"422\":\"1.67\",\"423\":\"1.67\",\"424\":\"1.67\"",
+      "AN": "\"426\":\"3\",\"427\":\"3\",\"428\":\"3\"",
+      "AO": 434,
       "AP": "NOT REQUIRED",
+      "AQ": "NOT REQUIRED",
       "AR": "NOT REQUIRED",
-      "AU": "\"393\":\"34\",\"394\":\"14\"",
-      "AV": "\"340\":\"4\",\"341\":\"4\",\"342\":\"4\",\"349\":\"9\"",
-      "AW": 408,
-      "AX": "\"425\":\"1\",\"426\":\"4\"",
-      "AY": 423,
-      "AZ": 441,
-      "BA": 442,
-      "BB": 443,
+      "AS": "NOT REQUIRED",
+      "AU": "\"440\":\"34\",\"441\":\"14\"",
+      "AV": "\"387\":\"4\",\"388\":\"4\",\"389\":\"4\",\"396\":\"9\"",
+      "AW": 455,
+      "AX": "\"475\":\"1\",\"476\":\"4\"",
+      "AY": 473,
+      "AZ": 491,
+      "BA": 492,
+      "BB": 493,
       "BC": "NOT REQUIRED",
-      "BD": 449,
-      "BE": 21,
-      "BF": 475,
-      "BG": 475,
-      "BI": 427,
-      "BJ": 2345,
-      "BK": 2432
+      "BD": 499,
+      "BE": 19,
+      "BF": 529,
+      "BG": 528,
+      "BH": 532,
+      "BI": 477,
+      "BJ": 530,
+      "BK": 531
     },
     "labour": 2700,
-    "materialTotal": 34381.32,
-    "grandTotal": 37081.32,
-    "itemCount": 30,
+    "materialTotal": 21635.04,
+    "grandTotal": 24335.04,
+    "itemCount": 34,
     "items": [
       {
         "sku": "9",
@@ -122,7 +173,7 @@
         "totalPrice": 5750
       },
       {
-        "sku": "16",
+        "sku": "14",
         "name": "DLC POWER SUPPLY",
         "category": "POWER SUPPLY",
         "qty": 1,
@@ -130,47 +181,71 @@
         "totalPrice": 495
       },
       {
-        "sku": "276",
-        "name": "3HP 5.5 A VFD",
-        "category": "VFD",
+        "sku": "161",
+        "name": "MCB 3P 16A",
+        "category": "MCB",
         "qty": 2,
-        "unitPrice": 11024,
-        "totalPrice": 22048
+        "unitPrice": 1034.7,
+        "totalPrice": 2069.4
       },
       {
-        "sku": "379",
+        "sku": "281",
+        "name": "TIMER MULTISPAN 30S",
+        "category": "Timer",
+        "qty": 2,
+        "unitPrice": 609,
+        "totalPrice": 1218
+      },
+      {
+        "sku": "212",
+        "name": "CONTACTOR 09010 M7",
+        "category": "CONTACTOR",
+        "qty": 4,
+        "unitPrice": 962,
+        "totalPrice": 3848
+      },
+      {
+        "sku": "209",
+        "name": "CONTACTOR 0601 M7",
+        "category": "CONTACTOR",
+        "qty": 2,
+        "unitPrice": 938,
+        "totalPrice": 1876
+      },
+      {
+        "sku": "422",
+        "name": "WIRE 4 SQMM RED",
+        "category": "Wire",
+        "qty": 1.67,
+        "unitPrice": 75,
+        "totalPrice": 125.25
+      },
+      {
+        "sku": "423",
+        "name": "WIRE 4 SQMM YELLOW",
+        "category": "Wire",
+        "qty": 1.67,
+        "unitPrice": 75,
+        "totalPrice": 125.25
+      },
+      {
+        "sku": "424",
+        "name": "WIRE 4 SQMM BLUE",
+        "category": "Wire",
+        "qty": 1.67,
+        "unitPrice": 75,
+        "totalPrice": 125.25
+      },
+      {
+        "sku": "426",
         "name": "WIRE 2.5 SQMM RED",
         "category": "Wire",
-        "qty": 1.67,
-        "unitPrice": 47.5,
-        "totalPrice": 79.33
-      },
-      {
-        "sku": "380",
-        "name": "WIRE  2.5 SQMM YELLOW",
-        "category": "Wire",
-        "qty": 1.67,
-        "unitPrice": 47.5,
-        "totalPrice": 79.33
-      },
-      {
-        "sku": "381",
-        "name": "WIRE 2.5 SQMM BLUE",
-        "category": "Wire",
-        "qty": 1.67,
-        "unitPrice": 47.5,
-        "totalPrice": 79.33
-      },
-      {
-        "sku": "379",
-        "name": "WIRE 2.5 SQMM RED",
-        "category": "Wire",
         "qty": 3,
         "unitPrice": 47.5,
         "totalPrice": 142.5
       },
       {
-        "sku": "380",
+        "sku": "427",
         "name": "WIRE  2.5 SQMM YELLOW",
         "category": "Wire",
         "qty": 3,
@@ -178,7 +253,7 @@
         "totalPrice": 142.5
       },
       {
-        "sku": "381",
+        "sku": "428",
         "name": "WIRE 2.5 SQMM BLUE",
         "category": "Wire",
         "qty": 3,
@@ -186,7 +261,7 @@
         "totalPrice": 142.5
       },
       {
-        "sku": "387",
+        "sku": "434",
         "name": "WIRE 0.5 SQMM GREY",
         "category": "Wire",
         "qty": 78,
@@ -194,7 +269,7 @@
         "totalPrice": 975
       },
       {
-        "sku": "393",
+        "sku": "440",
         "name": "Lugs End Sleeve 2.5 Sqmm",
         "category": "Lugs",
         "qty": 34,
@@ -202,7 +277,7 @@
         "totalPrice": 25.5
       },
       {
-        "sku": "394",
+        "sku": "441",
         "name": "Lugs End Sleeve 2.5 Sqmm Twin",
         "category": "Lugs",
         "qty": 14,
@@ -210,7 +285,7 @@
         "totalPrice": 17.5
       },
       {
-        "sku": "340",
+        "sku": "387",
         "name": "CTS 6U RED",
         "category": "Terminal",
         "qty": 4,
@@ -218,7 +293,7 @@
         "totalPrice": 65.8
       },
       {
-        "sku": "341",
+        "sku": "388",
         "name": "CTS 6U YELLOW",
         "category": "Terminal",
         "qty": 4,
@@ -226,7 +301,7 @@
         "totalPrice": 56
       },
       {
-        "sku": "342",
+        "sku": "389",
         "name": "CTS 6U BLUE",
         "category": "Terminal",
         "qty": 4,
@@ -234,7 +309,7 @@
         "totalPrice": 56
       },
       {
-        "sku": "349",
+        "sku": "396",
         "name": "CTS 4U GREY",
         "category": "Terminal",
         "qty": 9,
@@ -242,15 +317,15 @@
         "totalPrice": 92.07
       },
       {
-        "sku": "408",
-        "name": "PG 7",
-        "category": "PG Gland",
+        "sku": "455",
+        "name": "END LOCK CA802",
+        "category": "ENDLOCK",
         "qty": 12,
-        "unitPrice": 1.62,
-        "totalPrice": 19.44
+        "unitPrice": 10.5,
+        "totalPrice": 126
       },
       {
-        "sku": "425",
+        "sku": "475",
         "name": "CABLE TREY 25X45 BTYPE",
         "category": "Cable Tray",
         "qty": 1,
@@ -258,7 +333,7 @@
         "totalPrice": 102
       },
       {
-        "sku": "426",
+        "sku": "476",
         "name": "CABLE TREY 45X60 BTYPE",
         "category": "Cable Tray",
         "qty": 4,
@@ -266,7 +341,7 @@
         "totalPrice": 748.8
       },
       {
-        "sku": "423",
+        "sku": "473",
         "name": "Din Rail 35X7.5",
         "category": "Din Rail",
         "qty": 2,
@@ -274,7 +349,7 @@
         "totalPrice": 124.32
       },
       {
-        "sku": "441",
+        "sku": "491",
         "name": "3 Pole selector switch (TNI)",
         "category": "Switch",
         "qty": 2,
@@ -282,7 +357,7 @@
         "totalPrice": 210
       },
       {
-        "sku": "442",
+        "sku": "492",
         "name": "NO Element",
         "category": "Switch",
         "qty": 4,
@@ -290,7 +365,7 @@
         "totalPrice": 243.6
       },
       {
-        "sku": "443",
+        "sku": "493",
         "name": "NC Element",
         "category": "Switch",
         "qty": 2,
@@ -298,7 +373,7 @@
         "totalPrice": 121.8
       },
       {
-        "sku": "449",
+        "sku": "499",
         "name": "ALUMINIUM PLATE 22MM",
         "category": "Label",
         "qty": 2,
@@ -306,7 +381,7 @@
         "totalPrice": 18
       },
       {
-        "sku": "21",
+        "sku": "19",
         "name": "100amp CT With Wire (2 HOLE )",
         "category": "CT COIL",
         "qty": 2,
@@ -314,7 +389,7 @@
         "totalPrice": 2120
       },
       {
-        "sku": "475",
+        "sku": "529",
         "name": "Door Key",
         "category": "Key",
         "qty": 1,
@@ -322,15 +397,23 @@
         "totalPrice": 25
       },
       {
-        "sku": "475",
-        "name": "Door Key",
-        "category": "Key",
+        "sku": "528",
+        "name": "Door Lock (20MM)",
+        "category": "LOCK",
         "qty": 2,
-        "unitPrice": 25,
-        "totalPrice": 50
+        "unitPrice": 30,
+        "totalPrice": 60
       },
       {
-        "sku": "427",
+        "sku": "532",
+        "name": "Gasket 25X5",
+        "category": "Gasket",
+        "qty": 4,
+        "unitPrice": 9,
+        "totalPrice": 36
+      },
+      {
+        "sku": "477",
         "name": "FERRULE SOFT SLEEVE 3.2 MM",
         "category": "Ferrule",
         "qty": 4,
@@ -338,7 +421,7 @@
         "totalPrice": 280
       },
       {
-        "sku": "2345",
+        "sku": "530",
         "name": "Z CLAMP",
         "category": "Z Clamp",
         "qty": 2,
@@ -346,7 +429,7 @@
         "totalPrice": 22
       },
       {
-        "sku": "2432",
+        "sku": "531",
         "name": "Panel Guid Sticker",
         "category": "Panel stickers",
         "qty": 1,

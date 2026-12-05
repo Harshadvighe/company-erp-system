@@ -20,6 +20,8 @@ export interface PanelConfigurationInput {
   enclosureType?: string; // INDOOR, OUTDOOR, RITAL
   thermalProtection?: string; // YES, NO
   humidityProtection?: string; // YES, NO
+  controllerType?: string; // Optional explicit override: HMI, DLC
+  controllerSku?: string; // Optional explicit controller SKU ('1'..'12')
 }
 
 export interface CalculationResult {
@@ -161,15 +163,26 @@ export class CalculationEngineService {
       const lowerPumpType = pumpType.toLowerCase();
       const multiplier =
         lowerPumpType.includes('vertical inline') ||
-        lowerPumpType.includes('horizontal') ||
-        lowerPumpType.includes('booster')
+          lowerPumpType.includes('horizontal') ||
+          lowerPumpType.includes('booster')
           ? 1.5
           : 2.0;
       totalCurrent = pumpHp * multiplier * pumpQty;
     }
 
-    // 5. Controller Type: U2 = IF(L2>0, "HMI", "DLC")
-    const controllerType: 'HMI' | 'DLC' = vfdQty > 0 ? 'HMI' : 'DLC';
+    // 5. Controller Type: U2 = explicit SKU/type override, else IF(L2>0, "HMI", "DLC")
+    const requestedCtrlSku = (config.controllerSku || '').trim();
+    const requestedCtrlType = (config.controllerType || '').trim().toUpperCase();
+    let controllerType: 'HMI' | 'DLC';
+    if (requestedCtrlSku && ['9', '10', '11', '12'].includes(requestedCtrlSku)) {
+      controllerType = 'DLC';
+    } else if (requestedCtrlSku && ['1', '2', '3', '4', '5', '6', '7', '8'].includes(requestedCtrlSku)) {
+      controllerType = 'HMI';
+    } else if (requestedCtrlType === 'HMI' || requestedCtrlType === 'DLC') {
+      controllerType = requestedCtrlType;
+    } else {
+      controllerType = vfdQty > 0 ? 'HMI' : 'DLC';
+    }
 
     // 6. Power Supply: V2 = IF(M2>0, "HMI POWER SUPPLY", "DLC POWER SUPPLY")
     const powerSupply = controllerType === 'HMI' ? 'HMI POWER SUPPLY' : 'DLC POWER SUPPLY';
@@ -318,16 +331,16 @@ export class CalculationEngineService {
     const inputWireLengthMeter = 5;
     const inputWireSplit = is3Ph
       ? {
-          red: Math.round((inputWireLengthMeter / 3) * 100) / 100,
-          yellow: Math.round((inputWireLengthMeter / 3) * 100) / 100,
-          blue: Math.round((inputWireLengthMeter / 3) * 100) / 100,
-        }
+        red: Math.round((inputWireLengthMeter / 3) * 100) / 100,
+        yellow: Math.round((inputWireLengthMeter / 3) * 100) / 100,
+        blue: Math.round((inputWireLengthMeter / 3) * 100) / 100,
+      }
       : {
-          red: inputWireLengthMeter / 2,
-          yellow: 0,
-          blue: 0,
-          black: inputWireLengthMeter / 2,
-        };
+        red: inputWireLengthMeter / 2,
+        yellow: 0,
+        blue: 0,
+        black: inputWireLengthMeter / 2,
+      };
 
     const outputWireLengthMeter = pumpQty * 9;
     const lenPerColor = is3Ph

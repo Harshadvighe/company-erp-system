@@ -1,7 +1,7 @@
 {
   "caseNumber": 15,
   "description": "Case 15 - 75HP 4Pumps 2VFDs Industrial Siemens Siemens-VFD 3PH 110A Star-Delta (Busbar Expected >100A)",
-  "status": "pending-sheet",
+  "status": "reconciled-price-list-615",
   "inputs": {
     "A Product type": "STP",
     "B PUMP TYPE": "Vertical Inline Pump",
@@ -23,7 +23,54 @@
     "R Humidity protection": "NO",
     "AM Input wire": "5 meter"
   },
-  "expected": null,
+  "expected": {
+    "skus": {
+      "U": 5,
+      "V": 13,
+      "W": 15,
+      "X": "304",
+      "Y": "NOT FOUND",
+      "Z": 45,
+      "AA": 111,
+      "AB": 133,
+      "AD": "\"123\":\"1\",\"124\":\"1\",\"125\":\"1\",\"126\":\"1\"",
+      "AE": 120,
+      "AG": 30,
+      "AI": "NOT REQUIRED",
+      "AJ": "NOT REQUIRED",
+      "AK": "NOT REQUIRED",
+      "AL": "NOT REQUIRED",
+      "AM": "\"NOT FOUND\":\"12\",\"NOT FOUND\":\"12\",\"NOT FOUND\":\"12\",\"NOT FOUND\":\"12\"",
+      "AN": "NOT REQUIRED",
+      "AO": "NOT REQUIRED",
+      "AP": 471,
+      "AQ": 500,
+      "AR": 470,
+      "AS": 501,
+      "AT": 548,
+      "AU": "NOT REQUIRED",
+      "AV": "\"373\":\"5\",\"374\":\"5\",\"375\":\"5\",\"376\":\"1\",\"386\":\"1\",\"396\":\"16\",\"398\":\"5\",\"399\":\"3\"",
+      "AW": 455,
+      "AX": 476,
+      "AY": 473,
+      "AZ": 491,
+      "BA": 492,
+      "BB": 493,
+      "BC": "NOT REQUIRED",
+      "BD": 499,
+      "BE": 18,
+      "BF": 529,
+      "BG": 527,
+      "BH": 532,
+      "BI": 477,
+      "BJ": 530,
+      "BK": 531,
+      "BM": "\"487\":\"2\",\"484\":\"40\",\"627\":\"8\",\"628\":\"60\",\"629\":\"25\",\"630\":\"2\""
+    },
+    "labour": 1600,
+    "materialTotalDP": 148653.38,
+    "grandTotalDP": 150253.38
+  },
   "engineSnapshot": {
     "quantities": {
       "S": 110,
@@ -73,45 +120,49 @@
     },
     "skus": {
       "U": 5,
-      "V": 15,
-      "W": 17,
-      "X": "253",
+      "V": 13,
+      "W": 15,
+      "X": "304",
       "Y": "NOT FOUND",
-      "AA": "NOT FOUND",
-      "AB": "NOT FOUND",
-      "AD": "NOT REQUIRED",
-      "AE": "NOT REQUIRED",
-      "AG": "NOT FOUND",
+      "Z": 45,
+      "AA": 111,
+      "AB": 133,
+      "AD": "\"123\":\"1\",\"124\":\"1\",\"125\":\"1\",\"126\":\"1\"",
+      "AE": 120,
+      "AG": 30,
       "AI": "NOT REQUIRED",
       "AJ": "NOT REQUIRED",
       "AK": "NOT REQUIRED",
       "AL": "NOT REQUIRED",
       "AM": "\"NOT FOUND\":\"1.67\",\"NOT FOUND\":\"1.67\",\"NOT FOUND\":\"1.67\"",
-      "AN": "\"367\":\"3\",\"368\":\"3\",\"369\":\"3\"",
+      "AN": "\"414\":\"3\",\"415\":\"3\",\"416\":\"3\"",
       "AO": "NOT REQUIRED",
-      "AP": 421,
-      "AR": 420,
+      "AP": 471,
+      "AQ": 500,
+      "AR": 470,
+      "AS": 501,
       "AU": "NOT REQUIRED",
-      "AV": "\"326\":\"8\",\"327\":\"8\",\"328\":\"8\",\"349\":\"16\"",
-      "AW": 408,
-      "AX": "\"425\":\"1\",\"426\":\"8\"",
-      "AY": 423,
-      "AZ": 441,
-      "BA": 442,
-      "BB": 443,
+      "AV": "\"373\":\"8\",\"374\":\"8\",\"375\":\"8\",\"396\":\"16\"",
+      "AW": 455,
+      "AX": "\"475\":\"1\",\"476\":\"8\"",
+      "AY": 473,
+      "AZ": 491,
+      "BA": 492,
+      "BB": 493,
       "BC": "NOT REQUIRED",
-      "BD": 449,
-      "BE": 20,
-      "BF": 475,
-      "BG": 475,
-      "BI": 427,
-      "BJ": 2345,
-      "BK": 2432
+      "BD": 499,
+      "BE": 18,
+      "BF": 529,
+      "BG": 528,
+      "BH": 532,
+      "BI": 477,
+      "BJ": 530,
+      "BK": 531
     },
     "labour": 1800,
-    "materialTotal": 59567.98,
-    "grandTotal": 61367.98,
-    "itemCount": 28,
+    "materialTotal": 112266.52,
+    "grandTotal": 114066.52,
+    "itemCount": 40,
     "items": [
       {
         "sku": "5",
@@ -122,7 +173,7 @@
         "totalPrice": 40000
       },
       {
-        "sku": "15",
+        "sku": "13",
         "name": "AI-PCU POWER SUPPLY",
         "category": "POWER SUPPLY",
         "qty": 1,
@@ -130,7 +181,7 @@
         "totalPrice": 585
       },
       {
-        "sku": "17",
+        "sku": "15",
         "name": "RELAY CARD FOR MANUAL PROTECTION",
         "category": "Switch",
         "qty": 1,
@@ -138,8 +189,8 @@
         "totalPrice": 320
       },
       {
-        "sku": "253",
-        "name": "SIGNAL ISOLATOR (4-20MA for AI & AO)",
+        "sku": "304",
+        "name": "SIGNAL ISOLATOR (4-20MA for AI & AO)",
         "category": "ISOLATOR",
         "qty": 1,
         "unitPrice": 2839,
@@ -154,7 +205,79 @@
         "totalPrice": 0
       },
       {
-        "sku": "367",
+        "sku": "45",
+        "name": "MCCB  250A  FOUR   POLE",
+        "category": "MCCB",
+        "qty": 1,
+        "unitPrice": 19540,
+        "totalPrice": 19540
+      },
+      {
+        "sku": "111",
+        "name": "MCCB BUS BAR CONNECTOR    (4P SPREADER PH BARRIERS)",
+        "category": "MCCB",
+        "qty": 1,
+        "unitPrice": 815,
+        "totalPrice": 815
+      },
+      {
+        "sku": "133",
+        "name": "MCB 1P 6A",
+        "category": "MCB",
+        "qty": 1,
+        "unitPrice": 180.3,
+        "totalPrice": 180.3
+      },
+      {
+        "sku": "123",
+        "name": "BUS BAR SLEEVE RED",
+        "category": "SLEEVE",
+        "qty": 1,
+        "unitPrice": 15,
+        "totalPrice": 15
+      },
+      {
+        "sku": "124",
+        "name": "BUS BAR SLEEVE YELLOW",
+        "category": "SLEEVE",
+        "qty": 1,
+        "unitPrice": 15,
+        "totalPrice": 15
+      },
+      {
+        "sku": "125",
+        "name": "BUS BAR SLEEVE BLUE",
+        "category": "SLEEVE",
+        "qty": 1,
+        "unitPrice": 15,
+        "totalPrice": 15
+      },
+      {
+        "sku": "126",
+        "name": "BUS BAR SLEEVE BLACK",
+        "category": "SLEEVE",
+        "qty": 1,
+        "unitPrice": 15,
+        "totalPrice": 15
+      },
+      {
+        "sku": "120",
+        "name": "Z TYPE INSULATOR",
+        "category": "INSULATOR",
+        "qty": 1,
+        "unitPrice": 20,
+        "totalPrice": 20
+      },
+      {
+        "sku": "30",
+        "name": "MCCB  125A  THREE POLE",
+        "category": "MCCB",
+        "qty": 4,
+        "unitPrice": 7900,
+        "totalPrice": 31600
+      },
+      {
+        "sku": "414",
         "name": "WIRE 10 SQMM RED",
         "category": "Wire",
         "qty": 3,
@@ -162,7 +285,7 @@
         "totalPrice": 1012.5
       },
       {
-        "sku": "368",
+        "sku": "415",
         "name": "WIRE  10 SQMM YELLOW",
         "category": "Wire",
         "qty": 3,
@@ -170,7 +293,7 @@
         "totalPrice": 1012.5
       },
       {
-        "sku": "369",
+        "sku": "416",
         "name": "WIRE 10 SQMM BLUE",
         "category": "Wire",
         "qty": 3,
@@ -178,7 +301,7 @@
         "totalPrice": 1012.5
       },
       {
-        "sku": "421",
+        "sku": "471",
         "name": "FAN FILTER 4\" (AIR FILTER )",
         "category": "AIR FILTER",
         "qty": 4,
@@ -186,7 +309,15 @@
         "totalPrice": 131.6
       },
       {
-        "sku": "420",
+        "sku": "500",
+        "name": "DOOR LIMIT SWITCH  1NO 1NC",
+        "category": "Switch",
+        "qty": 1,
+        "unitPrice": 147.4,
+        "totalPrice": 147.4
+      },
+      {
+        "sku": "470",
         "name": "Exaust Fan 4\" 230VAC",
         "category": "Fan",
         "qty": 2,
@@ -194,7 +325,15 @@
         "totalPrice": 740
       },
       {
-        "sku": "326",
+        "sku": "501",
+        "name": "TUBE LIGHT 1 FEET",
+        "category": "Tube",
+        "qty": 1,
+        "unitPrice": 130,
+        "totalPrice": 130
+      },
+      {
+        "sku": "373",
         "name": "CBB TERMINAL RED 35-50",
         "category": "Terminal",
         "qty": 8,
@@ -202,7 +341,7 @@
         "totalPrice": 1600
       },
       {
-        "sku": "327",
+        "sku": "374",
         "name": "CBB TERMINAL YELLOW 35-51",
         "category": "Terminal",
         "qty": 8,
@@ -210,7 +349,7 @@
         "totalPrice": 1600
       },
       {
-        "sku": "328",
+        "sku": "375",
         "name": "CBB TERMINAL BLUE 35-52",
         "category": "Terminal",
         "qty": 8,
@@ -218,7 +357,7 @@
         "totalPrice": 1600
       },
       {
-        "sku": "349",
+        "sku": "396",
         "name": "CTS 4U GREY",
         "category": "Terminal",
         "qty": 16,
@@ -226,15 +365,15 @@
         "totalPrice": 163.68
       },
       {
-        "sku": "408",
-        "name": "PG 7",
-        "category": "PG Gland",
+        "sku": "455",
+        "name": "END LOCK CA802",
+        "category": "ENDLOCK",
         "qty": 18,
-        "unitPrice": 1.62,
-        "totalPrice": 29.16
+        "unitPrice": 10.5,
+        "totalPrice": 189
       },
       {
-        "sku": "425",
+        "sku": "475",
         "name": "CABLE TREY 25X45 BTYPE",
         "category": "Cable Tray",
         "qty": 1,
@@ -242,7 +381,7 @@
         "totalPrice": 102
       },
       {
-        "sku": "426",
+        "sku": "476",
         "name": "CABLE TREY 45X60 BTYPE",
         "category": "Cable Tray",
         "qty": 8,
@@ -250,7 +389,7 @@
         "totalPrice": 1497.6
       },
       {
-        "sku": "423",
+        "sku": "473",
         "name": "Din Rail 35X7.5",
         "category": "Din Rail",
         "qty": 4,
@@ -258,7 +397,7 @@
         "totalPrice": 248.64
       },
       {
-        "sku": "441",
+        "sku": "491",
         "name": "3 Pole selector switch (TNI)",
         "category": "Switch",
         "qty": 4,
@@ -266,7 +405,7 @@
         "totalPrice": 420
       },
       {
-        "sku": "442",
+        "sku": "492",
         "name": "NO Element",
         "category": "Switch",
         "qty": 8,
@@ -274,7 +413,7 @@
         "totalPrice": 487.2
       },
       {
-        "sku": "443",
+        "sku": "493",
         "name": "NC Element",
         "category": "Switch",
         "qty": 4,
@@ -282,7 +421,7 @@
         "totalPrice": 243.6
       },
       {
-        "sku": "449",
+        "sku": "499",
         "name": "ALUMINIUM PLATE 22MM",
         "category": "Label",
         "qty": 4,
@@ -290,7 +429,7 @@
         "totalPrice": 36
       },
       {
-        "sku": "20",
+        "sku": "18",
         "name": "60amp CT With Wire (3 HOLE )",
         "category": "CT COIL",
         "qty": 4,
@@ -298,7 +437,7 @@
         "totalPrice": 3180
       },
       {
-        "sku": "475",
+        "sku": "529",
         "name": "Door Key",
         "category": "Key",
         "qty": 1,
@@ -306,15 +445,23 @@
         "totalPrice": 25
       },
       {
-        "sku": "475",
-        "name": "Door Key",
-        "category": "Key",
+        "sku": "528",
+        "name": "Door Lock (20MM)",
+        "category": "LOCK",
         "qty": 2,
-        "unitPrice": 25,
-        "totalPrice": 50
+        "unitPrice": 30,
+        "totalPrice": 60
       },
       {
-        "sku": "427",
+        "sku": "532",
+        "name": "Gasket 25X5",
+        "category": "Gasket",
+        "qty": 4,
+        "unitPrice": 9,
+        "totalPrice": 36
+      },
+      {
+        "sku": "477",
         "name": "FERRULE SOFT SLEEVE 3.2 MM",
         "category": "Ferrule",
         "qty": 8,
@@ -322,7 +469,7 @@
         "totalPrice": 560
       },
       {
-        "sku": "2345",
+        "sku": "530",
         "name": "Z CLAMP",
         "category": "Z Clamp",
         "qty": 2,
@@ -330,7 +477,7 @@
         "totalPrice": 22
       },
       {
-        "sku": "2432",
+        "sku": "531",
         "name": "Panel Guid Sticker",
         "category": "Panel stickers",
         "qty": 1,

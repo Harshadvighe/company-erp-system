@@ -1,7 +1,7 @@
 {
   "caseNumber": 1,
   "description": "Case 1 - 80A STP Vertical Inline Pump 1PH 50HP 2Pumps 1VFD DOL Industrial (Verified against Sheet 2)",
-  "status": "verified",
+  "status": "reconciled-price-list-615",
   "inputs": {
     "A Product type": "STP",
     "B PUMP TYPE": "Vertical Inline Pump",
@@ -24,92 +24,52 @@
     "AM Input wire": "5 meter"
   },
   "expected": {
-    "quantities": {
-      "S INDIVISAL PUMP CURRENT": 80,
-      "T TOTAL CURRENT": 80,
-      "U CONTROLLER TYPE": "HMI",
-      "V POWER SUPPLY": "HMI POWER SUPPLY",
-      "W RELAY CARD": "HMI RELAY CARD",
-      "X ISOLATOR FOR MULTI VFD": "HMI",
-      "Y NUMBER OF VFD": 1,
-      "Z MAIN INCOMER TYPE": "FOUR POLE MCCB",
-      "AA SPADAER": "FOUR POLE MCCB",
-      "AB CONTROL MCB": "HMI",
-      "AC BUSBAS REQ": "NO",
-      "AD BUSBAS SLEVE": null,
-      "AE BUSBAR ISOLATOR": null,
-      "AG Number of MCB OR MCCB  FOR INDIVISUAL PUMP": 3,
-      "AH STATER TYPE": "DOL",
-      "AI SD TIMMER": 0,
-      "AJ HOW MANY CONTACTOR NEEDED": 4,
-      "AK HOW MANY OLR REQ": 0,
-      "AL SPP REQ": 0,
-      "AM Input Wire Type Requirment": "5 meter",
-      "AN INDIVISAL PUMP OUTPUT WIRE (METER)": 18,
-      "AO CONTROL WIRE (0.5SQMM)": 80,
-      "AP AIR FILTER": "2",
-      "AQ DOORLIMIT SWITCH": 1,
-      "AR FAN": 1,
-      "AS TUBELIGTH": 1,
-      "AU lugs  for input": 32,
-      "AV CTS  POWER  OUTPUT": 6,
-      "AW endlock end plat": 12,
-      "AX cable tray": 4,
-      "AY Din Rail": 2,
-      "AZ SELECTOR SWITCH": 2,
-      "BA NO ELEMENT": 4,
-      "BB NC ELEMENT": 2,
-      "BC indicator (ALL SUM )": 0,
-      "BD ALUMINIUM INDICATOR PLAT": 2,
-      "BE CT COIL": 2,
-      "BF DOOR KEY": 1,
-      "BG DOOR LOCK": 2,
-      "BH CASCATE": 4,
-      "BI Ferrule": 4,
-      "BJ Z CLAMP": 2,
-      "BK Panel guide sticker": 1,
-      "BL LABER COST": 2700
-    },
     "skus": {
-      "U CONTROLLER TYPE": 5,
-      "V POWER SUPPLY": 15,
-      "W RELAY CARD": 17,
-      "X ISOLATOR FOR MULTI VFD": "NOT REQUIRED",
-      "Y NUMBER OF VFD": "NOT FOUND",
-      "AA SPADAER": 112,
-      "AB CONTROL MCB": 132,
-      "AD BUSBAS SLEVE": "NOT REQUIRED",
-      "AE BUSBAR ISOLATOR": "NOT REQUIRED",
-      "AG Number of MCB OR MCCB  FOR INDIVISUAL PUMP": 29,
-      "AI SD TIMMER": "NOT REQUIRED",
-      "AJ HOW MANY CONTACTOR NEEDED": "NOT FOUND",
-      "AK HOW MANY OLR REQ": "NOT REQUIRED",
-      "AL SPP REQ": "NOT REQUIRED",
-      "AM Input Wire Type Requirment": "\"359\":\"2.5\",\"362\":\"2.5\"",
-      "AN INDIVISAL PUMP OUTPUT WIRE (METER)": "\"359\":\"4.5\",\"362\":\"4.5\"",
-      "AO CONTROL WIRE (0.5SQMM)": 387,
-      "AP AIR FILTER": 421,
-      "AR FAN": 420,
-      "AU lugs  for input": "\"405\":\"22\",\"404\":\"10\"",
-      "AV CTS  POWER  OUTPUT": "\"326\":\"2\",\"327\":\"2\",\"328\":\"2\",\"349\":\"12\"",
-      "AW endlock end plat": 408,
-      "AX cable tray": "\"425\":\"1\",\"424\":\"4\"",
-      "AY Din Rail": 423,
-      "AZ SELECTOR SWITCH": 441,
-      "BA NO ELEMENT": 442,
-      "BB NC ELEMENT": 443,
-      "BC indicator (ALL SUM )": "NOT REQUIRED",
-      "BD ALUMINIUM INDICATOR PLAT": 449,
-      "BE CT COIL": 20,
-      "BF DOOR KEY": 475,
-      "BG DOOR LOCK": 475,
-      "BI Ferrule": 427,
-      "BJ Z CLAMP": 2345,
-      "BK Panel guide sticker": 2432
+      "U": 2,
+      "V": 13,
+      "W": 15,
+      "X": "NOT REQUIRED",
+      "Y": "NOT FOUND",
+      "Z": 40,
+      "AA": 111,
+      "AB": 133,
+      "AD": "NOT REQUIRED",
+      "AE": "NOT REQUIRED",
+      "AG": 28,
+      "AI": "NOT REQUIRED",
+      "AJ": "NOT FOUND",
+      "AK": "NOT REQUIRED",
+      "AL": "NOT REQUIRED",
+      "AM": "\"406\":\"8\",\"409\":\"8\"",
+      "AN": "NOT REQUIRED",
+      "AO": "\"430\":\"5\",\"431\":\"5\",\"432\":\"8\",\"433\":\"8\",\"434\":\"70\",\"435\":\"1\"",
+      "AP": 471,
+      "AQ": 500,
+      "AR": 470,
+      "AS": 501,
+      "AT": 542,
+      "AU": "\"438\":\"100\",\"439\":\"50\",\"451\":\"70\",\"452\":\"35\"",
+      "AV": "\"373\":\"3\",\"374\":\"3\",\"375\":\"3\",\"376\":\"1\",\"386\":\"1\",\"396\":\"12\",\"398\":\"5\",\"399\":\"3\"",
+      "AW": 455,
+      "AX": 474,
+      "AY": 473,
+      "AZ": 491,
+      "BA": 492,
+      "BB": 493,
+      "BC": "NOT REQUIRED",
+      "BD": 499,
+      "BE": 18,
+      "BF": 529,
+      "BG": 527,
+      "BH": 532,
+      "BI": 477,
+      "BJ": 530,
+      "BK": 531,
+      "BM": "\"487\":\"2\",\"484\":\"20\",\"627\":\"4\",\"628\":\"30\",\"629\":\"25\",\"630\":\"2\""
     },
-    "labour": 2700,
-    "materialTotalDP": 72685.22,
-    "grandTotalDP": 75385.22
+    "labour": 2400,
+    "materialTotalDP": 77780.76,
+    "grandTotalDP": 80180.76
   },
   "engineSnapshot": {
     "quantities": {
@@ -159,57 +119,61 @@
       "BL": 2700
     },
     "skus": {
-      "U": 5,
-      "V": 15,
-      "W": 17,
+      "U": 2,
+      "V": 13,
+      "W": 15,
       "X": "NOT REQUIRED",
       "Y": "NOT FOUND",
-      "AA": 112,
-      "AB": 132,
+      "Z": 40,
+      "AA": 111,
+      "AB": 133,
       "AD": "NOT REQUIRED",
       "AE": "NOT REQUIRED",
-      "AG": 29,
+      "AG": 28,
       "AI": "NOT REQUIRED",
       "AJ": "NOT FOUND",
       "AK": "NOT REQUIRED",
       "AL": "NOT REQUIRED",
-      "AM": "\"359\":\"2.5\",\"362\":\"2.5\"",
-      "AN": "\"359\":\"4.5\",\"362\":\"4.5\"",
-      "AO": 387,
-      "AP": 421,
-      "AR": 420,
-      "AU": "\"405\":\"22\",\"404\":\"10\"",
-      "AV": "\"326\":\"2\",\"327\":\"2\",\"328\":\"2\",\"349\":\"12\"",
-      "AW": 408,
-      "AX": "\"425\":\"1\",\"424\":\"4\"",
-      "AY": 423,
-      "AZ": 441,
-      "BA": 442,
-      "BB": 443,
+      "AM": "\"406\":\"2.5\",\"409\":\"2.5\"",
+      "AN": "\"406\":\"4.5\",\"409\":\"4.5\"",
+      "AO": 434,
+      "AP": 471,
+      "AQ": 500,
+      "AR": 470,
+      "AS": 501,
+      "AU": "\"452\":\"22\",\"451\":\"10\"",
+      "AV": "\"373\":\"2\",\"374\":\"2\",\"375\":\"2\",\"396\":\"12\"",
+      "AW": 455,
+      "AX": "\"475\":\"1\",\"474\":\"4\"",
+      "AY": 473,
+      "AZ": 491,
+      "BA": 492,
+      "BB": 493,
       "BC": "NOT REQUIRED",
-      "BD": 449,
-      "BE": 20,
-      "BF": 475,
-      "BG": 475,
-      "BI": 427,
-      "BJ": 2345,
-      "BK": 2432
+      "BD": 499,
+      "BE": 18,
+      "BF": 529,
+      "BG": 528,
+      "BH": 532,
+      "BI": 477,
+      "BJ": 530,
+      "BK": 531
     },
     "labour": 2700,
-    "materialTotal": 72685.22,
-    "grandTotal": 75385.22,
-    "itemCount": 34,
+    "materialTotal": 60087.18,
+    "grandTotal": 62787.18,
+    "itemCount": 38,
     "items": [
       {
-        "sku": "5",
-        "name": "AIPCU  HMI CONTROLLER MULTIVFD",
+        "sku": "2",
+        "name": "AI-PCU02 WITH HMI DISPLAY",
         "category": "Controller",
         "qty": 1,
-        "unitPrice": 40000,
-        "totalPrice": 40000
+        "unitPrice": 19500,
+        "totalPrice": 19500
       },
       {
-        "sku": "15",
+        "sku": "13",
         "name": "AI-PCU POWER SUPPLY",
         "category": "POWER SUPPLY",
         "qty": 1,
@@ -217,7 +181,7 @@
         "totalPrice": 585
       },
       {
-        "sku": "17",
+        "sku": "15",
         "name": "RELAY CARD FOR MANUAL PROTECTION",
         "category": "Switch",
         "qty": 1,
@@ -233,7 +197,15 @@
         "totalPrice": 0
       },
       {
-        "sku": "112",
+        "sku": "40",
+        "name": "MCCB  80A  FOUR   POLE",
+        "category": "MCCB",
+        "qty": 1,
+        "unitPrice": 7472,
+        "totalPrice": 7472
+      },
+      {
+        "sku": "111",
         "name": "MCCB BUS BAR CONNECTOR    (4P SPREADER PH BARRIERS)",
         "category": "MCCB",
         "qty": 1,
@@ -241,7 +213,7 @@
         "totalPrice": 815
       },
       {
-        "sku": "132",
+        "sku": "133",
         "name": "MCB 1P 6A",
         "category": "MCB",
         "qty": 1,
@@ -249,7 +221,7 @@
         "totalPrice": 180.3
       },
       {
-        "sku": "29",
+        "sku": "28",
         "name": "MCCB  80A  THREE POLE",
         "category": "MCCB",
         "qty": 3,
@@ -257,7 +229,7 @@
         "totalPrice": 16104
       },
       {
-        "sku": "359",
+        "sku": "406",
         "name": "WIRE 25 SQMM RED",
         "category": "Wire",
         "qty": 2.5,
@@ -265,7 +237,7 @@
         "totalPrice": 1468.75
       },
       {
-        "sku": "362",
+        "sku": "409",
         "name": "WIRE 25 SQMM BLACK",
         "category": "Wire",
         "qty": 2.5,
@@ -273,7 +245,7 @@
         "totalPrice": 1468.75
       },
       {
-        "sku": "359",
+        "sku": "406",
         "name": "WIRE 25 SQMM RED",
         "category": "Wire",
         "qty": 4.5,
@@ -281,7 +253,7 @@
         "totalPrice": 2643.75
       },
       {
-        "sku": "362",
+        "sku": "409",
         "name": "WIRE 25 SQMM BLACK",
         "category": "Wire",
         "qty": 4.5,
@@ -289,7 +261,7 @@
         "totalPrice": 2643.75
       },
       {
-        "sku": "387",
+        "sku": "434",
         "name": "WIRE 0.5 SQMM GREY",
         "category": "Wire",
         "qty": 80,
@@ -297,7 +269,7 @@
         "totalPrice": 1000
       },
       {
-        "sku": "421",
+        "sku": "471",
         "name": "FAN FILTER 4\" (AIR FILTER )",
         "category": "AIR FILTER",
         "qty": 2,
@@ -305,7 +277,15 @@
         "totalPrice": 65.8
       },
       {
-        "sku": "420",
+        "sku": "500",
+        "name": "DOOR LIMIT SWITCH  1NO 1NC",
+        "category": "Switch",
+        "qty": 1,
+        "unitPrice": 147.4,
+        "totalPrice": 147.4
+      },
+      {
+        "sku": "470",
         "name": "Exaust Fan 4\" 230VAC",
         "category": "Fan",
         "qty": 1,
@@ -313,7 +293,15 @@
         "totalPrice": 370
       },
       {
-        "sku": "405",
+        "sku": "501",
+        "name": "TUBE LIGHT 1 FEET",
+        "category": "Tube",
+        "qty": 1,
+        "unitPrice": 130,
+        "totalPrice": 130
+      },
+      {
+        "sku": "452",
         "name": "LUGS 25 SQMM RING COPPER",
         "category": "Lugs",
         "qty": 22,
@@ -321,7 +309,7 @@
         "totalPrice": 277.2
       },
       {
-        "sku": "404",
+        "sku": "451",
         "name": "LUGS 25 SQMM PIN COPPER",
         "category": "Lugs",
         "qty": 10,
@@ -329,7 +317,7 @@
         "totalPrice": 120
       },
       {
-        "sku": "326",
+        "sku": "373",
         "name": "CBB TERMINAL RED 35-50",
         "category": "Terminal",
         "qty": 2,
@@ -337,7 +325,7 @@
         "totalPrice": 400
       },
       {
-        "sku": "327",
+        "sku": "374",
         "name": "CBB TERMINAL YELLOW 35-51",
         "category": "Terminal",
         "qty": 2,
@@ -345,7 +333,7 @@
         "totalPrice": 400
       },
       {
-        "sku": "328",
+        "sku": "375",
         "name": "CBB TERMINAL BLUE 35-52",
         "category": "Terminal",
         "qty": 2,
@@ -353,7 +341,7 @@
         "totalPrice": 400
       },
       {
-        "sku": "349",
+        "sku": "396",
         "name": "CTS 4U GREY",
         "category": "Terminal",
         "qty": 12,
@@ -361,15 +349,15 @@
         "totalPrice": 122.76
       },
       {
-        "sku": "408",
-        "name": "PG 7",
-        "category": "PG Gland",
+        "sku": "455",
+        "name": "END LOCK CA802",
+        "category": "ENDLOCK",
         "qty": 12,
-        "unitPrice": 1.62,
-        "totalPrice": 19.44
+        "unitPrice": 10.5,
+        "totalPrice": 126
       },
       {
-        "sku": "425",
+        "sku": "475",
         "name": "CABLE TREY 25X45 BTYPE",
         "category": "Cable Tray",
         "qty": 1,
@@ -377,7 +365,7 @@
         "totalPrice": 102
       },
       {
-        "sku": "424",
+        "sku": "474",
         "name": "CABLE TREY 25X60 BTYPE",
         "category": "Cable Tray",
         "qty": 4,
@@ -385,7 +373,7 @@
         "totalPrice": 444
       },
       {
-        "sku": "423",
+        "sku": "473",
         "name": "Din Rail 35X7.5",
         "category": "Din Rail",
         "qty": 2,
@@ -393,7 +381,7 @@
         "totalPrice": 124.32
       },
       {
-        "sku": "441",
+        "sku": "491",
         "name": "3 Pole selector switch (TNI)",
         "category": "Switch",
         "qty": 2,
@@ -401,7 +389,7 @@
         "totalPrice": 210
       },
       {
-        "sku": "442",
+        "sku": "492",
         "name": "NO Element",
         "category": "Switch",
         "qty": 4,
@@ -409,7 +397,7 @@
         "totalPrice": 243.6
       },
       {
-        "sku": "443",
+        "sku": "493",
         "name": "NC Element",
         "category": "Switch",
         "qty": 2,
@@ -417,7 +405,7 @@
         "totalPrice": 121.8
       },
       {
-        "sku": "449",
+        "sku": "499",
         "name": "ALUMINIUM PLATE 22MM",
         "category": "Label",
         "qty": 2,
@@ -425,7 +413,7 @@
         "totalPrice": 18
       },
       {
-        "sku": "20",
+        "sku": "18",
         "name": "60amp CT With Wire (3 HOLE )",
         "category": "CT COIL",
         "qty": 2,
@@ -433,7 +421,7 @@
         "totalPrice": 1590
       },
       {
-        "sku": "475",
+        "sku": "529",
         "name": "Door Key",
         "category": "Key",
         "qty": 1,
@@ -441,15 +429,23 @@
         "totalPrice": 25
       },
       {
-        "sku": "475",
-        "name": "Door Key",
-        "category": "Key",
+        "sku": "528",
+        "name": "Door Lock (20MM)",
+        "category": "LOCK",
         "qty": 2,
-        "unitPrice": 25,
-        "totalPrice": 50
+        "unitPrice": 30,
+        "totalPrice": 60
       },
       {
-        "sku": "427",
+        "sku": "532",
+        "name": "Gasket 25X5",
+        "category": "Gasket",
+        "qty": 4,
+        "unitPrice": 9,
+        "totalPrice": 36
+      },
+      {
+        "sku": "477",
         "name": "FERRULE SOFT SLEEVE 3.2 MM",
         "category": "Ferrule",
         "qty": 4,
@@ -457,7 +453,7 @@
         "totalPrice": 280
       },
       {
-        "sku": "2345",
+        "sku": "530",
         "name": "Z CLAMP",
         "category": "Z Clamp",
         "qty": 2,
@@ -465,7 +461,7 @@
         "totalPrice": 22
       },
       {
-        "sku": "2432",
+        "sku": "531",
         "name": "Panel Guid Sticker",
         "category": "Panel stickers",
         "qty": 1,

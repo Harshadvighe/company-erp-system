@@ -26,29 +26,7 @@ class LiveCameraStreamViewport extends StatefulWidget {
 }
 
 class LiveCameraStreamViewportState extends State<LiveCameraStreamViewport>
-    with SingleTickerProviderStateMixin
     implements LiveCameraStreamController {
-  late AnimationController _scanController;
-  late Animation<double> _scanAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _scanController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat(reverse: true);
-    _scanAnimation = Tween<double>(begin: 0.1, end: 0.9).animate(
-      CurvedAnimation(parent: _scanController, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _scanController.dispose();
-    super.dispose();
-  }
-
   /// Returns null on mobile — native camera handled by device
   @override
   Future<String?> snapCurrentFrame() async => null;
@@ -96,27 +74,6 @@ class LiveCameraStreamViewportState extends State<LiveCameraStreamViewport>
                 ),
               ),
             ),
-            // Scan beam animation
-            AnimatedBuilder(
-              animation: _scanAnimation,
-              builder: (context, child) {
-                return Positioned(
-                  top: widget.height * _scanAnimation.value,
-                  left: 20,
-                  right: 20,
-                  child: Container(
-                    height: 2,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [
-                        Colors.transparent,
-                        AppTheme.primary.withValues(alpha: 0.8),
-                        Colors.transparent,
-                      ]),
-                    ),
-                  ),
-                );
-              },
-            ),
             // Face oval guide
             Container(
               width: 145,
@@ -141,12 +98,15 @@ class LiveCameraStreamViewportState extends State<LiveCameraStreamViewport>
                       color: Color(0xFF00E676), shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 6),
-                  const Text('CAMERA ACTIVE',
-                      style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.8,
-                          color: Color(0xFF00E676))),
+                  const Expanded(
+                    child: Text('CAMERA ACTIVE',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.8,
+                            color: Color(0xFF00E676))),
+                  ),
                 ],
               ),
             ),

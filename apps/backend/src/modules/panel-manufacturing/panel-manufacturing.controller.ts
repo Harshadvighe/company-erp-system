@@ -14,6 +14,15 @@ export class PanelManufacturingController {
 
   // ─── BOOSTER PUMP CALCULATOR & SIZING ENGINE ───────────────
   // Public, instant pure in-memory calculation (0ms DB delay, no remote query locks)
+  @Get('booster-pump/controllers')
+  @ApiOperation({ summary: 'List available SAARK controllers from the Material Master for Auto Calculator selection' })
+  getBoosterPumpControllers() {
+    if (!this.boosterCalculatorService) {
+      throw new Error('BoosterPumpCalculatorService not initialized');
+    }
+    return this.boosterCalculatorService.getControllerOptions();
+  }
+
   @Post('booster-pump/calculate')
   @ApiOperation({ summary: 'Calculate Booster Pump Control Panel sizing, BOM and Dealer Price quote' })
   async calculateBoosterPump(@Body() dto: BoosterPumpInputDto) {

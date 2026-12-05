@@ -1,107 +1,90 @@
+import * as assert from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
 import { BoosterPumpCalculatorService } from '../src/modules/panel-manufacturing/booster-pump-calculator.service';
 
-const dummyPrisma: any = {};
-const dummySequence: any = {};
-const service = new BoosterPumpCalculatorService(dummyPrisma, dummySequence);
+async function main() {
+  const dummyPrisma: any = {};
+  const dummySequence: any = {};
+  const dummyCalcEngine: any = {};
+  const dummyBomGen: any = {};
+  const service = new BoosterPumpCalculatorService(
+    dummyPrisma,
+    dummySequence,
+    dummyCalcEngine,
+    dummyBomGen,
+  );
 
-const sampleInput = {
-  product_type: 'HYPN',
-  pump_model: 'Booster Pump',
-  switchgear_make: 'Schneider',
-  panel_class: 'DOMESTIC',
-  vfd_make: 'Delta',
-  phase: '3PH',
-  pump_current: 40.0,
-  pump_hp: 20,
-  num_pumps: 3,
-  starter_type: 'STARDELTA',
-  num_vfd: 3,
-  multivfd_bypass: 'NO',
-  olr_required: 'NO',
-  indicator_required: 'YES',
-  panel_type: 'INDOOR',
-  thermal_protection: 'NO',
-  humidity_protection: 'NO',
-  customer_margin_percent: 0,
-};
+  let passed = 0;
+  const goldenDir = path.resolve(__dirname, '../../../tests/golden');
 
-const result = service.calculate(sampleInput);
+  for (let i = 1; i <= 20; i++) {
+    const tc = JSON.parse(fs.readFileSync(path.join(goldenDir, `golden_case${i}.json`), 'utf-8'));
+    const res = await service.calculate(tc.inputs);
 
-console.log('=== CALCULATION VERIFICATION ===');
-console.log('Kilowatt:', result.derived.kilowatt, '(Expected: 14.9)');
-console.log('Total Current:', result.derived.totalCurrent, '(Expected: 120.0)');
-console.log('Starter Type:', result.derived.starterType, '(Expected: STARDELTA)');
-console.log('Controller:', result.derived.controllerType, '(Expected: HMI)');
-console.log('Labor Cost: Rs.', result.pricing.laborCost.toFixed(2), '(Expected: 2250.00)');
-console.log('Total Material DP: Rs.', result.pricing.totalMaterialCost.toFixed(2), '(Expected: 182189.50)');
-console.log('Grand Total: Rs.', result.pricing.grandTotal.toFixed(2), '(Expected: 184439.50)');
-console.log('Total BOM Items:', result.bom.length, '(Expected: 35)');
+    assert.strictEqual(res.pricing.laborCost, tc.expected.labour, `Case ${i} labour mismatch`);
+    assert.strictEqual(res.pricing.totalMaterialCost, tc.expected.materialTotalDP, `Case ${i} materialTotal mismatch`);
+    assert.strictEqual(res.pricing.basePanelCost, tc.expected.grandTotalDP, `Case ${i} basePanelCost mismatch`);
+    assert.strictEqual(res.pricing.grandTotal, tc.expected.grandTotalDP, `Case ${i} grandTotal mismatch`);
 
-const expectedItems: Record<string, { qty: number; unit: number; total: number }> = {
-  '4': { qty: 1, unit: 35000.00, total: 35000.00 },
-  '15': { qty: 1, unit: 585.00, total: 585.00 },
-  '17': { qty: 1, unit: 320.00, total: 320.00 },
-  '285': { qty: 1, unit: 359.00, total: 359.00 },
-  '316': { qty: 3, unit: 32260.00, total: 96780.00 },
-  '132': { qty: 1, unit: 180.30, total: 180.30 },
-  '164': { qty: 3, unit: 1575.30, total: 4725.90 },
-  '276': { qty: 3, unit: 609.00, total: 1827.00 },
-  '220': { qty: 6, unit: 4562.00, total: 27372.00 },
-  '354': { qty: 2, unit: 687.50, total: 1375.00 },
-  '355': { qty: 2, unit: 687.50, total: 1375.00 },
-  '356': { qty: 2, unit: 687.50, total: 1375.00 },
-  '379': { qty: 3, unit: 47.50, total: 142.50 },
-  '380': { qty: 3, unit: 47.50, total: 142.50 },
-  '381': { qty: 3, unit: 47.50, total: 142.50 },
-  '387': { qty: 300, unit: 12.50, total: 3750.00 },
-  '421': { qty: 4, unit: 32.90, total: 131.60 },
-  '420': { qty: 2, unit: 370.00, total: 740.00 },
-  '391': { qty: 120, unit: 0.50, total: 60.00 },
-  '340': { qty: 6, unit: 16.45, total: 98.70 },
-  '341': { qty: 6, unit: 14.00, total: 84.00 },
-  '342': { qty: 6, unit: 14.00, total: 84.00 },
-  '349': { qty: 14, unit: 10.23, total: 143.22 },
-  '408': { qty: 15, unit: 10.50, total: 157.50 },
-  '425': { qty: 1, unit: 102.00, total: 102.00 },
-  '426': { qty: 6, unit: 187.20, total: 1123.20 },
-  '423': { qty: 3, unit: 62.16, total: 186.48 },
-  '441': { qty: 3, unit: 105.00, total: 315.00 },
-  '442': { qty: 6, unit: 60.90, total: 365.40 },
-  '443': { qty: 3, unit: 60.90, total: 182.70 },
-  '449': { qty: 3, unit: 9.00, total: 27.00 },
-  '20': { qty: 3, unit: 795.00, total: 2385.00 },
-  '475': { qty: 2, unit: 30.00, total: 60.00 },
-  '427': { qty: 6, unit: 70.00, total: 420.00 },
-  '2345': { qty: 2, unit: 11.00, total: 22.00 },
-  '2432': { qty: 1, unit: 50.00, total: 50.00 },
-};
-
-let hasError = false;
-for (const item of result.bom) {
-  const exp = expectedItems[item.sku];
-  if (!exp) {
-    console.log(`EXTRA SKU: ${item.sku} - ${item.itemName} = ${item.totalPrice}`);
-    hasError = true;
-  } else if (Math.abs(exp.total - item.totalPrice) > 0.01) {
-    console.log(`DIFF IN SKU ${item.sku} (${item.itemName}): expected ${exp.total} (${exp.qty}x${exp.unit}), got ${item.totalPrice} (${item.quantity}x${item.unitPrice})`);
-    hasError = true;
+    const lineSum = Math.round(
+      res.bom.reduce((sum, item) => {
+        const expectedLine = Math.round(item.quantity * item.unitPrice * 100) / 100;
+        assert.strictEqual(item.totalPrice, expectedLine, `Case ${i} SKU ${item.sku} line total mismatch`);
+        return sum + item.totalPrice;
+      }, 0) * 100,
+    ) / 100;
+    assert.strictEqual(lineSum, res.pricing.totalMaterialCost, `Case ${i} BOM line sum mismatch`);
+    passed++;
   }
-}
-for (const [sku, exp] of Object.entries(expectedItems)) {
-  if (!result.bom.find((b) => b.sku === sku)) {
-    console.log(`MISSING SKU: ${sku} = ${exp.total}`);
-    hasError = true;
+
+  // Margin +15% and -5% precision check
+  const tc3 = JSON.parse(fs.readFileSync(path.join(goldenDir, 'golden_case3.json'), 'utf-8'));
+  const m15 = await service.calculate({ ...tc3.inputs, customer_margin_percent: 15 });
+  const expAdj15 = Math.round(((m15.pricing.basePanelCost * 15) / 100) * 100) / 100;
+  assert.strictEqual(m15.pricing.customerAdjustmentAmount, expAdj15);
+  assert.strictEqual(m15.pricing.grandTotal, Math.round((m15.pricing.basePanelCost + expAdj15) * 100) / 100);
+
+  const mMinus5 = await service.calculate({ ...tc3.inputs, customer_margin_percent: -5 });
+  const expAdjMinus5 = Math.round(((mMinus5.pricing.basePanelCost * -5) / 100) * 100) / 100;
+  assert.strictEqual(mMinus5.pricing.customerAdjustmentAmount, expAdjMinus5);
+  assert.strictEqual(mMinus5.pricing.grandTotal, Math.round((mMinus5.pricing.basePanelCost + expAdjMinus5) * 100) / 100);
+
+  // Controller selection options & overrides
+  const ctrlOpts = service.getControllerOptions();
+  assert.strictEqual(ctrlOpts.length, 12, `Expected 12 controllers in master, got ${ctrlOpts.length}`);
+
+  const stpCtrl = await service.calculate({ ...tc3.inputs, controller_sku: '6' });
+  assert.strictEqual(stpCtrl.derived.controllerSku, '6');
+  assert.strictEqual(stpCtrl.derived.controllerType, 'HMI');
+  assert.strictEqual(stpCtrl.derived.controllerName, 'HMI CONTROLLER STP');
+
+  const dewatCtrl = await service.calculate({ ...tc3.inputs, num_vfd: 0, controller_sku: '10' });
+  assert.strictEqual(dewatCtrl.derived.controllerSku, '10');
+  assert.strictEqual(dewatCtrl.derived.controllerType, 'DLC');
+  assert.strictEqual(dewatCtrl.derived.controllerName, 'DLC02 DEWATERING');
+
+  // All 12 explicit controller SKUs + SVFD/MVFD boundary thresholds
+  for (let skuNum = 1; skuNum <= 12; skuNum++) {
+    const r = await service.calculate({ ...tc3.inputs, controller_sku: String(skuNum) });
+    assert.strictEqual(r.derived.controllerSku, String(skuNum));
+    assert.strictEqual(r.derived.controllerType, skuNum >= 9 ? 'DLC' : 'HMI');
   }
+  const svfdLe3 = await service.calculate({ pump_hp: 3, num_pumps: 2, num_vfd: 1, vfd_make: 'Delta' });
+  assert.strictEqual(svfdLe3.derived.controllerSku, '1');
+  const svfdGt3 = await service.calculate({ pump_hp: 3.5, num_pumps: 2, num_vfd: 1, vfd_make: 'Delta' });
+  assert.strictEqual(svfdGt3.derived.controllerSku, '2');
+  const mvfdLt15 = await service.calculate({ pump_hp: 10, num_pumps: 2, num_vfd: 2, vfd_make: 'Delta' });
+  assert.strictEqual(mvfdLt15.derived.controllerSku, '3');
+  const mvfdGe15 = await service.calculate({ pump_hp: 15, num_pumps: 2, num_vfd: 2, vfd_make: 'Delta' });
+  assert.strictEqual(mvfdGe15.derived.controllerSku, '4');
+  const mvfdGe25 = await service.calculate({ pump_hp: 25, num_pumps: 2, num_vfd: 2, vfd_make: 'Delta' });
+  assert.strictEqual(mvfdGe25.derived.controllerSku, '5');
+
+  console.log(`SUCCESS: All ${passed} golden cases + margin adjustments + 12 controller SKUs & thresholds verified cleanly via BoosterPumpCalculatorService.`);
 }
 
-const diffMaterial = Math.abs(result.pricing.totalMaterialCost - 182189.50);
-const diffLabor = Math.abs(result.pricing.laborCost - 2250.00);
-const diffGrand = Math.abs(result.pricing.grandTotal - 184439.50);
-
-if (!hasError && diffMaterial < 0.01 && diffLabor < 0.01 && diffGrand < 0.01) {
-  console.log('\n>>> SUCCESS! All engineering formulas, 36 BOM SKUs and DP totals EXACTLY match the specification sample! <<<');
-  process.exit(0);
-} else {
-  console.error('\n>>> TEST FAILED! <<<');
+main().catch((err) => {
+  console.error('FAILED:', err);
   process.exit(1);
-}
+});

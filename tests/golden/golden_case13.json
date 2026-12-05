@@ -1,7 +1,7 @@
 {
   "caseNumber": 13,
   "description": "Case 13 - 30HP 2Pumps 1VFD Industrial Schneider Delta 3PH 45A Star-Delta Bypass NO",
-  "status": "pending-sheet",
+  "status": "reconciled-price-list-615",
   "inputs": {
     "A Product type": "STP",
     "B PUMP TYPE": "Submersible Pump",
@@ -23,7 +23,54 @@
     "R Humidity protection": "NO",
     "AM Input wire": "5 meter"
   },
-  "expected": null,
+  "expected": {
+    "skus": {
+      "U": 2,
+      "V": 13,
+      "W": 15,
+      "X": "NOT REQUIRED",
+      "Y": 364,
+      "Z": "NOT REQUIRED",
+      "AA": "NOT REQ",
+      "AB": 133,
+      "AD": "NOT REQUIRED",
+      "AE": "NOT REQUIRED",
+      "AG": "NOT FOUND",
+      "AI": 281,
+      "AJ": "\"220\":\"8\",\"217\":\"2\"",
+      "AK": "NOT REQUIRED",
+      "AL": "NOT REQUIRED",
+      "AM": "\"414\":\"8\",\"415\":\"8\",\"416\":\"8\",\"417\":\"8\"",
+      "AN": "NOT REQUIRED",
+      "AO": "\"430\":\"13\",\"431\":\"13\",\"432\":\"20\",\"433\":\"20\",\"434\":\"175\",\"435\":\"1\"",
+      "AP": 471,
+      "AQ": 500,
+      "AR": 470,
+      "AS": 501,
+      "AT": 542,
+      "AU": "\"438\":\"250\",\"439\":\"125\",\"447\":\"175\",\"448\":\"88\"",
+      "AV": "\"381\":\"3\",\"382\":\"3\",\"383\":\"3\",\"384\":\"1\",\"386\":\"1\",\"396\":\"12\",\"398\":\"5\",\"399\":\"3\"",
+      "AW": 455,
+      "AX": 476,
+      "AY": 473,
+      "AZ": 491,
+      "BA": 492,
+      "BB": 493,
+      "BC": "NOT REQUIRED",
+      "BD": 499,
+      "BE": 18,
+      "BF": 529,
+      "BG": 527,
+      "BH": 532,
+      "BI": 477,
+      "BJ": 530,
+      "BK": 531,
+      "BM": "\"487\":\"2\",\"484\":\"20\",\"627\":\"4\",\"628\":\"30\",\"629\":\"25\",\"630\":\"2\""
+    },
+    "labour": 4400,
+    "materialTotalDP": 136433.96,
+    "grandTotalDP": 140833.96
+  },
   "engineSnapshot": {
     "quantities": {
       "S": 45,
@@ -72,57 +119,61 @@
       "BL": 4950
     },
     "skus": {
-      "U": 5,
-      "V": 15,
-      "W": 17,
+      "U": 2,
+      "V": 13,
+      "W": 15,
       "X": "NOT REQUIRED",
-      "Y": "NOT FOUND",
-      "AA": 111,
-      "AB": 132,
+      "Y": 364,
+      "Z": 519,
+      "AA": "NOT REQ",
+      "AB": 133,
       "AD": "NOT REQUIRED",
       "AE": "NOT REQUIRED",
-      "AG": 165,
-      "AI": 276,
-      "AJ": "\"217\":\"8\",\"214\":\"2\"",
+      "AG": 166,
+      "AI": 281,
+      "AJ": "\"220\":\"8\",\"217\":\"2\"",
       "AK": "NOT REQUIRED",
       "AL": "NOT REQUIRED",
-      "AM": "\"367\":\"1.67\",\"368\":\"1.67\",\"369\":\"1.67\"",
-      "AN": "\"375\":\"3\",\"376\":\"3\",\"377\":\"3\"",
-      "AO": 387,
-      "AP": 421,
-      "AR": 420,
-      "AU": "\"397\":\"56\",\"396\":\"24\"",
-      "AV": "\"334\":\"4\",\"335\":\"4\",\"336\":\"4\",\"349\":\"12\"",
-      "AW": 408,
-      "AX": "\"425\":\"1\",\"426\":\"4\"",
-      "AY": 423,
-      "AZ": 441,
-      "BA": 442,
-      "BB": 443,
+      "AM": "\"414\":\"1.67\",\"415\":\"1.67\",\"416\":\"1.67\"",
+      "AN": "\"422\":\"3\",\"423\":\"3\",\"424\":\"3\"",
+      "AO": 434,
+      "AP": 471,
+      "AQ": 500,
+      "AR": 470,
+      "AS": 501,
+      "AU": "\"442\":\"56\",\"443\":\"24\"",
+      "AV": "\"381\":\"4\",\"382\":\"4\",\"383\":\"4\",\"396\":\"12\"",
+      "AW": 455,
+      "AX": "\"475\":\"1\",\"476\":\"4\"",
+      "AY": 473,
+      "AZ": 491,
+      "BA": 492,
+      "BB": 493,
       "BC": "NOT REQUIRED",
-      "BD": 449,
-      "BE": 20,
-      "BF": 475,
-      "BG": 475,
-      "BI": 427,
-      "BJ": 2345,
-      "BK": 2432
+      "BD": 499,
+      "BE": 18,
+      "BF": 529,
+      "BG": 528,
+      "BH": 532,
+      "BI": 477,
+      "BJ": 530,
+      "BK": 531
     },
     "labour": 4950,
-    "materialTotal": 110207.61,
-    "grandTotal": 115157.61,
-    "itemCount": 39,
+    "materialTotal": 116669.57,
+    "grandTotal": 121619.57,
+    "itemCount": 42,
     "items": [
       {
-        "sku": "5",
-        "name": "AIPCU  HMI CONTROLLER MULTIVFD",
+        "sku": "2",
+        "name": "AI-PCU02 WITH HMI DISPLAY",
         "category": "Controller",
         "qty": 1,
-        "unitPrice": 40000,
-        "totalPrice": 40000
+        "unitPrice": 19500,
+        "totalPrice": 19500
       },
       {
-        "sku": "15",
+        "sku": "13",
         "name": "AI-PCU POWER SUPPLY",
         "category": "POWER SUPPLY",
         "qty": 1,
@@ -130,7 +181,7 @@
         "totalPrice": 585
       },
       {
-        "sku": "17",
+        "sku": "15",
         "name": "RELAY CARD FOR MANUAL PROTECTION",
         "category": "Switch",
         "qty": 1,
@@ -138,23 +189,23 @@
         "totalPrice": 320
       },
       {
-        "sku": "NOT FOUND",
-        "name": "VFD Delta 30HP (Not in Master)",
+        "sku": "364",
+        "name": "415V, 22KW / 30HP, Inbuilt detachable display unit",
         "category": "VFD",
         "qty": 1,
-        "unitPrice": 0,
-        "totalPrice": 0
+        "unitPrice": 46650,
+        "totalPrice": 46650
       },
       {
-        "sku": "111",
-        "name": "MCCB BUS BAR CONNECTOR    (3P SPREADER PH BARRIERS)",
-        "category": "MCCB",
+        "sku": "519",
+        "name": "4 POLE SWITCH DOOR MOUNT 63A",
+        "category": "switch",
         "qty": 1,
-        "unitPrice": 615,
-        "totalPrice": 615
+        "unitPrice": 1299,
+        "totalPrice": 1299
       },
       {
-        "sku": "132",
+        "sku": "133",
         "name": "MCB 1P 6A",
         "category": "MCB",
         "qty": 1,
@@ -162,7 +213,7 @@
         "totalPrice": 180.3
       },
       {
-        "sku": "165",
+        "sku": "166",
         "name": "MCB 3P 50A",
         "category": "MCB",
         "qty": 3,
@@ -170,15 +221,15 @@
         "totalPrice": 4725.9
       },
       {
-        "sku": "276",
-        "name": "3HP 5.5 A VFD",
-        "category": "VFD",
+        "sku": "281",
+        "name": "TIMER MULTISPAN 30S",
+        "category": "Timer",
         "qty": 2,
-        "unitPrice": 11024,
-        "totalPrice": 22048
+        "unitPrice": 609,
+        "totalPrice": 1218
       },
       {
-        "sku": "217",
+        "sku": "220",
         "name": "CONTACTOR 32010 M7",
         "category": "CONTACTOR",
         "qty": 8,
@@ -186,7 +237,7 @@
         "totalPrice": 28944
       },
       {
-        "sku": "214",
+        "sku": "217",
         "name": "CONTACTOR 2501 M7",
         "category": "CONTACTOR",
         "qty": 2,
@@ -194,7 +245,7 @@
         "totalPrice": 3452
       },
       {
-        "sku": "367",
+        "sku": "414",
         "name": "WIRE 10 SQMM RED",
         "category": "Wire",
         "qty": 1.67,
@@ -202,7 +253,7 @@
         "totalPrice": 563.63
       },
       {
-        "sku": "368",
+        "sku": "415",
         "name": "WIRE  10 SQMM YELLOW",
         "category": "Wire",
         "qty": 1.67,
@@ -210,7 +261,7 @@
         "totalPrice": 563.63
       },
       {
-        "sku": "369",
+        "sku": "416",
         "name": "WIRE 10 SQMM BLUE",
         "category": "Wire",
         "qty": 1.67,
@@ -218,7 +269,7 @@
         "totalPrice": 563.63
       },
       {
-        "sku": "375",
+        "sku": "422",
         "name": "WIRE 4 SQMM RED",
         "category": "Wire",
         "qty": 3,
@@ -226,7 +277,7 @@
         "totalPrice": 225
       },
       {
-        "sku": "376",
+        "sku": "423",
         "name": "WIRE 4 SQMM YELLOW",
         "category": "Wire",
         "qty": 3,
@@ -234,7 +285,7 @@
         "totalPrice": 225
       },
       {
-        "sku": "377",
+        "sku": "424",
         "name": "WIRE 4 SQMM BLUE",
         "category": "Wire",
         "qty": 3,
@@ -242,7 +293,7 @@
         "totalPrice": 225
       },
       {
-        "sku": "387",
+        "sku": "434",
         "name": "WIRE 0.5 SQMM GREY",
         "category": "Wire",
         "qty": 200,
@@ -250,7 +301,7 @@
         "totalPrice": 2500
       },
       {
-        "sku": "421",
+        "sku": "471",
         "name": "FAN FILTER 4\" (AIR FILTER )",
         "category": "AIR FILTER",
         "qty": 2,
@@ -258,7 +309,15 @@
         "totalPrice": 65.8
       },
       {
-        "sku": "420",
+        "sku": "500",
+        "name": "DOOR LIMIT SWITCH  1NO 1NC",
+        "category": "Switch",
+        "qty": 1,
+        "unitPrice": 147.4,
+        "totalPrice": 147.4
+      },
+      {
+        "sku": "470",
         "name": "Exaust Fan 4\" 230VAC",
         "category": "Fan",
         "qty": 1,
@@ -266,15 +325,23 @@
         "totalPrice": 370
       },
       {
-        "sku": "397",
-        "name": "Lugs End Sleeve 1 Sqmm",
-        "category": "Lugs",
-        "qty": 56,
-        "unitPrice": 1,
-        "totalPrice": 56
+        "sku": "501",
+        "name": "TUBE LIGHT 1 FEET",
+        "category": "Tube",
+        "qty": 1,
+        "unitPrice": 130,
+        "totalPrice": 130
       },
       {
-        "sku": "396",
+        "sku": "442",
+        "name": "Lugs End Sleeve 4 Sqmm",
+        "category": "Lugs",
+        "qty": 56,
+        "unitPrice": 1.5,
+        "totalPrice": 84
+      },
+      {
+        "sku": "443",
         "name": "Lugs End Sleeve 4 Sqmm Twin",
         "category": "Lugs",
         "qty": 24,
@@ -282,7 +349,7 @@
         "totalPrice": 42
       },
       {
-        "sku": "334",
+        "sku": "381",
         "name": "CTS 10U RED",
         "category": "Terminal",
         "qty": 4,
@@ -290,7 +357,7 @@
         "totalPrice": 70
       },
       {
-        "sku": "335",
+        "sku": "382",
         "name": "CTS 10U YELLOW",
         "category": "Terminal",
         "qty": 4,
@@ -298,7 +365,7 @@
         "totalPrice": 70
       },
       {
-        "sku": "336",
+        "sku": "383",
         "name": "CTS 10U BLUE",
         "category": "Terminal",
         "qty": 4,
@@ -306,7 +373,7 @@
         "totalPrice": 70
       },
       {
-        "sku": "349",
+        "sku": "396",
         "name": "CTS 4U GREY",
         "category": "Terminal",
         "qty": 12,
@@ -314,15 +381,15 @@
         "totalPrice": 122.76
       },
       {
-        "sku": "408",
-        "name": "PG 7",
-        "category": "PG Gland",
+        "sku": "455",
+        "name": "END LOCK CA802",
+        "category": "ENDLOCK",
         "qty": 12,
-        "unitPrice": 1.62,
-        "totalPrice": 19.44
+        "unitPrice": 10.5,
+        "totalPrice": 126
       },
       {
-        "sku": "425",
+        "sku": "475",
         "name": "CABLE TREY 25X45 BTYPE",
         "category": "Cable Tray",
         "qty": 1,
@@ -330,7 +397,7 @@
         "totalPrice": 102
       },
       {
-        "sku": "426",
+        "sku": "476",
         "name": "CABLE TREY 45X60 BTYPE",
         "category": "Cable Tray",
         "qty": 4,
@@ -338,7 +405,7 @@
         "totalPrice": 748.8
       },
       {
-        "sku": "423",
+        "sku": "473",
         "name": "Din Rail 35X7.5",
         "category": "Din Rail",
         "qty": 2,
@@ -346,7 +413,7 @@
         "totalPrice": 124.32
       },
       {
-        "sku": "441",
+        "sku": "491",
         "name": "3 Pole selector switch (TNI)",
         "category": "Switch",
         "qty": 2,
@@ -354,7 +421,7 @@
         "totalPrice": 210
       },
       {
-        "sku": "442",
+        "sku": "492",
         "name": "NO Element",
         "category": "Switch",
         "qty": 4,
@@ -362,7 +429,7 @@
         "totalPrice": 243.6
       },
       {
-        "sku": "443",
+        "sku": "493",
         "name": "NC Element",
         "category": "Switch",
         "qty": 2,
@@ -370,7 +437,7 @@
         "totalPrice": 121.8
       },
       {
-        "sku": "449",
+        "sku": "499",
         "name": "ALUMINIUM PLATE 22MM",
         "category": "Label",
         "qty": 2,
@@ -378,7 +445,7 @@
         "totalPrice": 18
       },
       {
-        "sku": "20",
+        "sku": "18",
         "name": "60amp CT With Wire (3 HOLE )",
         "category": "CT COIL",
         "qty": 2,
@@ -386,7 +453,7 @@
         "totalPrice": 1590
       },
       {
-        "sku": "475",
+        "sku": "529",
         "name": "Door Key",
         "category": "Key",
         "qty": 1,
@@ -394,15 +461,23 @@
         "totalPrice": 25
       },
       {
-        "sku": "475",
-        "name": "Door Key",
-        "category": "Key",
+        "sku": "528",
+        "name": "Door Lock (20MM)",
+        "category": "LOCK",
         "qty": 2,
-        "unitPrice": 25,
-        "totalPrice": 50
+        "unitPrice": 30,
+        "totalPrice": 60
       },
       {
-        "sku": "427",
+        "sku": "532",
+        "name": "Gasket 25X5",
+        "category": "Gasket",
+        "qty": 4,
+        "unitPrice": 9,
+        "totalPrice": 36
+      },
+      {
+        "sku": "477",
         "name": "FERRULE SOFT SLEEVE 3.2 MM",
         "category": "Ferrule",
         "qty": 4,
@@ -410,7 +485,7 @@
         "totalPrice": 280
       },
       {
-        "sku": "2345",
+        "sku": "530",
         "name": "Z CLAMP",
         "category": "Z Clamp",
         "qty": 2,
@@ -418,7 +493,7 @@
         "totalPrice": 22
       },
       {
-        "sku": "2432",
+        "sku": "531",
         "name": "Panel Guid Sticker",
         "category": "Panel stickers",
         "qty": 1,

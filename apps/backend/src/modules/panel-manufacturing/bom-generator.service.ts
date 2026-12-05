@@ -146,24 +146,30 @@ export class BomGeneratorService implements OnModuleInit {
     const isDomestic = (cfg.panelCategory || '').toUpperCase().includes('DOMESTIC');
     const isThermal = (cfg.thermalProtection || '').toUpperCase() === 'YES' || (cfg.humidityProtection || '').toUpperCase() === 'YES';
     if (p.controllerType === 'DLC') {
-      ctrlTargetDesc = isThermal ? 'Thermal' : 'Regular';
+      const isDewater = (cfg.productType || '').toUpperCase().includes('DEWAT') || (cfg.pumpType || '').toLowerCase().includes('dewater');
+      ctrlTargetDesc = isThermal ? 'Thermal' : (isDewater ? 'Dewatering' : 'Regular');
     } else {
       const hp = cfg.pumpHp;
-      const pumps = cfg.pumpQty || 1;
-      if (pumps === 1) {
+      const vfds = cfg.vfdQty !== undefined ? cfg.vfdQty : (cfg.numberOfVfd ?? 1);
+      const pumps = cfg.pumpQty || cfg.numberOfPumps || 1;
+      const isSingleVfd = vfds === 1 || (vfds === 0 && pumps === 1);
+      if (isSingleVfd) {
         ctrlTargetDesc = hp <= 3 ? 'HMI FOR LESS THAN 3 HP SVFD' : 'HMI FOR GRETER THAN 3 HP SVFD';
       } else {
-        if (hp <= 10) ctrlTargetDesc = 'HMI FOR LESS THAN 10 HP MVFD';
-        else if (hp <= 25) ctrlTargetDesc = 'HMI FOR GRETER THAN 10 HP MVFD';
+        if (hp < 15) ctrlTargetDesc = 'HMI FOR LESS THAN 10 HP MVFD';
+        else if (hp < 25) ctrlTargetDesc = 'HMI FOR GRETER THAN 10 HP MVFD';
         else ctrlTargetDesc = 'HMI FOR GRETER THAN 25 HP MVFD';
       }
     }
 
+    const requestedCtrlSku = cfg.controllerSku ? String(cfg.controllerSku).trim() : '';
     requirements.push({
       category: 'CONTROLLER',
       componentName: `SAARK ${p.controllerType} Controller (${ctrlTargetDesc})`,
       make: 'SAARK',
-      targetRule: `Controller ${p.controllerType} - ${ctrlTargetDesc}`,
+      targetRule: requestedCtrlSku
+        ? `Controller Explicit SKU ${requestedCtrlSku}`
+        : `Controller ${p.controllerType} - ${ctrlTargetDesc}`,
       quantity: 1,
       unit: 'Nos',
       filterFn: (prod) => {
@@ -173,6 +179,7 @@ export class BomGeneratorService implements OnModuleInit {
         const sub2 = (prod.subCategory2 || '').toUpperCase();
         return catMatch && makeMatch && sub1.includes(p.controllerType) && (sub2.includes(ctrlTargetDesc.toUpperCase()) || sub2.includes(ctrlTargetDesc.toUpperCase().replace('GRETER', 'GREATER')));
       },
+      exactSku: requestedCtrlSku || undefined,
     });
 
     // 2. Power Supply

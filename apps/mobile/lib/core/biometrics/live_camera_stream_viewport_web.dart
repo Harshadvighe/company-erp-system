@@ -31,11 +31,7 @@ class LiveCameraStreamViewport extends StatefulWidget {
 }
 
 class LiveCameraStreamViewportState extends State<LiveCameraStreamViewport>
-    with SingleTickerProviderStateMixin
     implements LiveCameraStreamController {
-  late AnimationController _scanController;
-  late Animation<double> _scanAnimation;
-
   html.VideoElement? _videoElement;
   html.MediaStream? _mediaStream;
   String? _viewId;
@@ -69,16 +65,6 @@ class LiveCameraStreamViewportState extends State<LiveCameraStreamViewport>
   @override
   void initState() {
     super.initState();
-
-    _scanController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat(reverse: true);
-
-    _scanAnimation = Tween<double>(begin: 0.1, end: 0.9).animate(
-      CurvedAnimation(parent: _scanController, curve: Curves.easeInOut),
-    );
-
     _initCamera();
   }
 
@@ -132,7 +118,6 @@ class LiveCameraStreamViewportState extends State<LiveCameraStreamViewport>
 
   @override
   void dispose() {
-    _scanController.dispose();
     _mediaStream?.getTracks().forEach((t) => t.stop());
     super.dispose();
   }
@@ -263,38 +248,6 @@ class LiveCameraStreamViewportState extends State<LiveCameraStreamViewport>
                     ),
                   ),
                 ),
-              ),
-
-            // Animated Biometric Scan Beam
-            if (_cameraReady)
-              AnimatedBuilder(
-                animation: _scanAnimation,
-                builder: (context, child) {
-                  return Positioned(
-                    top: widget.height * _scanAnimation.value,
-                    left: 20,
-                    right: 20,
-                    child: Container(
-                      height: 2,
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF00E5FF).withValues(alpha: 0.8),
-                            blurRadius: 8,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                        gradient: const LinearGradient(
-                          colors: [
-                            Colors.transparent,
-                            Color(0xFF00E5FF),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
               ),
 
             // Face Alignment Guide Oval
