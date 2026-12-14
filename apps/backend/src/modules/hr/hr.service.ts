@@ -4,7 +4,6 @@ import { SequenceService } from '../../core/database/sequence.service';
 import { AuditService } from '../../core/audit/audit.service';
 import { FaceRecognitionService } from '../../core/biometrics/face-recognition.service';
 import { MailService } from '../../core/notifications/mail.service';
-import * as bcrypt from 'bcryptjs';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { CreateLeaveDto, UpdateLeaveStatusDto } from './dto/create-leave.dto';
 import { ClockInDto, ClockOutDto } from './dto/clock-in.dto';
@@ -611,58 +610,14 @@ export class HrService {
       }
     }
 
-    // Optional: Create linked User Account concurrently
-    let linkedUserId: string | null = null;
-    const shouldCreateUser = dto.createUserAccount || Boolean(dto.username && dto.password);
-    if (shouldCreateUser && dto.username && dto.password) {
-      const existingUser = await this.prisma.user.findFirst({
-        where: { OR: [{ email: normalizedEmail }, { username: dto.username.trim() }] },
-      });
-      if (existingUser) {
-        throw new ConflictException(`User with username '${dto.username}' or email '${normalizedEmail}' already exists.`);
-      }
-
-      const passwordHash = await bcrypt.hash(dto.password, 10);
-      const hasBiometric = Boolean(liveBiometricDescriptor);
-      const newUser = await this.prisma.user.create({
-        data: {
-          username: dto.username.trim(),
-          email: normalizedEmail,
-          fullName: [dto.firstName.trim(), dto.middleName?.trim(), dto.lastName.trim()].filter(Boolean).join(' '),
-          phone: dto.phone,
-          designation: dto.designation,
-                departmentId: validDepartmentId,
-          passwordHash,
-          status: 'ACTIVE',
-          faceVerificationEnabled: hasBiometric ? (dto.enableFaceAuth ?? true) : false,
-          faceVerificationStatus: hasBiometric ? 'ENROLLED' : 'NOT_ENROLLED',
-          faceEnrolledAt: hasBiometric ? new Date() : null,
-          assignedModules: serializedModules,
-        },
-      });
-
-      // Role assignment
-      const targetRoleId = dto.roleId;
-      if (targetRoleId) {
-        const role = await this.prisma.role.findFirst({
-          where: { OR: [{ id: targetRoleId }, { code: targetRoleId }] },
-        });
-        if (role) {
-          await this.prisma.userRole.create({
-            data: { userId: newUser.id, roleId: role.id },
-          });
-        }
-      } else {
-        const empRole = await this.prisma.role.findFirst({ where: { code: 'ROLE_EMPLOYEE' } });
-        if (empRole) {
-          await this.prisma.userRole.create({
-            data: { userId: newUser.id, roleId: empRole.id },
-          });
-        }
-      }
-
-      linkedUserId = newUser.id;
+    // User account & password provisioning are restricted to the Admin module
+    if (dto.password !== undefined && String(dto.password).trim().length > 0) {
+      throw new BadRequestException(
+        'Password and user login credentials are managed exclusively in the Admin module.',
+      );
     }
+
+    const linkedUserId: string | null = null;
 
     // Create Employee record
     const employee = await this.prisma.employee.create({
@@ -1003,7 +958,14 @@ export class HrService {
       }
     }
 
-    // ─── SYNC USER ACCOUNT CREDENTIALS (USERNAME / PASSWORD / ROLE) ─────────────
+    // ─── SYNC NON-CREDENTIAL PROFILE DETAILS TO LINKED USER ───────────────────
+    // Password & login credential updates are restricted exclusively to the Admin module
+    if (dto.password !== undefined && String(dto.password).trim().length > 0) {
+      throw new BadRequestException(
+        'Password updates are restricted to the Admin module. Use Admin > Users Directory > Reset Password.',
+      );
+    }
+
     const parsedUpdateDob = dto.dateOfBirth !== undefined
       ? (dto.dateOfBirth && !isNaN(new Date(dto.dateOfBirth).getTime()) ? new Date(dto.dateOfBirth) : null)
       : undefined;
@@ -1013,30 +975,9 @@ export class HrService {
       : undefined;
 
     let updatedUserId = existing.userId;
-    let credentialsChanged = false;
-    let finalUsername = existing.user?.username || '';
-    const newPassword = dto.password && dto.password.trim().length > 0 ? dto.password : undefined;
 
     if (existing.userId && existing.user) {
       const userUpdates: any = {};
-      const newUsername = dto.username?.trim();
-
-      if (newUsername && newUsername !== existing.user.username) {
-        const uConflict = await this.prisma.user.findFirst({
-          where: { username: newUsername, id: { not: existing.user.id } },
-        });
-        if (uConflict) {
-          throw new ConflictException(`Username '${newUsername}' is already taken by another account`);
-        }
-        userUpdates.username = newUsername;
-        finalUsername = newUsername;
-        credentialsChanged = true;
-      }
-
-      if (newPassword) {
-        userUpdates.passwordHash = await bcrypt.hash(newPassword, 10);
-        credentialsChanged = true;
-      }
 
       if (dto.email && dto.email.trim() !== existing.user.email) {
         userUpdates.email = dto.email.trim();
@@ -1061,111 +1002,26 @@ export class HrService {
           data: userUpdates,
         });
       }
-
-      // Re-assign role if provided
-      if (dto.roleId) {
-        const targetRole = await this.prisma.role.findFirst({
-          where: { OR: [{ id: dto.roleId }, { code: dto.roleId }] },
-        });
-        if (targetRole) {
-          await this.prisma.userRole.deleteMany({ where: { userId: existing.user.id } });
-          await this.prisma.userRole.create({
-            data: { userId: existing.user.id, roleId: targetRole.id },
-          });
-        }
-      }
-
-      // If credentials (username or password) changed, dispatch notification email
-      if (credentialsChanged) {
-        try {
-          await this.mailService.sendCredentialsUpdatedEmail({
-            to: (dto.email || existing.email).trim(),
-            fullName: `${dto.firstName ?? existing.firstName} ${dto.lastName ?? existing.lastName}`.trim(),
-            username: finalUsername || existing.user.username,
-            newPassword: newPassword,
-          });
-        } catch (mErr: any) {
-          console.warn(`Could not dispatch credential change email: ${mErr.message}`);
-        }
-      }
     } else {
-      // Find if user already exists for this employee
-      const reqUsername = dto.username?.trim() || (dto.email || existing.email).split('@')[0];
+      // Link employee to existing user account by email if one exists (without touching credentials)
       const existingUser = await this.prisma.user.findFirst({
-        where: { OR: [{ email: (dto.email || existing.email).trim() }, { username: reqUsername }] },
+        where: { email: (dto.email || existing.email).trim() },
       });
 
       if (existingUser) {
-        // Link employee to existing user account and sync modules/details
         updatedUserId = existingUser.id;
         const userUpdates: any = {};
         if (serializedModules !== undefined) userUpdates.assignedModules = serializedModules;
         if (dto.designation) userUpdates.designation = dto.designation;
         if (validDepartmentId !== undefined) userUpdates.departmentId = validDepartmentId;
-        if (newPassword) userUpdates.passwordHash = await bcrypt.hash(newPassword, 10);
         if (Object.keys(userUpdates).length > 0) {
           await this.prisma.user.update({
             where: { id: existingUser.id },
             data: userUpdates,
           });
         }
-      } else if (dto.createUserAccount || (dto.username && dto.password)) {
-
-      const rawPass = dto.password || 'Saark@2026';
-      const passwordHash = await bcrypt.hash(rawPass, 10);
-      const newUser = await this.prisma.user.create({
-        data: {
-          username: reqUsername,
-          email: (dto.email || existing.email).trim(),
-          fullName: `${dto.firstName ?? existing.firstName} ${dto.lastName ?? existing.lastName}`.trim(),
-          phone: dto.phone ?? existing.phone,
-          designation: dto.designation ?? existing.designation,
-          departmentId: validDepartmentId !== undefined ? validDepartmentId : existing.departmentId,
-          passwordHash,
-          status: 'ACTIVE',
-          faceVerificationEnabled: Boolean(existing.faceBiometric?.isActive),
-          faceVerificationStatus: existing.faceBiometric?.isActive ? 'ENROLLED' : 'NOT_ENROLLED',
-          faceEnrolledAt: existing.faceBiometric?.enrolledAt ?? null,
-          assignedModules: serializedModules !== undefined ? serializedModules : existing.assignedModules,
-        },
-      });
-
-      // Role
-      const targetRoleId = dto.roleId;
-      const role = await this.prisma.role.findFirst({
-        where: targetRoleId ? { OR: [{ id: targetRoleId }, { code: targetRoleId }] } : { code: 'ROLE_EMPLOYEE' },
-      });
-      if (role) {
-        await this.prisma.userRole.create({
-          data: { userId: newUser.id, roleId: role.id },
-        });
-      }
-
-      updatedUserId = newUser.id;
-
-      // Link biometric if exists
-      if (existing.faceBiometric) {
-        await this.prisma.employeeFaceBiometric.update({
-          where: { id: existing.faceBiometric.id },
-          data: { userId: newUser.id },
-        });
-      }
-
-      // Send welcome email
-      try {
-        await this.mailService.sendWelcomeEmployeeEmail({
-          to: (dto.email || existing.email).trim(),
-          fullName: `${dto.firstName ?? existing.firstName} ${dto.lastName ?? existing.lastName}`.trim(),
-          username: reqUsername,
-          password: rawPass,
-          employeeCode: existing.employeeCode,
-          designation: dto.designation ?? existing.designation,
-        });
-      } catch (mErr: any) {
-        console.warn(`Could not dispatch welcome email: ${mErr.message}`);
       }
     }
-  }
 
     const updated = await this.prisma.employee.update({
       where: { id: existing.id },

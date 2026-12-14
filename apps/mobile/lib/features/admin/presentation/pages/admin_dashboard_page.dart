@@ -442,6 +442,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
 
   void _showResetPasswordDialog(AdminUserItem user) {
     final passwordCtrl = TextEditingController(text: 'Saark@2026');
+    bool obscurePassword = false;
     bool isSubmitting = false;
 
     showDialog<void>(
@@ -472,25 +473,46 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Assign a new temporary password for ${user.fullName} (${user.email}).',
+                    'Assign a new password for ${user.fullName} (${user.email}). Saved directly to backend.',
                     style: const TextStyle(color: AppTypography.darkTextSecondary, fontSize: 13),
                   ),
                   AppSpacing.gapH16,
                   TextField(
                     controller: passwordCtrl,
+                    obscureText: obscurePassword,
                     style: const TextStyle(color: AppTypography.darkTextPrimary, fontSize: 14),
                     decoration: InputDecoration(
                       labelText: 'New Password',
+                      helperText: 'Min 8 chars, include at least 1 digit & 1 special char',
+                      helperStyle: const TextStyle(color: AppTypography.darkTextMuted, fontSize: 11),
                       labelStyle: const TextStyle(color: AppTypography.darkTextMuted),
                       prefixIcon: const Icon(Icons.key_rounded, color: AppTheme.primary, size: 18),
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.refresh_rounded, color: AppTheme.primary, size: 18),
-                        onPressed: () {
-                          const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%*';
-                          final rand = Random();
-                          final gen = List.generate(10, (_) => chars[rand.nextInt(chars.length)]).join();
-                          setDlgState(() => passwordCtrl.text = gen);
-                        },
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: obscurePassword ? 'Show Password' : 'Hide Password',
+                            icon: Icon(
+                              obscurePassword ? Icons.visibility_off : Icons.visibility,
+                              color: AppTypography.darkTextMuted,
+                              size: 18,
+                            ),
+                            onPressed: () => setDlgState(() => obscurePassword = !obscurePassword),
+                          ),
+                          IconButton(
+                            tooltip: 'Generate Strong Password',
+                            icon: const Icon(Icons.refresh_rounded, color: AppTheme.primary, size: 18),
+                            onPressed: () {
+                              const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%*';
+                              final rand = Random();
+                              final gen = '${List.generate(8, (_) => chars[rand.nextInt(chars.length)]).join()}9!';
+                              setDlgState(() {
+                                passwordCtrl.text = gen;
+                                obscurePassword = false;
+                              });
+                            },
+                          ),
+                        ],
                       ),
                       filled: true,
                       fillColor: AppTheme.darkBackground,
@@ -501,7 +523,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(ctx),
+                  onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
                   child: const Text('Cancel', style: TextStyle(color: AppTypography.darkTextSecondary)),
                 ),
                 ElevatedButton(
@@ -510,15 +532,22 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                       : () async {
                           final sm = ScaffoldMessenger.of(context);
                           final nav = Navigator.of(ctx);
+                          final newPass = passwordCtrl.text.trim();
+                          if (newPass.isEmpty) {
+                            sm.showSnackBar(
+                              const SnackBar(content: Text('Please enter a new password.'), backgroundColor: AppTheme.error),
+                            );
+                            return;
+                          }
                           setDlgState(() => isSubmitting = true);
                           try {
                             final repo = ref.read(adminRepositoryProvider);
-                            final pass = await repo.resetUserPassword(user.id, newPassword: passwordCtrl.text.trim());
+                            final pass = await repo.resetUserPassword(user.id, newPassword: newPass);
                             if (mounted) {
                               nav.pop();
                               sm.showSnackBar(
                                 SnackBar(
-                                  content: Text('✅ Password reset for "${user.username}". Temporary: $pass'),
+                                  content: Text('✅ Password updated & saved for "${user.username}". New password: $pass'),
                                   backgroundColor: const Color(0xFF2E7D32),
                                 ),
                               );
@@ -526,9 +555,16 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                             }
                           } catch (err) {
                             setDlgState(() => isSubmitting = false);
+                            String errorMsg = err.toString();
+                            if (err is DioException && err.response?.data != null) {
+                              final d = err.response!.data;
+                              if (d is Map && d['message'] != null) {
+                                errorMsg = d['message'] is List ? (d['message'] as List).join(', ') : d['message'].toString();
+                              }
+                            }
                             if (mounted) {
                               sm.showSnackBar(
-                                SnackBar(content: Text('Failed: $err'), backgroundColor: AppTheme.error),
+                                SnackBar(content: Text('Failed: $errorMsg'), backgroundColor: AppTheme.error),
                               );
                             }
                           }
@@ -719,7 +755,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                                 AppSpacing.gapH4,
                                 _buildDialogInput(
                                   controller: passwordCtrl,
-                                  hint: 'At least 6 characters',
+                                  hint: 'Min 8 chars, 1 number & 1 special char',
                                   obscureText: obscurePassword,
                                   prefixIcon: const Icon(Icons.lock_outline, size: 16, color: AppTypography.darkTextMuted),
                                   suffixIcon: IconButton(
@@ -904,7 +940,6 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
     final phoneCtrl = TextEditingController(text: employee.phone);
     final desigCtrl = TextEditingController(text: employee.designation);
     final usernameCtrl = TextEditingController(text: employee.username ?? employee.email.split('@').first.toLowerCase());
-    final passwordCtrl = TextEditingController();
 
     String selectedDeptId = employee.departmentId ?? (_departments.isNotEmpty ? _departments.first.id : '');
     String selectedStatus = employee.status;
@@ -924,7 +959,6 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
             return <String>[];
           }());
     String? selectedRoleId = _roles.isNotEmpty ? _roles.first.id : null;
-    bool obscurePassword = true;
     bool isSubmitting = false;
 
     showDialog<void>(
@@ -1283,9 +1317,9 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                       ),
                       AppSpacing.gapH16,
 
-                      // Section 4: Login Account & Password Update
+                      // Section 4: Login Account Username
                       const Text(
-                        '4. ERP LOGIN USERNAME & PASSWORD UPDATE',
+                        '4. ERP LOGIN USERNAME',
                         style: TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: AppTypography.bold, letterSpacing: 0.5),
                       ),
                       AppSpacing.gapH8,
@@ -1303,39 +1337,25 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                           ),
                           AppSpacing.gapW12,
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Text('Reset Password (Optional):', style: TextStyle(color: AppTypography.darkTextSecondary, fontSize: 11)),
-                                    const Spacer(),
-                                    InkWell(
-                                      onTap: () {
-                                        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%*';
-                                        final rand = Random();
-                                        final gen = List.generate(10, (_) => chars[rand.nextInt(chars.length)]).join();
-                                        setDialogState(() {
-                                          passwordCtrl.text = gen;
-                                          obscurePassword = false;
-                                        });
-                                      },
-                                      child: const Text('Generate', style: TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: AppTypography.bold)),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppTheme.darkBackground,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: AppTheme.darkBorder),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.vpn_key_outlined, size: 16, color: AppTheme.primary),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'To change password, use "Reset Password" in System Users Directory.',
+                                      style: TextStyle(color: AppTypography.darkTextSecondary, fontSize: 11),
                                     ),
-                                  ],
-                                ),
-                                AppSpacing.gapH4,
-                                _buildDialogInput(
-                                  controller: passwordCtrl,
-                                  hint: 'Leave blank to keep current',
-                                  obscureText: obscurePassword,
-                                  prefixIcon: const Icon(Icons.lock_outline, size: 16, color: AppTypography.darkTextMuted),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(obscurePassword ? Icons.visibility_off : Icons.visibility, size: 16, color: AppTypography.darkTextMuted),
-                                    onPressed: () => setDialogState(() => obscurePassword = !obscurePassword),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -1363,7 +1383,6 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                           final phone = phoneCtrl.text.trim();
                           final desig = desigCtrl.text.trim();
                           final username = usernameCtrl.text.trim();
-                          final password = passwordCtrl.text.trim();
 
                           if (firstName.isEmpty || email.isEmpty) {
                             setDialogState(() => isSubmitting = false);
@@ -1385,7 +1404,6 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                               designation: desig.isNotEmpty ? desig : null,
                               status: selectedStatus,
                               username: username.isNotEmpty ? username : null,
-                              password: password.isNotEmpty ? password : null,
                               roleId: selectedRoleId,
                               assignedModules: selectedModules,
                             );
@@ -1436,8 +1454,6 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
   }
 
   void _showResendEmailDialog(Employee employee) {
-    final passwordCtrl = TextEditingController(text: 'Saark@2026');
-    bool obscurePassword = false;
     bool isSubmitting = false;
 
     showDialog<void>(
@@ -1455,42 +1471,20 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                 children: [
                   const Icon(Icons.mark_email_read_outlined, color: AppTheme.primary, size: 22),
                   const SizedBox(width: 10),
-                  Text('Resend Credentials: ${employee.fullName}', style: const TextStyle(fontSize: 15, color: Colors.white, fontWeight: FontWeight.bold)),
+                  Text('Resend Portal Access: ${employee.fullName}', style: const TextStyle(fontSize: 15, color: Colors.white, fontWeight: FontWeight.bold)),
                 ],
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Send login credentials and portal access email directly to:', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  const Text('Send portal access reminder email directly to:', style: TextStyle(color: Colors.white70, fontSize: 12)),
                   const SizedBox(height: 4),
                   Text(employee.email, style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      const Text('Password to include in email:', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                      const Spacer(),
-                      InkWell(
-                        onTap: () {
-                          const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%*';
-                          final rand = Random();
-                          final gen = List.generate(10, (_) => chars[rand.nextInt(chars.length)]).join();
-                          setDialogState(() => passwordCtrl.text = gen);
-                        },
-                        child: const Text('Generate', style: TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.bold)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  _buildDialogInput(
-                    controller: passwordCtrl,
-                    hint: 'Password',
-                    obscureText: obscurePassword,
-                    prefixIcon: const Icon(Icons.lock_outline, size: 16, color: AppTypography.darkTextMuted),
-                    suffixIcon: IconButton(
-                      icon: Icon(obscurePassword ? Icons.visibility_off : Icons.visibility, size: 16, color: AppTypography.darkTextMuted),
-                      onPressed: () => setDialogState(() => obscurePassword = !obscurePassword),
-                    ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Current password will remain unchanged. Use "Reset Password" in System Users Directory if a new password is needed.',
+                    style: TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                 ],
               ),
@@ -1507,15 +1501,12 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                           final nav = Navigator.of(ctx);
                           setDialogState(() => isSubmitting = true);
                           try {
-                            await ref.read(adminRepositoryProvider).resendWelcomeEmail(
-                              employee.id,
-                              password: passwordCtrl.text.trim(),
-                            );
+                            await ref.read(adminRepositoryProvider).resendWelcomeEmail(employee.id);
                             if (mounted) {
                               nav.pop();
                               sm.showSnackBar(
                                 SnackBar(
-                                  content: Text('✅ Credentials email dispatched to ${employee.email}'),
+                                  content: Text('✅ Portal access email dispatched to ${employee.email}'),
                                   backgroundColor: const Color(0xFF2E7D32),
                                 ),
                               );

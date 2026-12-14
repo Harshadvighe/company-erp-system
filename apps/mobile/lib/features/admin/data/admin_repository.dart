@@ -477,10 +477,8 @@ class AdminRepository {
     return response.data['data'] ?? response.data;
   }
 
-  Future<Map<String, dynamic>> resendWelcomeEmail(String employeeId, {String? password}) async {
-    final response = await _dio.post('/admin/employee-requests/$employeeId/resend-email', data: {
-      if (password != null && password.isNotEmpty) 'password': password,
-    });
+  Future<Map<String, dynamic>> resendWelcomeEmail(String employeeId) async {
+    final response = await _dio.post('/admin/employee-requests/$employeeId/resend-email');
     return response.data['data'] ?? response.data;
   }
 
@@ -494,7 +492,6 @@ class AdminRepository {
     String? designation,
     String? status,
     String? username,
-    String? password,
     String? roleId,
     List<String>? assignedModules,
   }) async {
@@ -507,7 +504,6 @@ class AdminRepository {
       if (designation != null) 'designation': designation,
       if (status != null) 'status': status,
       if (username != null) 'username': username,
-      if (password != null && password.isNotEmpty) 'password': password,
       if (roleId != null) 'roleId': roleId,
       if (assignedModules != null) 'assignedModules': assignedModules,
     });
