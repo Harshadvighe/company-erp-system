@@ -96,8 +96,11 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   const kw = Math.round(hp * 0.7457 * 10) / 10;
   const pumpsJ = getNum('J Number Of Pump', ['numberOfPumps', 'num_pumps', 'pumpQty'], 3.0);
   const starterK = getIn('K Stater Type', ['starterType', 'starter_type'], 'Automatic Selector');
-  const vfdL = getNum('L Number of VFD', ['numberOfVfd', 'num_vfd', 'vfdQty'], 3.0);
-  const bypassM = getIn('M IF MULTIVFD THEN BYPASS PROVISON NEEDED OR NOT', ['bypassProvision', 'multivfd_bypass'], 'NO').toUpperCase();
+  const isSubmersible = pumpType.toLowerCase().includes('submersible');
+  const rawVfdL = getNum('L Number of VFD', ['numberOfVfd', 'num_vfd', 'vfdQty'], isSubmersible ? 0.0 : 3.0);
+  const vfdL = isSubmersible ? 0 : rawVfdL;
+  const rawBypassM = getIn('M IF MULTIVFD THEN BYPASS PROVISON NEEDED OR NOT', ['bypassProvision', 'multivfd_bypass'], 'NO').toUpperCase();
+  const bypassM = vfdL <= 1 ? 'NO' : rawBypassM;
   const olrN = getIn('N OLR REQUIRMENT', ['olrRequirement', 'olr_required'], 'NO').toUpperCase();
   const indicatorO = getIn('O INDICTOR NEEDED OR NOT', ['indicatorRequirement', 'indicator_required'], 'NO').toUpperCase();
 
@@ -148,8 +151,10 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   // Col S: Individual pump current
   const S = hasG ? pumpCurrentG : (isInlineOrBooster ? hp * 1.5 : hp * 2.0);
 
-  // Col T: Total current (= G * L when current provided, else H * factor * J)
-  const T = hasG ? pumpCurrentG * vfdL : (isInlineOrBooster ? hp * 1.5 * pumpsJ : hp * 2.0 * pumpsJ);
+  // Col T: Total current (= G * L when VFD > 0, or G * J when VFD = 0; else H * factor * J)
+  const T = hasG
+    ? (vfdL > 0 ? pumpCurrentG * vfdL : pumpCurrentG * pumpsJ)
+    : (isInlineOrBooster ? hp * 1.5 * pumpsJ : hp * 2.0 * pumpsJ);
 
   // Col U: Controller
   const U = vfdL > 0 ? 'HMI' : 'DLC';
@@ -237,8 +242,9 @@ function calculateBOM(inputs: any, master: any[], options: any = {}) {
   const matchLen = wireInAm.match(/([0-9.]+)/);
   const totWireInLen = matchLen ? parseFloat(matchLen[1]) : 0.0;
 
-  // Col AN: Output wire length (meters = pumps * 9)
-  const AN = Math.round(pumpsJ * 9);
+  // Col AN: Output wire length (meters = pumps * output_wire_multiplier, default 9)
+  const outputWireMult = getNum('outputWireMultiplier', ['output_wire_multiplier'], 9.0);
+  const AN = Math.round(pumpsJ * outputWireMult);
 
   // Col AO: Control wire length (0.5 sqmm)
   const AO = U === 'HMI' ? AJ * 20 : AJ * 13;

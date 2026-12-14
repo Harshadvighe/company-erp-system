@@ -122,9 +122,11 @@ export class CalculationEngineService {
     const pumpPhase = (config.pumpPhase || '3PH').trim().toUpperCase();
     const pumpHp = Math.max(0.1, Number(config.pumpHp) || 1);
     const pumpQty = Math.max(1, Math.round(Number(config.pumpQty || config.numberOfPumps) || 1));
-    const vfdQty = Math.max(0, Math.round(Number(config.vfdQty !== undefined ? config.vfdQty : config.numberOfVfd) || 0));
+    const isSubmersible = pumpType.toLowerCase().includes('submersible');
+    const rawVfdQty = Math.max(0, Math.round(Number(config.vfdQty !== undefined ? config.vfdQty : config.numberOfVfd) || 0));
+    const vfdQty = isSubmersible ? 0 : rawVfdQty;
     const starterTypeInput = (config.starterType || 'Automatic Selector').trim();
-    const bypassProvision = (config.bypassProvision || 'NO').trim().toUpperCase();
+    const bypassProvision = vfdQty <= 1 ? 'NO' : (config.bypassProvision || 'NO').trim().toUpperCase();
     const olrRequirement = (config.olrRequirement || 'NO').trim().toUpperCase();
     const indicatorRequirement = (config.indicatorRequirement || 'NO').trim().toUpperCase();
     const enclosureType = (config.enclosureType || 'INDOOR').trim().toUpperCase();

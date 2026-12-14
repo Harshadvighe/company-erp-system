@@ -624,13 +624,18 @@ export class AdminService {
     const existing = await this.prisma.user.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('User not found');
 
+    if (dto.password !== undefined && String(dto.password).trim().length > 0) {
+      throw new BadRequestException(
+        'Password cannot be updated via user profile edit. Use the dedicated Reset Password option.',
+      );
+    }
+
     const updateData: any = {};
     if (dto.fullName) updateData.fullName = dto.fullName;
     if (dto.phone !== undefined) updateData.phone = dto.phone;
     if (dto.designation !== undefined) updateData.designation = dto.designation;
     if (dto.departmentId !== undefined) updateData.departmentId = dto.departmentId;
     if (dto.status) updateData.status = dto.status;
-    if (dto.password) updateData.passwordHash = await bcrypt.hash(dto.password, 12);
 
     const user = await this.prisma.user.update({ where: { id }, data: updateData });
 
@@ -764,6 +769,23 @@ export class AdminService {
     });
   }
 
+  private async validatePasswordAgainstPolicy(password: string) {
+    const trimmed = password.trim();
+    const policy = await this.getSecurityPolicy();
+    const minLen = Math.max(6, Number(policy.passwordMinLength) || 8);
+
+    if (trimmed.length < minLen) {
+      throw new BadRequestException(`Password must be at least ${minLen} characters long.`);
+    }
+    if (policy.requireNumbers && !/\d/.test(trimmed)) {
+      throw new BadRequestException('Password must include at least one numeric digit (0-9).');
+    }
+    if (policy.requireSpecialChar && !/[!@#$%^&*(),.?":{}|<>_\-+=/\\[\]~`]/.test(trimmed)) {
+      throw new BadRequestException('Password must include at least one special character (e.g. !@#%*).');
+    }
+    return trimmed;
+  }
+
   async approveEmployeeRequest(
     employeeId: string,
     dto: ApproveEmployeeRequestDto,
@@ -778,11 +800,12 @@ export class AdminService {
 
     if (!employee) throw new NotFoundException(`Employee '${employeeId}' not found`);
 
+    const validatedPassword = await this.validatePasswordAgainstPolicy(dto.password);
     const targetDeptId = dto.departmentId || employee.departmentId;
     const modulesToAssign = (dto as any).assignedModules
       ? (typeof (dto as any).assignedModules === 'string' ? (dto as any).assignedModules : JSON.stringify((dto as any).assignedModules))
       : (employee.assignedModules || null);
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const passwordHash = await bcrypt.hash(validatedPassword, 12);
     let user: any;
 
     if (employee.userId) {
@@ -1187,7 +1210,13 @@ export class AdminService {
       });
     }
 
-    // Update User if exists
+    // Update User if exists (password updates are isolated to resetPassword)
+    if (dto.password !== undefined && String(dto.password).trim().length > 0) {
+      throw new BadRequestException(
+        'Password cannot be modified in Edit Employee Details. Use Admin > Users Directory > Reset Password.',
+      );
+    }
+
     if (user) {
       const userUpdateData: any = {};
       const fullName = `${dto.firstName ?? employee?.firstName ?? ''} ${dto.lastName ?? employee?.lastName ?? ''}`.trim();
@@ -1198,9 +1227,6 @@ export class AdminService {
       if (dto.designation !== undefined) userUpdateData.designation = dto.designation.trim();
       if (dto.status) userUpdateData.status = dto.status;
       if (dto.username) userUpdateData.username = dto.username.trim();
-      if (dto.password && dto.password.length >= 6) {
-        userUpdateData.passwordHash = await bcrypt.hash(dto.password, 12);
-      }
       if (modulesJson !== undefined) {
         userUpdateData.assignedModules = modulesJson;
       }
@@ -1294,7 +1320,7 @@ export class AdminService {
     return this.mailService.sendDirectTestEmail(to);
   }
 
-  async resendWelcomeEmail(employeeIdOrCode: string, customPassword?: string) {
+  async resendWelcomeEmail(employeeIdOrCode: string, _customPassword?: string) {
     const employee = await this.prisma.employee.findFirst({
       where: { OR: [{ id: employeeIdOrCode }, { employeeCode: employeeIdOrCode }] },
       include: { department: true, user: true },
@@ -1308,21 +1334,12 @@ export class AdminService {
 
     const settings = await this.getSettings();
     const username = employee.user?.username || employee.email.split('@')[0];
-    const passwordToSend = customPassword && customPassword.trim().length >= 6 ? customPassword.trim() : 'Saark@2026';
-
-    if (customPassword && employee.user?.id) {
-      const passwordHash = await bcrypt.hash(passwordToSend, 10);
-      await this.prisma.user.update({
-        where: { id: employee.user.id },
-        data: { passwordHash, failedFaceAttempts: 0, faceLockoutUntil: null },
-      });
-    }
 
     const sent = await this.mailService.sendWelcomeEmployeeEmail({
       to: employee.email,
       fullName: `${employee.firstName} ${employee.lastName}`.trim(),
       username,
-      password: passwordToSend,
+      password: '[Current Password Retained — Contact Admin to Reset if Forgotten]',
       employeeCode: employee.employeeCode,
       departmentName: employee.department?.name,
       designation: employee.designation,
@@ -1852,8 +1869,11 @@ export class AdminService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException(`User with ID ${userId} not found`);
 
-    const passwordToSet = newPassword && newPassword.trim().length >= 6 ? newPassword.trim() : 'Saark@2026';
-    const passwordHash = await bcrypt.hash(passwordToSet, 10);
+    const passwordToSet =
+      newPassword !== undefined
+        ? await this.validatePasswordAgainstPolicy(newPassword)
+        : 'Saark@2026';
+    const passwordHash = await bcrypt.hash(passwordToSet, 12);
 
     await this.prisma.user.update({
       where: { id: userId },
@@ -1861,6 +1881,8 @@ export class AdminService {
         passwordHash,
         failedFaceAttempts: 0,
         faceLockoutUntil: null,
+        isIdleLocked: false,
+        idleLogoutCount: 0,
       },
     });
 

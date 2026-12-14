@@ -334,10 +334,6 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
   String? _passportPhotoBase64;
   String? _livePhotoBase64;
   bool _enableFaceAuth = true;
-  bool _createUserAccount = true;
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController(text: 'Saark@2026');
-  String _selectedRole = 'ROLE_EMPLOYEE';
   bool _isBiometricEnrolled = false;
 
   // ERP Module Options for Granular Employee Access & Designed Models
@@ -631,8 +627,6 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
     _phoneController.dispose();
     _addressController.dispose();
     _designationController.dispose();
-    _usernameController.dispose();
-    _passwordController.dispose();
     super.dispose();
   }
 
@@ -659,9 +653,6 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       }
       _selectedDesignation = recDesig.isNotEmpty ? recDesig : 'Junior Design Engineer';
       _designationController.text = _selectedDesignation;
-      _usernameController.text = (record.username != null && record.username!.isNotEmpty)
-          ? record.username!
-          : record.workEmail.split('@').first;
       if (record.departmentId != null && _departments.any((d) => d.id == record.departmentId)) {
         _selectedDepartmentId = record.departmentId;
       }
@@ -882,8 +873,6 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       _passportPhotoBase64 = null;
       _livePhotoBase64 = null;
       _isBiometricEnrolled = false;
-      _usernameController.clear();
-      _passwordController.text = 'Saark@2026';
       _enableFaceAuth = true;
       _selectedModules = ['SALES_MARKETING'];
       if (_departments.isNotEmpty) {
@@ -1008,12 +997,6 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
         if (_livePhotoBase64 != null) 'livePhotoBase64': _livePhotoBase64,
         'enableFaceAuth': _enableFaceAuth,
         'assignedModules': _selectedModules,
-        'createUserAccount': _createUserAccount,
-        if (_usernameController.text.trim().isNotEmpty)
-          'username': _usernameController.text.trim(),
-        if (_passwordController.text.trim().isNotEmpty)
-          'password': _passwordController.text.trim(),
-        'roleId': _selectedRole,
       };
 
       // Find department name
@@ -1061,9 +1044,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
           hasBiometric: _isBiometricEnrolled,
           faceVerificationEnabled: _enableFaceAuth,
           avatarUrl: updated.avatarUrl,
-          username: _usernameController.text.trim().isNotEmpty
-              ? _usernameController.text.trim()
-              : updated.username,
+          username: updated.username,
           assignedModules: List<String>.from(_selectedModules),
         );
 
@@ -1080,7 +1061,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('✅ Employee "$fullName" (${updated.employeeCode}) updated! Login credentials synced & security notice dispatched to $workEmail.'),
+              content: Text('✅ Employee "$fullName" (${updated.employeeCode}) profile updated!'),
               backgroundColor: const Color(0xFF2E7D32),
               duration: const Duration(seconds: 4),
             ),
@@ -1967,85 +1948,19 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                       ),
                     ),
                     const SizedBox(width: 20),
-                    // Create User Account Toggle
-                    InkWell(
-                      onTap: () => setState(() => _createUserAccount = !_createUserAccount),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: Checkbox(
-                              value: _createUserAccount,
-                              activeColor: const Color(0xFFF26522),
-                              onChanged: (v) => setState(() => _createUserAccount = v ?? true),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'Provision ERP Login Account',
-                            style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
-                          ),
-                        ],
+                    const Expanded(
+                      child: Text(
+                        'Login credentials, roles & password resets are managed exclusively in the Admin module.',
+                        style: TextStyle(color: Colors.white54, fontSize: 11, fontStyle: FontStyle.italic),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
-
-                if (_createUserAccount) ...[
-                  const SizedBox(height: 8),
-                  const Divider(color: Color(0xFF2C2E33), height: 1),
-                  const SizedBox(height: 8),
-                  // Username, Password, Role row
-                  isWide
-                      ? Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: _buildInlineField(
-                                label: 'Login Username:',
-                                input: _buildTextInput(
-                                  controller: _usernameController,
-                                  onChanged: null,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              flex: 3,
-                              child: _buildInlineField(
-                                label: 'Initial Password:',
-                                input: _buildTextInput(
-                                  controller: _passwordController,
-                                  onChanged: null,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              flex: 3,
-                              child: _buildInlineField(
-                                label: 'ERP Role:',
-                                input: _buildRoleDropdown(),
-                              ),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          children: [
-                            _buildInlineField(label: 'Username:', input: _buildTextInput(controller: _usernameController)),
-                            const SizedBox(height: 6),
-                            _buildInlineField(label: 'Password:', input: _buildTextInput(controller: _passwordController)),
-                            const SizedBox(height: 6),
-                            _buildInlineField(label: 'ERP Role:', input: _buildRoleDropdown()),
-                          ],
-                        ),
-                  const SizedBox(height: 10),
-                  const Divider(color: Color(0xFF2C2E33), height: 1),
-                  const SizedBox(height: 10),
-                  _buildModuleAccessSection(isWide: isWide),
-                ],
+                const SizedBox(height: 10),
+                const Divider(color: Color(0xFF2C2E33), height: 1),
+                const SizedBox(height: 10),
+                _buildModuleAccessSection(isWide: isWide),
               ],
             ),
           ),
@@ -2460,49 +2375,6 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildInlineField({required String label, required Widget input}) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 95,
-          child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-        ),
-        Expanded(child: input),
-      ],
-    );
-  }
-
-  Widget _buildRoleDropdown() {
-    return Container(
-      height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF141517),
-        borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: const Color(0xFF2C2E33)),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _selectedRole,
-          dropdownColor: const Color(0xFF1E2024),
-          icon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 18),
-          isDense: true,
-          isExpanded: true,
-          style: const TextStyle(color: Colors.white, fontSize: 11.5),
-          items: const [
-            DropdownMenuItem(value: 'ROLE_EMPLOYEE', child: Text('Employee (Staff)')),
-            DropdownMenuItem(value: 'ROLE_PM', child: Text('Project Manager')),
-            DropdownMenuItem(value: 'ROLE_HR', child: Text('HR Manager')),
-            DropdownMenuItem(value: 'ROLE_ADMIN', child: Text('System Administrator')),
-          ],
-          onChanged: (v) {
-            if (v != null) setState(() => _selectedRole = v);
-          },
-        ),
       ),
     );
   }

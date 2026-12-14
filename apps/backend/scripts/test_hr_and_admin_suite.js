@@ -169,24 +169,44 @@ async function run() {
   assert(welcomeMail?.subject.includes('Welcome to Saark Exploration'), 'Welcome email subject is correct');
 
   // -------------------------------------------------------------
-  // TEST 6: HR Updates Username and Password -> Triggers Update Email
+  // TEST 6: Single-Source Password Policy (HR blocked, Admin updates)
   // -------------------------------------------------------------
-  console.log('\nTEST 6: HR Updates Employee Username & Password -> Dispatches Update Email...');
-  const updatedUsername = `rohan_updated_${testSuffix}`;
+  console.log('\nTEST 6: Verifying Single-Source Password Policy (Admin only)...');
   const updatedPassword = 'NewSecret@2026';
 
-  const updateRes = await fetch(`${BASE_URL}/hr/employees/${empId}`, {
+  // 6a. HR attempting to update password must be rejected
+  const hrPassRejectRes = await fetch(`${BASE_URL}/hr/employees/${empId}`, {
     method: 'PUT',
     headers: hrHeaders,
     body: JSON.stringify({
-      username: updatedUsername,
       password: updatedPassword,
       designation: 'Lead Production Engineer',
     }),
   });
-  assert(updateRes.ok, 'PUT /hr/employees/:id returns 200 OK');
+  assert(hrPassRejectRes.status === 400, 'PUT /hr/employees/:id rejects password updates (HTTP 400)');
+
+  // 6b. Admin updates password via single authoritative endpoint
+  const resetPassRes = await fetch(`${BASE_URL}/admin/users/${approvedUser.id}/reset-password`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      password: updatedPassword,
+    }),
+  });
+  assert(resetPassRes.ok, 'PATCH /admin/users/:id/reset-password updates password (HTTP 200)');
+
+  // 6c. HR updating non-credential profile fields does NOT overwrite password
+  const updateRes = await fetch(`${BASE_URL}/hr/employees/${empId}`, {
+    method: 'PUT',
+    headers: hrHeaders,
+    body: JSON.stringify({
+      designation: 'Lead Production Engineer',
+    }),
+  });
+  assert(updateRes.ok, 'PUT /hr/employees/:id updates profile without touching password');
   const updateData = (await updateRes.json()).data;
-  assert(updateData?.user?.username === updatedUsername, `Linked User record redirected/updated to "${updatedUsername}"`);
+  assert(updateData?.designation === 'Lead Production Engineer', 'Employee designation updated by HR');
+  const updatedUsername = approvedUsername;
 
   // Verify credential change email in mail logs
   const mailLogsAfterUpdate = (await (await fetch(`${BASE_URL}/admin/mail-logs`, { headers: adminHeaders })).json()).data || [];

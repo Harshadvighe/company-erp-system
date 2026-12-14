@@ -143,11 +143,15 @@ export class BoosterPumpCalculatorService {
     const switchgearMake = input.switchgear_make || raw.switchgearMake || 'Schneider';
     const isMccb = String(q['Z'] || '').toUpperCase().includes('MCCB');
 
+    const totalCurrentFormulaNote = Number(q['Y']) > 0
+      ? `Total Current: ${q['T']} A (Pump Current x Number of VFD)`
+      : `Total Current: ${q['T']} A (Pump Current x Number of Pumps)`;
+
     // Clean, 100% sheet-reconciled sizing logic (NO invented lines, NO neutral protection MCB, NO breaking capacity)
     const incomerSummary = [
       'AUTO BREAKER SELECTION LOGIC:',
       `Individual Pump Current: ${q['S']} A`,
-      `Total Current: ${q['T']} A (Pump Current x Number of VFD)`,
+      totalCurrentFormulaNote,
       `Result: ${q['Z']}`,
       `Panel Application: ${panelClass}`,
       `Spreader: ${q['AA']}`,

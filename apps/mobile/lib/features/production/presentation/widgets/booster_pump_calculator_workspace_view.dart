@@ -36,7 +36,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
   final _pumpHpCtrl = TextEditingController(text: '20');
   int _numPumps = 3;
   String _starterType = 'DOL';
-  int _numVfd = 3;
+  int _numVfd = 0;
   String _multiVfdBypass = 'NO';
   String _olrRequired = 'NO';
   String _indicatorRequired = 'YES';
@@ -74,6 +74,20 @@ class _BoosterPumpCalculatorWorkspaceViewState
     super.dispose();
   }
 
+  bool _isSubmersiblePumpType(String model) =>
+      model.toLowerCase().contains('submersible');
+
+  void _recalculateDefaultCurrent() {
+    final hp = double.tryParse(_pumpHpCtrl.text.trim());
+    if (hp == null || hp <= 0) return;
+    final factor = (_pumpModel.contains('Booster') ||
+            _pumpModel.contains('Inline') ||
+            _pumpModel.contains('Horizontal'))
+        ? 1.5
+        : 2.0;
+    _pumpCurrentCtrl.text = (hp * factor).toStringAsFixed(1);
+  }
+
   double get _calculatedKw {
     final hp = double.tryParse(_pumpHpCtrl.text) ?? 20;
     return double.parse((hp * 0.7457).toStringAsFixed(1));
@@ -83,12 +97,15 @@ class _BoosterPumpCalculatorWorkspaceViewState
     setState(() => _isLoading = true);
     try {
       final repo = ref.read(panelManufacturingRepositoryProvider);
-      final hp = double.tryParse(_pumpHpCtrl.text) ?? 20;
-      final flc = double.tryParse(_pumpCurrentCtrl.text) ?? 40;
+      final hp = double.tryParse(_pumpHpCtrl.text.trim()) ?? 20;
+      final flcText = _pumpCurrentCtrl.text.trim();
+      final flc = flcText.isEmpty ? null : double.tryParse(flcText);
       final margin = double.tryParse(_customerMarginCtrl.text) ?? 0;
       final outMultiplier = double.tryParse(_outputWireMultiplierCtrl.text) ?? 9;
+      final effectiveNumVfd = _isSubmersiblePumpType(_pumpModel) ? 0 : _numVfd;
+      final effectiveBypass = effectiveNumVfd <= 1 ? 'NO' : _multiVfdBypass;
 
-      final payload = {
+      final payload = <String, dynamic>{
         'product_type': _productType,
         'pump_model': _pumpModel,
         'switchgear_make': _switchgearMake,
@@ -96,11 +113,11 @@ class _BoosterPumpCalculatorWorkspaceViewState
         'vfd_make': _vfdMake,
         'phase': _phase,
         'pump_hp': hp,
-        'pump_current': flc,
+        if (flc != null && flc > 0) 'pump_current': flc,
         'num_pumps': _numPumps,
         'starter_type': _starterType,
-        'num_vfd': _numVfd,
-        'multivfd_bypass': _multiVfdBypass,
+        'num_vfd': effectiveNumVfd,
+        'multivfd_bypass': effectiveBypass,
         'olr_required': _olrRequired,
         'indicator_required': _indicatorRequired,
         'panel_type': _panelType,
@@ -580,7 +597,9 @@ class _BoosterPumpCalculatorWorkspaceViewState
                 _buildModalSection('A. Kilowatt & Current Formulation', [
                   'kW = HP × 0.7457 = ${_pumpHpCtrl.text} × 0.7457 = $_calculatedKw kW',
                   'Individual Pump FLC = ${_pumpCurrentCtrl.text} A',
-                  'Total Panel Current = Individual FLC × VFDs = ${derived['totalCurrent']} A',
+                  (_isSubmersiblePumpType(_pumpModel) || _numVfd == 0)
+                      ? 'Total Panel Current = Individual FLC × Pumps = ${derived['totalCurrent']} A'
+                      : 'Total Panel Current = Individual FLC × VFDs = ${derived['totalCurrent']} A',
                 ]),
                 const SizedBox(height: 12),
                 _buildModalSection('B. Starter & Contactor Count', [
@@ -860,80 +879,92 @@ class _BoosterPumpCalculatorWorkspaceViewState
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 800;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.of(context).size.width;
+        final isMobile = availableWidth < 800;
 
-    return Container(
-      color: const Color(0xFF111215),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ─── 1. Sub-Header: Back to Option Bar ──────────────────
-          _buildBackToDashboardBar(isMobile),
+        return Container(
+          color: const Color(0xFF111215),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ─── 1. Sub-Header: Back to Option Bar ──────────────────
+              _buildBackToDashboardBar(isMobile),
 
-          // ─── 2. Tab Strip: "Material & Labor Calculator" ───────────
-          _buildTabStrip(),
+              // ─── 2. Tab Strip: "Material & Labor Calculator" ───────────
+              _buildTabStrip(),
 
-          // ─── 3. Action Title & Customer Selection Strip ────────────
-          _buildWorkspaceHeaderBar(isMobile),
+              // ─── 3. Action Title & Customer Selection Strip ────────────
+              _buildWorkspaceHeaderBar(isMobile),
 
-          // ─── 4. Main Scrollable Content Area ───────────────────────
-          Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: isMobile ? 8 : 14,
-                vertical: isMobile ? 8 : 12,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (isMobile) ...[
-                    // Mobile: Full width stacked inputs and white document sheet
-                    _buildYellowInputsBox(),
-                    const SizedBox(height: 16),
-                    _buildRightDocumentSheet(),
-                  ] else
-                    // Desktop: Upper Split: Left = Inputs (Yellow Section) | Right = Document Canvas
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Left Box: Inputs (Yellow Section)
-                        Expanded(
-                          flex: 6,
-                          child: _buildYellowInputsBox(),
+              // ─── 4. Main Scrollable Content Area ───────────────────────
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isMobile ? 8 : 14,
+                    vertical: isMobile ? 8 : 12,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isMobile) ...[
+                        // Mobile: Full width stacked inputs and white document sheet
+                        _buildYellowInputsBox(),
+                        const SizedBox(height: 16),
+                        _buildRightDocumentSheet(),
+                      ] else
+                        // Desktop: Upper Split: Left = Inputs (Yellow Section) | Right = Document Canvas
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Left Box: Inputs (Yellow Section)
+                            Expanded(
+                              flex: 6,
+                              child: _buildYellowInputsBox(),
+                            ),
+                            const SizedBox(width: 14),
+                            // Right Box: White Document Preview Sheet
+                            Expanded(
+                              flex: 4,
+                              child: _buildRightDocumentSheet(),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 14),
-                        // Right Box: White Document Preview Sheet
-                        Expanded(
-                          flex: 4,
-                          child: _buildRightDocumentSheet(),
-                        ),
-                      ],
-                    ),
 
-                  const SizedBox(height: 18),
+                      const SizedBox(height: 18),
 
-                  // Bottom Section: Material Breakdown & BOM Table
-                  _buildBottomBOMSection(),
-                ],
+                      // Bottom Section: Material Breakdown & BOM Table
+                      _buildBottomBOMSection(),
+                    ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   // ─── 1. Sub-Header Bar (← Back to Option) ──────────────────────────────
   Widget _buildBackToDashboardBar([bool isMobile = false]) {
     return Container(
-      height: 38,
+      constraints: const BoxConstraints(minHeight: 38),
       color: const Color(0xFF222327),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (widget.onBackToDashboard != null) ...[
                 InkWell(
@@ -1023,7 +1054,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
 
     final customerDropdown = Container(
       height: 30,
-      constraints: BoxConstraints(minWidth: isMobile ? 120 : 160, maxWidth: isMobile ? 170 : 220),
+      width: isMobile ? 175 : 210,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: const Color(0xFF1C1D21),
@@ -1034,14 +1065,15 @@ class _BoosterPumpCalculatorWorkspaceViewState
         child: DropdownButton<String>(
           value: _selectedCustomerId,
           isDense: true,
+          isExpanded: true,
           dropdownColor: const Color(0xFF222428),
           icon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 16),
           style: const TextStyle(color: Colors.white, fontSize: 12.5),
-          hint: const Text('Customer (0%)', style: TextStyle(color: Colors.white, fontSize: 12.5)),
+          hint: const Text('Customer (0%)', overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 12.5)),
           items: [
             const DropdownMenuItem<String>(
               value: null,
-              child: Text('Customer (0%)'),
+              child: Text('Customer (0%)', overflow: TextOverflow.ellipsis),
             ),
             ...customers.map(
               (c) => DropdownMenuItem(
@@ -1136,14 +1168,18 @@ class _BoosterPumpCalculatorWorkspaceViewState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Material & Labor Calculator',
-                  style: TextStyle(
-                    color: Color(0xFFF15A24),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
+                const Expanded(
+                  child: Text(
+                    'Material & Labor Calculator',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(0xFFF15A24),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 priceListBtn,
               ],
             ),
@@ -1172,7 +1208,11 @@ class _BoosterPumpCalculatorWorkspaceViewState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       color: const Color(0xFF141518),
-      child: Row(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           const Text(
             'Material & Labor Calculator',
@@ -1183,18 +1223,21 @@ class _BoosterPumpCalculatorWorkspaceViewState
               letterSpacing: 0.3,
             ),
           ),
-          const Spacer(),
-          const Text(
-            'Select Customer:  ',
-            style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                'Select Customer:',
+                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              customerDropdown,
+              marginBox,
+              addCustomerBtn,
+              priceListBtn,
+            ],
           ),
-          customerDropdown,
-          const SizedBox(width: 8),
-          marginBox,
-          const SizedBox(width: 8),
-          addCustomerBtn,
-          const SizedBox(width: 8),
-          priceListBtn,
         ],
       ),
     );
@@ -1252,13 +1295,13 @@ class _BoosterPumpCalculatorWorkspaceViewState
               onChanged: (v) {
                 setState(() {
                   _pumpModel = v!;
-                  final hp = double.tryParse(_pumpHpCtrl.text) ?? 20;
-                  final factor = (_pumpModel.contains('Booster') ||
-                          _pumpModel.contains('Inline') ||
-                          _pumpModel.contains('Horizontal'))
-                      ? 1.5
-                      : 2.0;
-                  _pumpCurrentCtrl.text = (hp * factor).toStringAsFixed(1);
+                  if (_isSubmersiblePumpType(_pumpModel)) {
+                    _numVfd = 0;
+                    _multiVfdBypass = 'NO';
+                  } else if (_numVfd == 0 && _numPumps > 0) {
+                    _numVfd = 1;
+                  }
+                  _recalculateDefaultCurrent();
                 });
                 _runCalculation();
               },
@@ -1284,24 +1327,26 @@ class _BoosterPumpCalculatorWorkspaceViewState
           // Row 3
           _buildPairedInputsRow(
             leftLabel: 'VFD MAKE:',
-            leftWidget: _buildDropdown(
-              value: _vfdMake,
-              items: const [
-                'Delta',
-                'Danfoss',
-                'Schneider Electric',
-                'Emotron',
-                'Siemens',
-                'ABB',
-                'Yaskawa',
-                'Mitsubishi Electric',
-                'Fuji Electric',
-                'L&T',
-                'CG Power',
-                'Inovance',
-              ],
-              onChanged: (v) => setState(() => _vfdMake = v!),
-            ),
+            leftWidget: (_isSubmersiblePumpType(_pumpModel) || _numVfd == 0)
+                ? _buildReadOnlyTextField('N/A (No VFD)')
+                : _buildDropdown(
+                    value: _vfdMake,
+                    items: const [
+                      'Delta',
+                      'Danfoss',
+                      'Schneider Electric',
+                      'Emotron',
+                      'Siemens',
+                      'ABB',
+                      'Yaskawa',
+                      'Mitsubishi Electric',
+                      'Fuji Electric',
+                      'L&T',
+                      'CG Power',
+                      'Inovance',
+                    ],
+                    onChanged: (v) => setState(() => _vfdMake = v!),
+                  ),
             rightLabel: 'PUMP TYPE 3PH/1PH:',
             rightWidget: _buildDropdown(
               value: _phase,
@@ -1316,7 +1361,9 @@ class _BoosterPumpCalculatorWorkspaceViewState
             leftWidget: _buildTextField(_pumpCurrentCtrl, onChanged: (_) => _runCalculation()),
             rightLabel: 'Pump HP:',
             rightWidget: _buildTextField(_pumpHpCtrl, onChanged: (_) {
-              setState(() {});
+              setState(() {
+                _recalculateDefaultCurrent();
+              });
               _runCalculation();
             }),
           ),
@@ -1332,7 +1379,12 @@ class _BoosterPumpCalculatorWorkspaceViewState
               onChanged: (v) {
                 setState(() {
                   _numPumps = int.parse(v!);
-                  if (_numVfd > _numPumps) _numVfd = _numPumps;
+                  if (_isSubmersiblePumpType(_pumpModel)) {
+                    _numVfd = 0;
+                    _multiVfdBypass = 'NO';
+                  } else if (_numVfd > _numPumps) {
+                    _numVfd = _numPumps;
+                  }
                 });
                 _runCalculation();
               },
@@ -1348,21 +1400,28 @@ class _BoosterPumpCalculatorWorkspaceViewState
               onChanged: (v) => setState(() => _starterType = v!),
             ),
             rightLabel: 'Number of VFD:',
-            rightWidget: _buildDropdown(
-              value: '$_numVfd',
-              items: List.generate(_numPumps + 1, (i) => '$i'),
-              onChanged: (v) => setState(() => _numVfd = int.parse(v!)),
-            ),
+            rightWidget: _isSubmersiblePumpType(_pumpModel)
+                ? _buildReadOnlyTextField('0 (No VFD for Submersible)')
+                : _buildDropdown(
+                    value: '$_numVfd',
+                    items: List.generate(_numPumps + 1, (i) => '$i'),
+                    onChanged: (v) => setState(() {
+                      _numVfd = int.parse(v!);
+                      if (_numVfd <= 1) _multiVfdBypass = 'NO';
+                    }),
+                  ),
           ),
 
           // Row 7
           _buildPairedInputsRow(
             leftLabel: 'IF MULTIVFD THEN BYPASS PROVISON NEEDED OR NOT:',
-            leftWidget: _buildDropdown(
-              value: _multiVfdBypass,
-              items: const ['YES', 'NO'],
-              onChanged: (v) => setState(() => _multiVfdBypass = v!),
-            ),
+            leftWidget: (_isSubmersiblePumpType(_pumpModel) || _numVfd <= 1)
+                ? _buildReadOnlyTextField('NO')
+                : _buildDropdown(
+                    value: _multiVfdBypass,
+                    items: const ['YES', 'NO'],
+                    onChanged: (v) => setState(() => _multiVfdBypass = v!),
+                  ),
             rightLabel: 'OLR REQUIRMENT:',
             rightWidget: _buildDropdown(
               value: _olrRequired,
@@ -1498,10 +1557,13 @@ class _BoosterPumpCalculatorWorkspaceViewState
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () {
+                  final vfdDisplay = (_isSubmersiblePumpType(_pumpModel) || _numVfd == 0)
+                      ? 'N/A (No VFD)'
+                      : _vfdMake;
                   final text = 'SAARK EXPLORATION PRIVATE LIMITED\n'
                       'Booster Pump Panel Specification\n'
                       'Product: $_productType / $_pumpModel\n'
-                      'Switchgear: $_switchgearMake | VFD: $_vfdMake\n'
+                      'Switchgear: $_switchgearMake | VFD: $vfdDisplay\n'
                       'Rating: ${_pumpHpCtrl.text} HP ($_calculatedKw kW), Total Current: ${derived['totalCurrent'] ?? 120}A\n'
                       'Starter: ${derived['starterType'] ?? 'STARDELTA'} (${derived['contactorCount'] ?? 6} Contactors)\n'
                       'Incomer: ${derived['mainIncomerType'] ?? 'THREE POLE MCCB'} (${derived['mccbRating'] ?? 125}A)\n'
@@ -1531,7 +1593,12 @@ class _BoosterPumpCalculatorWorkspaceViewState
                 : 'Standard Customer',
           ),
           _buildSheetRow('Product / Model:', '$_productType / $_pumpModel'),
-          _buildSheetRow('Switchgear / VFD:', '$_switchgearMake / $_vfdMake'),
+          _buildSheetRow(
+            'Switchgear / VFD:',
+            (_isSubmersiblePumpType(_pumpModel) || _numVfd == 0)
+                ? '$_switchgearMake / N/A (No VFD)'
+                : '$_switchgearMake / $_vfdMake',
+          ),
           _buildSheetRow('Panel Application:', '$_panelClass (${derived['controllerType'] ?? "HMI"})'),
           _buildSheetRow('Power & Current:', '${_pumpHpCtrl.text} HP ($_calculatedKw kW) • FLC ${_pumpCurrentCtrl.text} A'),
           _buildSheetRow('Total Panel Current:', '${derived['totalCurrent'] ?? 120.0} A'),
@@ -1607,10 +1674,13 @@ class _BoosterPumpCalculatorWorkspaceViewState
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'GRAND TOTAL:',
-                      style: TextStyle(color: Color(0xFFF15A24), fontSize: 12, fontWeight: FontWeight.bold),
+                    const Expanded(
+                      child: Text(
+                        'GRAND TOTAL:',
+                        style: TextStyle(color: Color(0xFFF15A24), fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       _currencyFormat.format(pricing['grandTotal'] ?? 184439.50),
                       style: const TextStyle(color: Color(0xFFF15A24), fontSize: 14, fontWeight: FontWeight.bold),
@@ -1656,8 +1726,10 @@ class _BoosterPumpCalculatorWorkspaceViewState
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 600;
-                final titleRow = Row(
-                  mainAxisSize: MainAxisSize.min,
+                final titleRow = Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     const Text(
                       'Material Breakdown & BOM',
@@ -1668,7 +1740,6 @@ class _BoosterPumpCalculatorWorkspaceViewState
                         letterSpacing: 0.3,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Text(
                       '(${rawBom.length} items)',
                       style: const TextStyle(color: Colors.white54, fontSize: 12.0),
@@ -1791,8 +1862,10 @@ class _BoosterPumpCalculatorWorkspaceViewState
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             color: const Color(0xFF131417),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
               children: [
                 Text(
                   'TOTAL MATERIAL COST (DP): ${_currencyFormat.format(pricing['totalMaterialCost'] ?? 182189.50)}',
@@ -2008,9 +2081,12 @@ class _BoosterPumpCalculatorWorkspaceViewState
                   Icon(icon, size: 16),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 13.0, fontWeight: FontWeight.bold),
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13.0, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),
@@ -2041,7 +2117,10 @@ class _BoosterPumpCalculatorWorkspaceViewState
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+          Expanded(
+            child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+          ),
+          const SizedBox(width: 8),
           Text(value, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
         ],
       ),
