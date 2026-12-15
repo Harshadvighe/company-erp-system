@@ -164,7 +164,8 @@ List<TaskItem> _sampleTasks() {
       id: 't-1',
       taskNumber: 'TSK-2026-001',
       title: 'Validate I/O Wiring Schematic with Schneider PLC',
-      description: 'Review terminal block assignments, 24V DC auxiliary loops, and safety interlocks.',
+      description:
+          'Review terminal block assignments, 24V DC auxiliary loops, and safety interlocks.',
       projectId: 'proj-1',
       projectName: 'VFD & PLC Automation Panel (Water Treatment Plant)',
       assigneeName: 'Rahul Patil',
@@ -183,7 +184,8 @@ List<TaskItem> _sampleTasks() {
       id: 't-2',
       taskNumber: 'TSK-2026-002',
       title: 'Expedite 45kW ABB VFD Drive Inward & QC Check',
-      description: 'Follow up with authorized distributor for express dispatch and gate pass.',
+      description:
+          'Follow up with authorized distributor for express dispatch and gate pass.',
       projectId: 'proj-1',
       projectName: 'VFD & PLC Automation Panel (Water Treatment Plant)',
       assigneeName: 'Sneha More',
@@ -221,7 +223,8 @@ void main() {
   for (final size in const [Size(390, 844), Size(360, 780)]) {
     final label = '${size.width.toInt()}x${size.height.toInt()}';
 
-    testWidgets('Mobile LoginPage renders without overflow on $label', (tester) async {
+    testWidgets('Mobile LoginPage renders without overflow on $label',
+        (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -241,7 +244,9 @@ void main() {
       expect(find.text('ACCOUNT SECURITY LOCKOUT'), findsNothing);
     });
 
-    testWidgets('Mobile TasksListPage, New Task dialog, Kanban & MyDailyWork render without overflow on $label', (tester) async {
+    testWidgets(
+        'Mobile TasksListPage, New Task dialog, Kanban & MyDailyWork render without overflow on $label',
+        (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -265,20 +270,43 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pump(const Duration(milliseconds: 250));
 
-      // 1. Check List View on mobile
+      // 1. Check Table & List View on mobile
       expect(find.text('Task Manager'), findsOneWidget);
       expect(find.textContaining('TSK-2026-001'), findsOneWidget);
 
-      // 2. Open + New Task dialog on mobile
+      await tester.tap(find.text('List'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.textContaining('TSK-2026-001'), findsOneWidget);
+
+      // 2. Open + New Task industrial form on mobile
       final newTaskFinder = find.text('New Task');
-      final newBtn = newTaskFinder.evaluate().isNotEmpty ? newTaskFinder : find.text('New');
+      final newBtn = newTaskFinder.evaluate().isNotEmpty
+          ? newTaskFinder
+          : find.text('New');
       await tester.tap(newBtn.first);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('New Task'), findsWidgets);
-      expect(find.text('Assigned By (Logged-in User)'), findsOneWidget);
+      expect(find.text('Create Industrial Task'), findsOneWidget);
+      expect(find.text('Save as Draft'), findsOneWidget);
       expect(find.text('Create Task'), findsOneWidget);
+      await tester.ensureVisible(find.text('Assign To'));
+      expect(find.text('Department'), findsOneWidget);
+      expect(find.text('Project / Milestone'), findsOneWidget);
+      expect(find.text('Task Owner'), findsNothing);
+      expect(find.text('Supporting Team Members (Optional)'), findsNothing);
+
+      const assigneePrompt = 'Select company employee or leave unassigned';
+      await tester.ensureVisible(find.text(assigneePrompt));
+      await tester.tap(find.text(assigneePrompt));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Select Company Employee'), findsOneWidget);
+      expect(find.text('Rahul Patil'), findsOneWidget);
+      expect(find.text('Sneha More'), findsOneWidget);
+      await tester.tap(find.text('Rahul Patil'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.textContaining('Rahul Patil'), findsOneWidget);
+      expect(find.text('Development'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Create Task'));
       await tester.pump(const Duration(milliseconds: 200));

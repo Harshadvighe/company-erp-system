@@ -75,7 +75,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
   bool _isAfterSixPm = false;
   int? _minutesUntilCutoff;
   bool _todaySubmitted = false;
-  bool _yesterdayNeedsBackfill = false;
   Map<String, dynamic>? _todayLog;
   Map<String, dynamic>? _yesterdayLog;
 
@@ -125,7 +124,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     super.dispose();
   }
 
-  String _formatDateParam(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
+  String _formatDateParam(DateTime date) =>
+      DateFormat('yyyy-MM-dd').format(date);
 
   String _formatShortDateLabel(String yyyyMmDd) {
     try {
@@ -193,7 +193,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
             ? (status['minutesUntilCutoff'] as num).toInt()
             : null;
         _todaySubmitted = status['todaySubmitted'] == true;
-        _yesterdayNeedsBackfill = status['yesterdayNeedsBackfill'] == true;
         _todayLog = status['todayLog'] is Map
             ? Map<String, dynamic>.from(status['todayLog'] as Map)
             : null;
@@ -227,7 +226,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     return u == 'saarkadmin' ||
         u == 'admin' ||
         user.roles.any(
-          (r) => ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN'].contains(r.toUpperCase()),
+          (r) =>
+              ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN'].contains(r.toUpperCase()),
         );
   }
 
@@ -290,16 +290,14 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
         _selectedWorkDate == _yesterdayDate ? _yesterdayLog : _todayLog;
     if (activeLog != null) {
       _todayWorkController.text = (activeLog['todayWork'] ?? '').toString();
-      _nextDayPlanController.text =
-          (activeLog['nextDayPlan'] ?? '').toString();
+      _nextDayPlanController.text = (activeLog['nextDayPlan'] ?? '').toString();
       _blockersController.text = (activeLog['blockers'] ?? '').toString();
 
       final shift = (activeLog['shiftName'] ?? 'General').toString();
       _selectedShift = _shiftOptions.contains(shift) ? shift : 'General';
 
       final cat = (activeLog['workCategory'] ?? 'Operations').toString();
-      _selectedCategory =
-          _categoryOptions.contains(cat) ? cat : 'Operations';
+      _selectedCategory = _categoryOptions.contains(cat) ? cat : 'Operations';
 
       final rawHours = activeLog['hoursWorked'];
       final hrs = rawHours is num ? rawHours.toDouble() : 8.0;
@@ -461,7 +459,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                           _todayWorkController.text =
                               existing.isEmpty ? line : '$existing\n$line';
                           Navigator.of(ctx).pop();
-                          _showSnack('Added ${task.taskNumber} to Work Completed.');
+                          _showSnack(
+                              'Added ${task.taskNumber} to Work Completed.');
                         },
                         child: const Text('Add to Work'),
                       ),
@@ -471,7 +470,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                           _nextDayPlanController.text =
                               existing.isEmpty ? line : '$existing\n$line';
                           Navigator.of(ctx).pop();
-                          _showSnack('Added ${task.taskNumber} to Next Day Plan.');
+                          _showSnack(
+                              'Added ${task.taskNumber} to Next Day Plan.');
                         },
                         child: const Text('To Plan'),
                       ),
@@ -610,7 +610,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     );
   }
 
-  Future<void> _reviewEntry(Map<String, dynamic> row, String targetStatus) async {
+  Future<void> _reviewEntry(
+      Map<String, dynamic> row, String targetStatus) async {
     final id = (row['id'] ?? '').toString();
     if (id.isEmpty) return;
 
@@ -643,7 +644,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               fontSize: AppTypography.scaleBodyMedium,
             ),
             decoration: _inputDecoration(
-              hintText: 'Enter supervisor inspection remark / corrective action...',
+              hintText:
+                  'Enter supervisor inspection remark / corrective action...',
             ),
           ),
           actions: [
@@ -653,7 +655,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.warning),
+              style:
+                  ElevatedButton.styleFrom(backgroundColor: AppTheme.warning),
               child: const Text('Flag Log'),
             ),
           ],
@@ -727,7 +730,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                   runSpacing: 6,
                   children: [
                     _buildMetaTag('Shift: ${row['shiftName'] ?? 'General'}'),
-                    _buildMetaTag('Category: ${row['workCategory'] ?? 'Operations'}'),
+                    _buildMetaTag(
+                        'Category: ${row['workCategory'] ?? 'Operations'}'),
                     _buildMetaTag('Hours: ${row['hoursWorked'] ?? 8}h'),
                     _buildMetaTag(
                       'Review: ${row['supervisorStatus'] ?? 'PENDING_REVIEW'}',
@@ -780,7 +784,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                           (att['originalName'] ?? att['fileName'] ?? 'File')
                               .toString();
                       return InkWell(
-                        onTap: rawUrl.isEmpty ? null : () => _openAttachment(att),
+                        onTap:
+                            rawUrl.isEmpty ? null : () => _openAttachment(att),
                         child: Container(
                           width: 140,
                           padding: const EdgeInsets.all(6),
@@ -810,7 +815,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                                         future: _getMediaBytesFuture(rawUrl),
                                         builder: (context, snapshot) {
                                           final bytes = snapshot.data;
-                                          if (bytes != null && bytes.isNotEmpty) {
+                                          if (bytes != null &&
+                                              bytes.isNotEmpty) {
                                             return ClipRRect(
                                               borderRadius:
                                                   BorderRadius.circular(4),
@@ -866,8 +872,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               },
               icon: const Icon(Icons.flag_outlined,
                   size: 16, color: AppTheme.warning),
-              label: const Text('Flag',
-                  style: TextStyle(color: AppTheme.warning)),
+              label:
+                  const Text('Flag', style: TextStyle(color: AppTheme.warning)),
             ),
           ],
           TextButton(
@@ -1089,14 +1095,41 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
   Widget build(BuildContext context) {
     final currentUser = ref.watch(currentUserProvider);
     if (currentUser == null) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Authentication required to access Daily Work.',
-            style: TextStyle(
-              color: AppTheme.darkTextSecondary,
-              fontSize: AppTypography.scaleBodyMedium,
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 420),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppTheme.darkSurface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.darkBorder),
+            ),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_outline_rounded,
+                    color: AppTheme.primary, size: 32),
+                SizedBox(height: 12),
+                Text(
+                  'Sign in required',
+                  style: TextStyle(
+                    color: AppTheme.darkText,
+                    fontSize: AppTypography.scaleTitleLarge,
+                    fontWeight: AppTypography.semiBold,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Sign in to your SAARK ERP account to access Daily Work updates and reports.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppTheme.darkTextSecondary,
+                    fontSize: AppTypography.scaleBodyMedium,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1276,7 +1309,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               onTap: () {
                 setState(() {
                   _alertOnly = false;
-                  _statusFilter = _statusFilter == 'ON_TIME' ? 'ALL' : 'ON_TIME';
+                  _statusFilter =
+                      _statusFilter == 'ON_TIME' ? 'ALL' : 'ON_TIME';
                 });
                 _reloadReportOnly();
               },
@@ -1446,35 +1480,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       );
     }
 
-    if (_yesterdayNeedsBackfill && _selectedWorkDate != _yesterdayDate) {
-      return _buildNoticeStrip(
-        icon: Icons.history_toggle_off_rounded,
-        color: AppTheme.warning,
-        text: 'Previous Day ($_yesterdayDate) log pending',
-        action: OutlinedButton(
-          onPressed: () {
-            setState(() {
-              _selectedWorkDate = _yesterdayDate;
-              _hydrateFormForSelectedDate();
-            });
-          },
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppTheme.warning,
-            side: BorderSide(color: AppTheme.warning.withValues(alpha: 0.45)),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            minimumSize: const Size(0, 32),
-          ),
-          child: Text(
-            'Fill ${_formatShortDateLabel(_yesterdayDate)}',
-            style: const TextStyle(
-              fontSize: AppTypography.scaleLabelLarge,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      );
-    }
-
     return null;
   }
 
@@ -1553,7 +1558,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: const BoxDecoration(
-              color: Color(0xFF14171D),
+              color: AppTheme.darkCard,
               borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
               border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
             ),
@@ -1625,7 +1630,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ],
             ),
           ),
-
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -1639,7 +1643,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                       label: 'Shift',
                       value: _selectedShift,
                       items: _shiftOptions
-                          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                          .map(
+                              (s) => DropdownMenuItem(value: s, child: Text(s)))
                           .toList(),
                       onChanged: (v) {
                         if (v != null) setState(() => _selectedShift = v);
@@ -1649,7 +1654,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                       label: 'Category',
                       value: _selectedCategory,
                       items: _categoryOptions
-                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .map(
+                              (c) => DropdownMenuItem(value: c, child: Text(c)))
                           .toList(),
                       onChanged: (v) {
                         if (v != null) setState(() => _selectedCategory = v);
@@ -1731,7 +1737,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                     height: AppTypography.leadingBody,
                     color: Colors.white,
                   ),
-                  decoration: _inputDecoration(hintText: 'What did you complete?'),
+                  decoration:
+                      _inputDecoration(hintText: 'What did you complete?'),
                 ),
                 const SizedBox(height: 12),
 
@@ -1751,7 +1758,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                 ),
                 const SizedBox(height: 12),
 
-                _buildFieldLabel('Blockers / Safety / Material Note (Optional)'),
+                _buildFieldLabel(
+                    'Blockers / Safety / Material Note (Optional)'),
                 const SizedBox(height: 6),
                 TextField(
                   controller: _blockersController,
@@ -1841,7 +1849,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                 SizedBox(
                   height: 42,
                   child: ElevatedButton.icon(
-                    onPressed: _saving || _uploadingMedia ? null : _saveDailyWork,
+                    onPressed:
+                        _saving || _uploadingMedia ? null : _saveDailyWork,
                     icon: _saving
                         ? const SizedBox(
                             width: 16,
@@ -2118,7 +2127,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: const BoxDecoration(
-              color: Color(0xFF14171D),
+              color: AppTheme.darkCard,
               borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
               border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
             ),
@@ -2196,7 +2205,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ],
             ),
           ),
-
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: const BoxDecoration(
@@ -2256,7 +2264,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                         _reloadReportOnly();
                       },
                     ),
-                    if (_reportScope == 'all' && _availableDepartments.isNotEmpty)
+                    if (_reportScope == 'all' &&
+                        _availableDepartments.isNotEmpty)
                       _buildToolbarFilterDropdown(
                         label: _departmentFilter == 'ALL'
                             ? 'All Depts'
@@ -2275,15 +2284,22 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                         },
                       ),
                     _buildToolbarFilterDropdown(
-                      label: _statusFilter == 'ALL' ? 'All Status' : _statusFilter,
+                      label:
+                          _statusFilter == 'ALL' ? 'All Status' : _statusFilter,
                       value: _statusFilter,
                       items: const [
-                        DropdownMenuItem(value: 'ALL', child: Text('All Status')),
-                        DropdownMenuItem(value: 'ON_TIME', child: Text('On Time')),
-                        DropdownMenuItem(value: 'LATE', child: Text('Late / Backfill')),
-                        DropdownMenuItem(value: 'MISSED', child: Text('Missed')),
-                        DropdownMenuItem(value: 'APPROVED', child: Text('Approved')),
-                        DropdownMenuItem(value: 'FLAGGED', child: Text('Flagged')),
+                        DropdownMenuItem(
+                            value: 'ALL', child: Text('All Status')),
+                        DropdownMenuItem(
+                            value: 'ON_TIME', child: Text('On Time')),
+                        DropdownMenuItem(
+                            value: 'LATE', child: Text('Late / Backfill')),
+                        DropdownMenuItem(
+                            value: 'MISSED', child: Text('Missed')),
+                        DropdownMenuItem(
+                            value: 'APPROVED', child: Text('Approved')),
+                        DropdownMenuItem(
+                            value: 'FLAGGED', child: Text('Flagged')),
                       ],
                       onChanged: (v) {
                         if (v == null) return;
@@ -2352,12 +2368,11 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ],
             ),
           ),
-
           if (!_reportLoading && _reportRows.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: const BoxDecoration(
-                color: Color(0xFF14171D),
+                color: AppTheme.darkCard,
                 border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
               ),
               child: const Row(
@@ -2385,7 +2400,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                 ],
               ),
             ),
-
           if (_reportLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
@@ -2534,8 +2548,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           DateFormat('EEE, dd MMM yyyy').format(DateTime.parse(workDate));
     } catch (_) {}
 
-    final canDelete = hasSubmittedRecord &&
-        (row['userId'] == currentUser?.id || _canViewAll);
+    final canDelete =
+        hasSubmittedRecord && (row['userId'] == currentUser?.id || _canViewAll);
 
     return Container(
       width: double.infinity,
@@ -2653,7 +2667,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ),
             ],
           ),
-
           if (alertReason.isNotEmpty) ...[
             const SizedBox(height: 5),
             Text(
@@ -2665,7 +2678,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ),
             ),
           ],
-
           if (hasSubmittedRecord) ...[
             const SizedBox(height: 8),
             Row(
@@ -2687,7 +2699,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ],
             ),
           ],
-
           if (blockers.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
@@ -2699,7 +2710,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ),
             ),
           ],
-
           if (supervisorRemarks.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
@@ -2710,7 +2720,6 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ),
             ),
           ],
-
           if (attachments.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(
@@ -2718,8 +2727,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               runSpacing: 6,
               children: attachments.map((att) {
                 final isVideo = att['mediaType'] == 'VIDEO';
-                final name =
-                    (att['originalName'] ?? att['fileName'] ?? 'File').toString();
+                final name = (att['originalName'] ?? att['fileName'] ?? 'File')
+                    .toString();
                 final rawUrl = (att['url'] ?? '').toString();
                 return InkWell(
                   onTap: rawUrl.isEmpty ? null : () => _openAttachment(att),
@@ -2872,7 +2881,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                   opt.label,
                   style: TextStyle(
                     fontSize: AppTypography.scaleLabelLarge,
-                    fontWeight: opt.selected ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight:
+                        opt.selected ? FontWeight.w600 : FontWeight.w500,
                     color: opt.selected ? Colors.white : Colors.white70,
                   ),
                 ),

@@ -1786,6 +1786,7 @@ model Staff {
   assignedTasks      Task[]       @relation("TaskAssignee")
   createdTasks       Task[]       @relation("TaskCreator")
   assignedByTasks    Task[]       @relation("TaskAssigner")
+  ownedTasks         Task[]       @relation("TaskOwner")
   taskComments       TaskComment[]
   taskActivities     TaskActivity[]
 
@@ -1873,25 +1874,46 @@ model Milestone {
 }
 
 model Task {
-  id                 String         @id @default(uuid())
-  taskNumber         String         @unique // TSK-2026-001
-  title              String
-  description        String?
-  projectId          String?
-  milestoneId        String?
-  departmentId       String?
-  teamId             String?
-  assigneeStaffId    String?
-  createdByStaffId   String
-  assignedByStaffId  String?
-  priority           String         @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
-  status             String         @default("CREATED") // CREATED, ASSIGNED, ACCEPTED, IN_PROGRESS, PENDING, REVIEW, RETURNED, COMPLETED, CANCELLED
-  dueDate            DateTime?
-  estimatedHours     Float          @default(0)
-  actualHours        Float          @default(0)
-  progress           Int            @default(0) // 0 to 100
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
+  id                        String         @id @default(uuid())
+  taskNumber                String         @unique // TSK-2026-001
+  title                     String
+  description               String?
+  taskCategory              String?        @map("task_category")
+  projectId                 String?
+  milestoneId               String?
+  departmentId              String?
+  departmentName            String?        @map("department_name")
+  teamId                    String?
+  assigneeStaffId           String?
+  createdByStaffId          String
+  assignedByStaffId         String?
+  ownerStaffId              String?        @map("owner_staff_id")
+  supportingMemberIdsJson   String?        @map("supporting_member_ids_json")
+  priority                  String         @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  status                    String         @default("CREATED") // DRAFT, CREATED, ASSIGNED, ACCEPTED, IN_PROGRESS, PENDING, REVIEW, RETURNED, COMPLETED, CANCELLED
+  startDate                 DateTime?      @map("start_date")
+  dueDate                   DateTime?
+  expectedCompletionDate    DateTime?      @map("expected_completion_date")
+  estimatedHours            Float          @default(0)
+  actualHours               Float          @default(0)
+  progress                  Int            @default(0) // 0 to 100
+  customerOrProjectName     String?        @map("customer_or_project_name")
+  machineOrPanelRef         String?        @map("machine_or_panel_ref")
+  productCategory           String?        @map("product_category")
+  equipmentType             String?        @map("equipment_type")
+  workLocation              String?        @map("work_location")
+  productionBatchNo         String?        @map("production_batch_no")
+  testingRequired           Boolean        @default(false) @map("testing_required")
+  qualityInspectionRequired Boolean        @default(false) @map("quality_inspection_required")
+  safetyInstructions        String?        @map("safety_instructions")
+  technicalDocumentsNote    String?        @map("technical_documents_note")
+  checklistJson             String?        @map("checklist_json")
+  dependenciesBlockers      String?        @map("dependencies_blockers")
+  expectedDeliverables      String?        @map("expected_deliverables")
+  remarks                   String?
+  attachmentsJson           String?        @map("attachments_json")
+  createdAt                 DateTime       @default(now())
+  updatedAt                 DateTime       @updatedAt
 
   project            Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
   milestone          Milestone?     @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
@@ -1900,6 +1922,7 @@ model Task {
   assignee           Staff?         @relation("TaskAssignee", fields: [assigneeStaffId], references: [id], onDelete: SetNull)
   creator            Staff          @relation("TaskCreator", fields: [createdByStaffId], references: [id])
   assigner           Staff?         @relation("TaskAssigner", fields: [assignedByStaffId], references: [id], onDelete: SetNull)
+  owner              Staff?         @relation("TaskOwner", fields: [ownerStaffId], references: [id], onDelete: SetNull)
   comments           TaskComment[]
   activities         TaskActivity[]
 

@@ -15,6 +15,12 @@ export class NotificationsController {
     return this.notificationService.getUserNotifications(req.user.id);
   }
 
+  @Put('read-all')
+  @ApiOperation({ summary: 'Mark all notifications as read' })
+  async markAllRead(@Req() req: any) {
+    return this.notificationService.markAllAsRead(req.user.id);
+  }
+
   @Put(':id/read')
   @ApiOperation({ summary: 'Mark notification as read' })
   async markRead(@Param('id') id: string, @Req() req: any) {

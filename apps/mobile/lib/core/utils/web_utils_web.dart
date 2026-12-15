@@ -81,6 +81,8 @@ void pickAndUploadWebFile({
       uploadInput.accept = 'audio/*';
     } else if (fieldType == 'EXCEL') {
       uploadInput.accept = '.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv';
+    } else if (fieldType == 'TASK_DOC') {
+      uploadInput.accept = '.pdf,.xls,.xlsx,.csv,.doc,.docx,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*';
     } else {
       uploadInput.accept = '*/*'; // Accept ANY format
     }
@@ -158,5 +160,23 @@ void openMediaBytes(List<int> bytes, String mimeType, String filename) {
     });
   } catch (e) {
     debugPrint('Error opening media blob: $e');
+  }
+}
+
+void downloadBytesFile(List<int> bytes, String filename) {
+  try {
+    final blob = html.Blob([Uint8List.fromList(bytes)]);
+    final url = html.Url.createObjectUrlFromBlob(blob);
+    final anchor = html.AnchorElement(href: url)
+      ..setAttribute('download', filename)
+      ..style.display = 'none';
+    html.document.body?.children.add(anchor);
+    anchor.click();
+    html.document.body?.children.remove(anchor);
+    Future.delayed(const Duration(seconds: 15), () {
+      html.Url.revokeObjectUrl(url);
+    });
+  } catch (e) {
+    debugPrint('Error downloading binary file: $e');
   }
 }

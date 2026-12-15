@@ -26,3 +26,7 @@ void openPrintableDocument(String htmlContent, String title) {
 void openMediaBytes(List<int> bytes, String mimeType, String filename) {
   debugPrint('openMediaBytes (non-web): $filename ($mimeType)');
 }
+
+void downloadBytesFile(List<int> bytes, String filename) {
+  debugPrint('downloadBytesFile (non-web): $filename');
+}

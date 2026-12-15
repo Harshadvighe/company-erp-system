@@ -221,6 +221,10 @@ void main() {
     );
     expect(repo.submitCallCount, 0);
 
+    expect(find.text('Previous Day (2026-12-13) log pending'), findsNothing);
+    expect(find.text('Fill 13 Dec'), findsNothing);
+    expect(find.text('Previous Day'), findsOneWidget);
+
     // Confirm submit inside dialog -> invokes submitDailyWork
     await tester.tap(find.text('Submit Daily Work').last);
     await tester.pumpAndSettle();
@@ -334,7 +338,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Authentication required to access Daily Work.'),
+      find.text('Sign in required'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Sign in to your SAARK ERP account'),
       findsOneWidget,
     );
   });

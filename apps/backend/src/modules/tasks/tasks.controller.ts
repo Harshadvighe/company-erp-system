@@ -28,6 +28,35 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 
 const dailyWorkUploadDir = path.resolve(process.cwd(), 'storage', 'daily_work');
+const taskAttachmentsDir = path.resolve(process.cwd(), 'storage', 'tasks');
+
+@ApiTags('Tasks')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@Controller('api/v1/tasks/attachments')
+export class TaskAttachmentsController {
+  constructor(private readonly tasksService: TasksService) {}
+
+  @Get(':filename')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Download or preview uploaded task attachment' })
+  async getAttachment(
+    @Param('filename') filename: string,
+    @Req() req: any,
+    @Res() res: any,
+  ) {
+    const safeName = path.basename(filename || '');
+    if (!safeName || !/^[a-zA-Z0-9._-]+$/.test(safeName)) {
+      throw new BadRequestException('Invalid attachment filename');
+    }
+    await this.tasksService.authorizeAttachmentAccess(safeName, req.user);
+    const fullPath = path.resolve(taskAttachmentsDir, safeName);
+    if (!fs.existsSync(fullPath)) {
+      throw new NotFoundException('Task attachment not found');
+    }
+    return res.sendFile(fullPath);
+  }
+}
 
 @ApiTags('Tasks')
 @ApiBearerAuth()
@@ -102,6 +131,31 @@ export class TasksController {
   @ApiOperation({ summary: 'Get task creation metadata options (staff, projects, milestones, departments, teams)' })
   getFormOptions(@Req() req: any) {
     return this.tasksService.getFormOptions(req.user?.staffId, req.user);
+  }
+
+  @Post('upload')
+  @RequirePermissions('TASKS:CREATE')
+  @ApiOperation({ summary: 'Upload task attachment (PDF, Excel, Word, Image)' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          if (!fs.existsSync(taskAttachmentsDir)) {
+            fs.mkdirSync(taskAttachmentsDir, { recursive: true });
+          }
+          cb(null, taskAttachmentsDir);
+        },
+        filename: (_req, file, cb) => {
+          const ext = path.extname(file.originalname || '').toLowerCase();
+          const safeExt = /^[a-z0-9.]+$/i.test(ext) ? ext : '';
+          cb(null, `tsk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${safeExt}`);
+        },
+      }),
+      limits: { fileSize: 25 * 1024 * 1024 },
+    }),
+  )
+  uploadTaskAttachment(@UploadedFile() file: Express.Multer.File) {
+    return this.tasksService.handleAttachmentUpload(file);
   }
 
   // ─── MY DAILY WORK ──────────────────────────────────────────────────────────
@@ -278,6 +332,17 @@ export class TasksController {
     @Req() req: any,
   ) {
     return this.tasksService.updateProgress(id, progress, req.user?.staffId, req.user);
+  }
+
+  @Patch(':id/checklist')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Update task execution checklist items' })
+  updateChecklist(
+    @Param('id') id: string,
+    @Body('checklist') checklist: any[],
+    @Req() req: any,
+  ) {
+    return this.tasksService.updateChecklist(id, checklist, req.user?.staffId, req.user);
   }
 
   @Post(':id/comments')

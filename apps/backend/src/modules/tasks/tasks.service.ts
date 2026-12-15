@@ -3,14 +3,47 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
-} from '@nestjs/common';
-import { PrismaService } from '../../core/database/prisma.service';
-import { SequenceService } from '../../core/database/sequence.service';
-import { AuditService } from '../../core/audit/audit.service';
-import { NotificationService } from '../../core/notifications/notification.service';
+  OnModuleInit,
+  Logger,
+} from "@nestjs/common";
+import * as fs from "fs";
+import * as path from "path";
+import { PrismaService } from "../../core/database/prisma.service";
+import { SequenceService } from "../../core/database/sequence.service";
+import { AuditService } from "../../core/audit/audit.service";
+import { NotificationService } from "../../core/notifications/notification.service";
+
+export const INDUSTRIAL_TASK_CATEGORIES = [
+  "Electrical Panel Design",
+  "Panel Manufacturing",
+  "Electrical Wiring",
+  "PLC / HMI Development",
+  "BMS Development",
+  "IoT & Automation",
+  "Testing & Quality Inspection",
+  "Installation & Commissioning",
+  "Maintenance & Service",
+  "Customer Support",
+  "Sales & Marketing",
+  "Documentation",
+  "Other",
+];
+
+export const INDUSTRIAL_DEPARTMENTS = [
+  "Development",
+  "Production",
+  "Testing & Quality",
+  "Sales & Marketing",
+  "Service",
+  "Purchase",
+  "Accounts",
+  "Administration",
+];
 
 @Injectable()
-export class TasksService {
+export class TasksService implements OnModuleInit {
+  private readonly logger = new Logger(TasksService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
@@ -18,9 +51,89 @@ export class TasksService {
     private readonly sequenceService: SequenceService,
   ) {}
 
+  async onModuleInit() {
+    const ddlColumns = [
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "task_category" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "department_name" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "owner_staff_id" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "supporting_member_ids_json" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "start_date" TIMESTAMP(3)`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "expected_completion_date" TIMESTAMP(3)`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "customer_or_project_name" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "machine_or_panel_ref" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "product_category" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "equipment_type" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "work_location" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "production_batch_no" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "testing_required" BOOLEAN NOT NULL DEFAULT false`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "quality_inspection_required" BOOLEAN NOT NULL DEFAULT false`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "safety_instructions" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "technical_documents_note" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "checklist_json" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "dependencies_blockers" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "expected_deliverables" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "remarks" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "attachments_json" TEXT`,
+    ];
+    for (const stmt of ddlColumns) {
+      try {
+        await this.prisma.$executeRawUnsafe(stmt);
+      } catch (e: any) {
+        this.logger.warn(`Task schema auto-column skipped: ${e?.message || e}`);
+      }
+    }
+  }
+
   private sanitizeText(input?: string): string | undefined {
     if (!input) return input;
-    return input.replace(/<[^>]*>/g, '').trim();
+    return input.replace(/<[^>]*>/g, "").trim();
+  }
+
+  private parseJsonArray(raw?: string | null): any[] {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async hydrateTasks(tasks: any[]): Promise<any[]> {
+    const memberIds = new Set<string>();
+    for (const t of tasks) {
+      for (const id of this.parseJsonArray(t.supportingMemberIdsJson)) {
+        if (typeof id === "string" && id.trim()) memberIds.add(id.trim());
+      }
+    }
+    const staffLookup = new Map<string, any>();
+    if (memberIds.size > 0) {
+      const staffRows = await this.prisma.staff.findMany({
+        where: { id: { in: [...memberIds] } },
+        select: {
+          id: true,
+          fullName: true,
+          employeeId: true,
+          department: { select: { name: true } },
+          designation: { select: { name: true } },
+        },
+      });
+      for (const s of staffRows) staffLookup.set(s.id, s);
+    }
+    return tasks.map((t) => {
+      const supportingMemberIds = this.parseJsonArray(
+        t.supportingMemberIdsJson,
+      ).filter((v) => typeof v === "string");
+      return {
+        ...t,
+        supportingMemberIds,
+        supportingMembers: supportingMemberIds
+          .map((id) => staffLookup.get(id))
+          .filter(Boolean),
+        checklist: this.parseJsonArray(t.checklistJson),
+        attachments: this.parseJsonArray(t.attachmentsJson),
+      };
+    });
   }
 
   private async ensureActorStaffId(
@@ -30,7 +143,7 @@ export class TasksService {
   ): Promise<string | undefined> {
     if (actorStaffId) {
       const activeStaff = await this.prisma.staff.findFirst({
-        where: { id: actorStaffId, status: 'ACTIVE' },
+        where: { id: actorStaffId, status: "ACTIVE" },
         select: { id: true },
       });
       if (activeStaff) return activeStaff.id;
@@ -53,7 +166,7 @@ export class TasksService {
           .update({ where: { id: existing.id }, data: { userId: actorId } })
           .catch(() => null);
       }
-      return existing.status === 'ACTIVE' ? existing.id : undefined;
+      return existing.status === "ACTIVE" ? existing.id : undefined;
     }
 
     const user = await this.prisma.user.findFirst({
@@ -68,13 +181,13 @@ export class TasksService {
         status: true,
       },
     });
-    if (!user || user.status !== 'ACTIVE') return undefined;
+    if (!user || user.status !== "ACTIVE") return undefined;
 
     let deptId = user.departmentId;
     if (!deptId) {
       const fallbackDept = await this.prisma.department.findFirst({
         select: { id: true },
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: "asc" },
       });
       deptId = fallbackDept?.id || null;
     }
@@ -82,14 +195,14 @@ export class TasksService {
 
     let desig = user.designation
       ? await this.prisma.designation.findFirst({
-          where: { name: { equals: user.designation, mode: 'insensitive' } },
+          where: { name: { equals: user.designation, mode: "insensitive" } },
           select: { id: true },
         })
       : null;
     if (!desig) {
       desig = await this.prisma.designation.findFirst({
         select: { id: true },
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: "asc" },
       });
     }
     if (!desig) return undefined;
@@ -98,13 +211,13 @@ export class TasksService {
       const created = await this.prisma.staff.create({
         data: {
           employeeId: `STF-${Date.now().toString().slice(-6)}`,
-          fullName: user.fullName || user.email.split('@')[0],
+          fullName: user.fullName || user.email.split("@")[0],
           email: user.email,
           mobile: user.phone,
           departmentId: deptId,
           designationId: desig.id,
           userId: user.id,
-          status: 'ACTIVE',
+          status: "ACTIVE",
         },
         select: { id: true },
       });
@@ -123,27 +236,74 @@ export class TasksService {
     projectId?: string;
     milestoneId?: string;
     departmentId?: string;
+    departmentName?: string;
     assigneeStaffId?: string;
+    taskCategory?: string;
     status?: string;
     priority?: string;
+    fromDate?: string;
+    toDate?: string;
   }) {
     const where: any = {};
-    if (query?.status) where.status = query.status;
-    if (query?.priority) where.priority = query.priority;
-    if (query?.projectId) where.projectId = query.projectId;
+    if (query?.status && query.status !== "ALL") where.status = query.status;
+    if (query?.priority && query.priority !== "ALL")
+      where.priority = query.priority;
+    if (query?.projectId && query.projectId !== "ALL")
+      where.projectId = query.projectId;
     if (query?.milestoneId) where.milestoneId = query.milestoneId;
-    if (query?.departmentId) where.departmentId = query.departmentId;
-    if (query?.assigneeStaffId) where.assigneeStaffId = query.assigneeStaffId;
-
-    if (query?.search) {
+    if (query?.departmentId && query.departmentId !== "ALL")
+      where.departmentId = query.departmentId;
+    if (query?.departmentName && query.departmentName !== "ALL") {
       where.OR = [
-        { title: { contains: query.search } },
-        { taskNumber: { contains: query.search } },
-        { description: { contains: query.search } },
+        {
+          departmentName: { equals: query.departmentName, mode: "insensitive" },
+        },
+        {
+          department: {
+            name: { equals: query.departmentName, mode: "insensitive" },
+          },
+        },
       ];
     }
+    if (query?.assigneeStaffId && query.assigneeStaffId !== "ALL") {
+      where.assigneeStaffId = query.assigneeStaffId;
+    }
+    if (query?.taskCategory && query.taskCategory !== "ALL") {
+      where.taskCategory = query.taskCategory;
+    }
+    if (query?.fromDate || query?.toDate) {
+      where.dueDate = {};
+      if (query.fromDate) where.dueDate.gte = new Date(query.fromDate);
+      if (query.toDate) {
+        const end = new Date(query.toDate);
+        end.setHours(23, 59, 59, 999);
+        where.dueDate.lte = end;
+      }
+    }
 
-    return this.prisma.task.findMany({
+    if (query?.search) {
+      const searchClauses = [
+        { title: { contains: query.search, mode: "insensitive" } },
+        { taskNumber: { contains: query.search, mode: "insensitive" } },
+        { description: { contains: query.search, mode: "insensitive" } },
+        {
+          customerOrProjectName: {
+            contains: query.search,
+            mode: "insensitive",
+          },
+        },
+        { machineOrPanelRef: { contains: query.search, mode: "insensitive" } },
+        { workLocation: { contains: query.search, mode: "insensitive" } },
+      ];
+      if (where.OR) {
+        where.AND = [{ OR: where.OR }, { OR: searchClauses }];
+        delete where.OR;
+      } else {
+        where.OR = searchClauses;
+      }
+    }
+
+    const tasks = await this.prisma.task.findMany({
       where,
       include: {
         project: { select: { id: true, name: true, projectNumber: true } },
@@ -176,10 +336,19 @@ export class TasksService {
             designation: { select: { name: true } },
           },
         },
+        owner: {
+          select: {
+            id: true,
+            fullName: true,
+            employeeId: true,
+            designation: { select: { name: true } },
+          },
+        },
         _count: { select: { comments: true, activities: true } },
       },
-      orderBy: [{ priority: 'desc' }, { dueDate: 'asc' }],
+      orderBy: [{ priority: "desc" }, { dueDate: "asc" }],
     });
+    return this.hydrateTasks(tasks);
   }
 
   async findMyTasks(staffId?: string, actorUser?: any) {
@@ -207,15 +376,17 @@ export class TasksService {
     if (!staff) return [];
 
     const teamRoles = new Map<string, string>();
-    for (const team of staff.ledTeams) teamRoles.set(team.id, 'LEADER');
+    for (const team of staff.ledTeams) teamRoles.set(team.id, "LEADER");
     for (const membership of staff.teamMemberships) {
       teamRoles.set(
         membership.team.id,
-        membership.team.leaderStaffId === staffId ? 'LEADER' : membership.role,
+        membership.team.leaderStaffId === staffId ? "LEADER" : membership.role,
       );
     }
     const teamIds = [...teamRoles.keys()];
-    const departmentIds = staff.headedDepartment ? [staff.headedDepartment.id] : [];
+    const departmentIds = staff.headedDepartment
+      ? [staff.headedDepartment.id]
+      : [];
     const tasks = await this.prisma.task.findMany({
       where: {
         OR: [
@@ -259,23 +430,22 @@ export class TasksService {
           },
         },
       },
-      orderBy: [{ priority: 'desc' }, { dueDate: 'asc' }],
+      orderBy: [{ priority: "desc" }, { dueDate: "asc" }],
     });
     return tasks.map((task) => ({
       ...task,
       assignmentScope:
         task.assigneeStaffId === staffId
-          ? 'DIRECT'
+          ? "DIRECT"
           : task.teamId && teamRoles.has(task.teamId)
-              ? 'TEAM'
-              : task.assignedByStaffId === staffId ||
-                  task.createdByStaffId === staffId
-                ? 'ASSIGNED_BY'
-                : 'DEPARTMENT',
+            ? "TEAM"
+            : task.assignedByStaffId === staffId ||
+                task.createdByStaffId === staffId
+              ? "ASSIGNED_BY"
+              : "DEPARTMENT",
       isTaskAssigner:
-        task.assignedByStaffId === staffId ||
-        task.createdByStaffId === staffId,
-      teamRole: task.teamId ? teamRoles.get(task.teamId) ?? null : null,
+        task.assignedByStaffId === staffId || task.createdByStaffId === staffId,
+      teamRole: task.teamId ? (teamRoles.get(task.teamId) ?? null) : null,
     }));
   }
 
@@ -300,10 +470,10 @@ export class TasksService {
               },
             },
           },
-          orderBy: { staff: { fullName: 'asc' } },
+          orderBy: { staff: { fullName: "asc" } },
         },
       },
-      orderBy: { name: 'asc' },
+      orderBy: { name: "asc" },
     });
   }
 
@@ -312,24 +482,24 @@ export class TasksService {
     fullName?: string | null;
     email?: string | null;
   }): boolean {
-    const uname = (user.username || '').trim().toLowerCase();
-    const fname = (user.fullName || '').trim().toLowerCase();
-    const email = (user.email || '').trim().toLowerCase();
+    const uname = (user.username || "").trim().toLowerCase();
+    const fname = (user.fullName || "").trim().toLowerCase();
+    const email = (user.email || "").trim().toLowerCase();
     return (
       !uname ||
       !fname ||
-      uname.startsWith('e2e_') ||
-      uname.startsWith('verify_') ||
-      fname.startsWith('verify user') ||
-      email.startsWith('e2e_') ||
-      email.startsWith('verify_')
+      uname.startsWith("e2e_") ||
+      uname.startsWith("verify_") ||
+      fname.startsWith("verify user") ||
+      email.startsWith("e2e_") ||
+      email.startsWith("verify_")
     );
   }
 
   private async getVerifiedSystemAssignees() {
     const activeUsers = await this.prisma.user.findMany({
       where: {
-        status: 'ACTIVE',
+        status: "ACTIVE",
         userRoles: { some: {} },
       },
       select: {
@@ -340,7 +510,9 @@ export class TasksService {
         designation: true,
         departmentId: true,
         department: { select: { id: true, name: true } },
-        userRoles: { select: { role: { select: { id: true, name: true, code: true } } } },
+        userRoles: {
+          select: { role: { select: { id: true, name: true, code: true } } },
+        },
         staff: {
           select: {
             id: true,
@@ -352,7 +524,7 @@ export class TasksService {
           },
         },
       },
-      orderBy: { fullName: 'asc' },
+      orderBy: { fullName: "asc" },
     });
 
     const verifiedList: any[] = [];
@@ -360,9 +532,13 @@ export class TasksService {
       if (this.isSyntheticOrRawUser(u)) continue;
 
       let resolvedStaffId =
-        u.staff && u.staff.status === 'ACTIVE' ? u.staff.id : undefined;
+        u.staff && u.staff.status === "ACTIVE" ? u.staff.id : undefined;
       if (!resolvedStaffId) {
-        resolvedStaffId = await this.ensureActorStaffId(undefined, u.id, u.email);
+        resolvedStaffId = await this.ensureActorStaffId(
+          undefined,
+          u.id,
+          u.email,
+        );
       }
       if (!resolvedStaffId) continue;
 
@@ -372,7 +548,7 @@ export class TasksService {
         username: u.username,
         fullName: u.fullName,
         email: u.email,
-        employeeId: u.staff?.employeeId || '',
+        employeeId: u.staff?.employeeId || "",
         roles: u.userRoles.map((ur) => ur.role.name),
         departmentId: u.departmentId || u.staff?.department?.id || null,
         department: u.department || u.staff?.department || null,
@@ -392,22 +568,26 @@ export class TasksService {
       actorUser?.email,
     );
     if (!resolvedStaffId) {
-      throw new ForbiddenException('A staff profile is required to assign tasks');
+      throw new ForbiddenException(
+        "A staff profile is required to assign tasks",
+      );
     }
     return this.getVerifiedSystemAssignees();
   }
 
   async getFormOptions(actorStaffId?: string, actorUser?: any) {
-    const userRole = actorUser?.role?.name?.toUpperCase() || '';
+    const userRole = actorUser?.role?.name?.toUpperCase() || "";
     const isAdmin =
       Boolean(
         actorUser?.isSuperAdmin ||
-          userRole === 'ADMIN' ||
-          userRole === 'SUPER_ADMIN',
+        userRole === "ADMIN" ||
+        userRole === "SUPER_ADMIN",
       ) ||
       Boolean(
         actorUser?.roles?.some((r: string) =>
-          ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'ROLE_PROJECT_MGR'].includes(r),
+          ["ROLE_ADMIN", "ADMIN", "SUPER_ADMIN", "ROLE_PROJECT_MGR"].includes(
+            r,
+          ),
         ),
       );
 
@@ -441,14 +621,14 @@ export class TasksService {
           status: true,
           milestones: {
             select: { id: true, title: true, status: true },
-            orderBy: { createdAt: 'asc' },
+            orderBy: { createdAt: "asc" },
           },
         },
-        orderBy: { name: 'asc' },
+        orderBy: { name: "asc" },
       }),
       this.prisma.department.findMany({
         select: { id: true, name: true, code: true },
-        orderBy: { name: 'asc' },
+        orderBy: { name: "asc" },
       }),
       this.prisma.team.findMany({
         select: {
@@ -475,18 +655,36 @@ export class TasksService {
             },
           },
         },
-        orderBy: { name: 'asc' },
+        orderBy: { name: "asc" },
       }),
     ]);
 
+    const taskCount = await this.prisma.task.count();
+    let nextSeq = taskCount + 1;
+    const year = new Date().getFullYear();
+    let previewTaskNumber = `TSK-${year}-${String(nextSeq).padStart(3, "0")}`;
+    for (let i = 0; i < 20; i++) {
+      const exists = await this.prisma.task.findUnique({
+        where: { taskNumber: previewTaskNumber },
+        select: { id: true },
+      });
+      if (!exists) break;
+      nextSeq += 1;
+      previewTaskNumber = `TSK-${year}-${String(nextSeq).padStart(3, "0")}`;
+    }
+
     return {
+      previewTaskNumber,
+      taskCategories: INDUSTRIAL_TASK_CATEGORIES,
+      industrialDepartments: INDUSTRIAL_DEPARTMENTS,
       currentUser: {
-        staffId: currentUserStaff?.id || actorStaffId || '',
-        username: actorUser?.username || '',
-        fullName: currentUserStaff?.fullName || actorUser?.fullName || 'Current User',
-        employeeId: currentUserStaff?.employeeId || '',
-        designation: currentUserStaff?.designation?.name || 'Staff',
-        department: currentUserStaff?.department?.name || '',
+        staffId: currentUserStaff?.id || actorStaffId || "",
+        username: actorUser?.username || "",
+        fullName:
+          currentUserStaff?.fullName || actorUser?.fullName || "Current User",
+        employeeId: currentUserStaff?.employeeId || "",
+        designation: currentUserStaff?.designation?.name || "Staff",
+        department: currentUserStaff?.department?.name || "",
         isAdmin,
       },
       staffList,
@@ -527,29 +725,43 @@ export class TasksService {
           include: { department: true, designation: true },
         },
         assigner: {
-          select: { id: true, fullName: true, employeeId: true },
+          select: {
+            id: true,
+            fullName: true,
+            employeeId: true,
+            designation: { select: { name: true } },
+          },
+        },
+        owner: {
+          select: {
+            id: true,
+            fullName: true,
+            employeeId: true,
+            designation: { select: { name: true } },
+            department: { select: { name: true } },
+          },
         },
         comments: {
           include: {
             staff: { select: { id: true, fullName: true, employeeId: true } },
           },
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: "desc" },
         },
         activities: {
           include: {
             staff: { select: { id: true, fullName: true, employeeId: true } },
           },
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: "desc" },
         },
       },
     });
 
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundException("Task not found");
     const hasViewPermission =
       actorUser?.roles?.some((role: string) =>
-        ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role),
+        ["ROLE_ADMIN", "ADMIN", "SUPER_ADMIN"].includes(role),
       ) ||
-      actorUser?.permissions?.includes('TASKS:VIEW') ||
+      actorUser?.permissions?.includes("TASKS:VIEW") ||
       Boolean(actorUser?.id);
     let isTeamMember = false;
     if (task.teamId && actorStaffId) {
@@ -560,26 +772,37 @@ export class TasksService {
         }),
       );
     }
+    const supportingIds = this.parseJsonArray(task.supportingMemberIdsJson);
     const hasTaskAccess =
       hasViewPermission ||
       Boolean(
         actorStaffId &&
-          (task.assigneeStaffId === actorStaffId ||
-            task.assignedByStaffId === actorStaffId ||
-            task.createdByStaffId === actorStaffId ||
-            task.team?.leaderStaffId === actorStaffId ||
-            task.department?.headStaffId === actorStaffId ||
-            isTeamMember),
+        (task.assigneeStaffId === actorStaffId ||
+          task.assignedByStaffId === actorStaffId ||
+          task.createdByStaffId === actorStaffId ||
+          task.ownerStaffId === actorStaffId ||
+          supportingIds.includes(actorStaffId) ||
+          task.team?.leaderStaffId === actorStaffId ||
+          task.department?.headStaffId === actorStaffId ||
+          isTeamMember),
       );
     if (!hasTaskAccess) {
-      throw new ForbiddenException('You do not have access to this task');
+      throw new ForbiddenException("You do not have access to this task");
     }
-    return task;
+    const [hydrated] = await this.hydrateTasks([task]);
+    return hydrated;
   }
 
-  async updateProgress(taskId: string, progress: number, actorStaffId?: string, actorUser?: any) {
+  async updateProgress(
+    taskId: string,
+    progress: number,
+    actorStaffId?: string,
+    actorUser?: any,
+  ) {
     if (!Number.isInteger(progress) || progress < 0 || progress > 100) {
-      throw new BadRequestException('Progress must be a whole number from 0 to 100');
+      throw new BadRequestException(
+        "Progress must be a whole number from 0 to 100",
+      );
     }
 
     // Resolve actor staff profile if not provided
@@ -607,25 +830,35 @@ export class TasksService {
         teamId: true,
       },
     });
-    if (!task) throw new NotFoundException('Task not found');
-    if (task.status === 'COMPLETED' || task.status === 'CANCELLED') {
-      throw new BadRequestException('Progress cannot be changed on a closed task');
+    if (!task) throw new NotFoundException("Task not found");
+    if (task.status === "COMPLETED" || task.status === "CANCELLED") {
+      throw new BadRequestException(
+        "Progress cannot be changed on a closed task",
+      );
     }
 
     const isAdmin =
       actorUser?.roles?.some((role: string) =>
-        ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'ROLE_PROJECT_MGR', 'MANAGER'].includes(role),
+        [
+          "ROLE_ADMIN",
+          "ADMIN",
+          "SUPER_ADMIN",
+          "ROLE_PROJECT_MGR",
+          "MANAGER",
+        ].includes(role),
       ) ||
-      actorUser?.permissions?.includes('TASKS:UPDATE') ||
-      actorUser?.permissions?.includes('TASKS:CREATE');
+      actorUser?.permissions?.includes("TASKS:UPDATE") ||
+      actorUser?.permissions?.includes("TASKS:CREATE");
 
     const isAssignerOrCreator = Boolean(
       actorStaffId &&
-        (task.assignedByStaffId === actorStaffId ||
-          task.createdByStaffId === actorStaffId),
+      (task.assignedByStaffId === actorStaffId ||
+        task.createdByStaffId === actorStaffId),
     );
 
-    let isAssignee = Boolean(actorStaffId && task.assigneeStaffId === actorStaffId);
+    let isAssignee = Boolean(
+      actorStaffId && task.assigneeStaffId === actorStaffId,
+    );
     if (!isAssignee && task.teamId && !task.assigneeStaffId && actorStaffId) {
       isAssignee = Boolean(
         await this.prisma.teamMember.findFirst({
@@ -636,17 +869,27 @@ export class TasksService {
     }
 
     if (!isAssignee && !isAdmin && !isAssignerOrCreator) {
-      throw new ForbiddenException('Only the assigned employee or manager can update progress');
+      throw new ForbiddenException(
+        "Only the assigned employee or manager can update progress",
+      );
     }
 
     // Determine target status:
     // When progress > 0 and task is in CREATED, ASSIGNED, or PENDING, automatically advance to IN_PROGRESS
     // When progress == 100, advance to COMPLETED
     let newStatus = task.status;
-    if (progress > 0 && ['CREATED', 'ASSIGNED', 'PENDING', 'ACCEPTED'].includes(task.status)) {
-      newStatus = 'IN_PROGRESS';
-    } else if (progress === 100 && ['IN_PROGRESS', 'REVIEW', 'ACCEPTED', 'CREATED', 'ASSIGNED'].includes(task.status)) {
-      newStatus = 'COMPLETED';
+    if (
+      progress > 0 &&
+      ["CREATED", "ASSIGNED", "PENDING", "ACCEPTED"].includes(task.status)
+    ) {
+      newStatus = "IN_PROGRESS";
+    } else if (
+      progress === 100 &&
+      ["IN_PROGRESS", "REVIEW", "ACCEPTED", "CREATED", "ASSIGNED"].includes(
+        task.status,
+      )
+    ) {
+      newStatus = "COMPLETED";
     }
 
     const updated = await this.prisma.task.update({
@@ -657,13 +900,14 @@ export class TasksService {
       },
     });
 
-    const effectiveStaffId = actorStaffId || task.createdByStaffId || task.assignedByStaffId;
+    const effectiveStaffId =
+      actorStaffId || task.createdByStaffId || task.assignedByStaffId;
     if (effectiveStaffId) {
       await this.prisma.taskActivity.create({
         data: {
           taskId,
           staffId: effectiveStaffId,
-          action: 'PROGRESS_UPDATED',
+          action: "PROGRESS_UPDATED",
           oldValue: `${task.progress}%`,
           newValue: `${progress}%`,
         },
@@ -674,7 +918,7 @@ export class TasksService {
           data: {
             taskId,
             staffId: effectiveStaffId,
-            action: 'STATUS_CHANGE',
+            action: "STATUS_CHANGE",
             oldValue: task.status,
             newValue: newStatus,
           },
@@ -685,77 +929,168 @@ export class TasksService {
     return updated;
   }
 
-  async create(dto: {
-    title: string;
-    description?: string;
-    projectId?: string;
-    milestoneId?: string;
-    departmentId?: string;
-    teamId?: string;
-    assigneeStaffId?: string;
-    assignedByStaffId?: string;
-    priority?: string;
-    dueDate?: string;
-    estimatedHours?: number | string;
-  }, actorStaffId?: string, actorId?: string, actorEmail?: string, actorUser?: any) {
+  private async assertVerifiedSystemStaff(
+    staffId: string,
+    fieldLabel = "Selected assignee",
+  ) {
+    const staff = await this.prisma.staff.findFirst({
+      where: { id: staffId, status: "ACTIVE" },
+      select: {
+        id: true,
+        email: true,
+        userId: true,
+        user: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            email: true,
+            status: true,
+            userRoles: { select: { roleId: true } },
+          },
+        },
+      },
+    });
+    if (!staff) {
+      throw new BadRequestException(
+        `${fieldLabel} must be an active Admin-verified system user`,
+      );
+    }
+    const resolvedUser =
+      staff.user && staff.user.status === "ACTIVE"
+        ? staff.user
+        : await this.prisma.user.findFirst({
+            where: {
+              status: "ACTIVE",
+              userRoles: { some: {} },
+              OR: [
+                ...(staff.userId ? [{ id: staff.userId }] : []),
+                ...(staff.email ? [{ email: staff.email }] : []),
+              ],
+            },
+            select: {
+              id: true,
+              username: true,
+              fullName: true,
+              email: true,
+              status: true,
+              userRoles: { select: { roleId: true } },
+            },
+          });
+    if (
+      !resolvedUser ||
+      !resolvedUser.userRoles?.length ||
+      this.isSyntheticOrRawUser(resolvedUser)
+    ) {
+      throw new BadRequestException(
+        `${fieldLabel} must be an active Admin-verified system user`,
+      );
+    }
+    return staff;
+  }
+
+  private parseOptionalDate(raw: any, fieldName: string): Date | null {
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) {
+      throw new BadRequestException(`Invalid ${fieldName} format`);
+    }
+    return d;
+  }
+
+  async create(
+    dto: any,
+    actorStaffId?: string,
+    actorId?: string,
+    actorEmail?: string,
+    actorUser?: any,
+  ) {
     const isAdmin =
-      actorUser?.roles?.includes('ROLE_ADMIN') ||
-      actorUser?.roles?.includes('ADMIN') ||
-      actorUser?.roles?.includes('SUPER_ADMIN');
+      actorUser?.roles?.includes("ROLE_ADMIN") ||
+      actorUser?.roles?.includes("ADMIN") ||
+      actorUser?.roles?.includes("SUPER_ADMIN");
     actorStaffId = await this.ensureActorStaffId(
       actorStaffId,
       actorId || actorUser?.id,
       actorEmail || actorUser?.email,
     );
     if (!actorStaffId) {
-      throw new ForbiddenException('An active staff profile is required to create tasks');
+      throw new ForbiddenException(
+        "An active staff profile is required to create tasks",
+      );
     }
+
+    const isDraft =
+      dto.isDraft === true ||
+      (typeof dto.status === "string" &&
+        dto.status.trim().toUpperCase() === "DRAFT");
 
     // 1. Title Validation & Sanitization
     const rawTitle = dto.title?.trim();
     if (!rawTitle || rawTitle.length < 3) {
-      throw new BadRequestException('Task title is required and must be at least 3 characters');
+      throw new BadRequestException(
+        "Task title is required and must be at least 3 characters",
+      );
     }
     if (rawTitle.length > 150) {
-      throw new BadRequestException('Task title cannot exceed 150 characters');
+      throw new BadRequestException("Task title cannot exceed 150 characters");
     }
     const title = this.sanitizeText(rawTitle)!;
 
     // 2. Description Sanitization
-    const description = dto.description ? this.sanitizeText(dto.description) : null;
+    const description = dto.description
+      ? this.sanitizeText(dto.description)
+      : null;
     if (description && description.length > 3000) {
-      throw new BadRequestException('Task description cannot exceed 3000 characters');
+      throw new BadRequestException(
+        "Task description cannot exceed 3000 characters",
+      );
     }
 
     // 3. Priority Validation
-    const validPriorities = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
-    const priority = (dto.priority || 'MEDIUM').toUpperCase();
+    const validPriorities = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+    const priority = (dto.priority || "MEDIUM").toUpperCase();
     if (!validPriorities.includes(priority)) {
-      throw new BadRequestException('Invalid priority level. Allowed values: LOW, MEDIUM, HIGH, CRITICAL');
+      throw new BadRequestException(
+        "Invalid priority level. Allowed values: LOW, MEDIUM, HIGH, CRITICAL",
+      );
     }
 
-    // 4. Due Date Validation (Must not be in the past)
-    let dueDate: Date | null = null;
-    if (dto.dueDate) {
-      dueDate = new Date(dto.dueDate);
-      if (isNaN(dueDate.getTime())) {
-        throw new BadRequestException('Invalid due date format');
-      }
+    // 4. Scheduling Dates Validation
+    const startDate = this.parseOptionalDate(dto.startDate, "start date");
+    const dueDate = this.parseOptionalDate(dto.dueDate, "due date");
+    const expectedCompletionDate = this.parseOptionalDate(
+      dto.expectedCompletionDate,
+      "expected completion date",
+    );
+    if (dueDate && !isDraft) {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const checkDue = new Date(dueDate);
       checkDue.setHours(0, 0, 0, 0);
       if (checkDue < today) {
-        throw new BadRequestException('Due date cannot be set in the past for a new task');
+        throw new BadRequestException(
+          "Due date cannot be set in the past for a new task",
+        );
       }
     }
 
     // 5. Estimated Hours Validation
     let estimatedHours = 0;
-    if (dto.estimatedHours !== undefined && dto.estimatedHours !== null && dto.estimatedHours !== '') {
+    if (
+      dto.estimatedHours !== undefined &&
+      dto.estimatedHours !== null &&
+      dto.estimatedHours !== ""
+    ) {
       estimatedHours = Number(dto.estimatedHours);
-      if (isNaN(estimatedHours) || estimatedHours < 0 || estimatedHours > 1000) {
-        throw new BadRequestException('Estimated hours must be a number between 0 and 1000');
+      if (
+        isNaN(estimatedHours) ||
+        estimatedHours < 0 ||
+        estimatedHours > 1000
+      ) {
+        throw new BadRequestException(
+          "Estimated hours must be a number between 0 and 1000",
+        );
       }
     }
 
@@ -765,14 +1100,16 @@ export class TasksService {
         where: { id: dto.projectId },
         select: { id: true, name: true },
       });
-      if (!project) throw new BadRequestException('Selected project not found');
+      if (!project) throw new BadRequestException("Selected project not found");
       if (dto.milestoneId) {
         const milestone = await this.prisma.milestone.findFirst({
           where: { id: dto.milestoneId, projectId: dto.projectId },
           select: { id: true },
         });
         if (!milestone) {
-          throw new BadRequestException('Selected milestone is not associated with the selected project');
+          throw new BadRequestException(
+            "Selected milestone is not associated with the selected project",
+          );
         }
       }
     }
@@ -781,6 +1118,10 @@ export class TasksService {
     const assignedByStaffId = actorStaffId;
 
     let departmentId = dto.departmentId || null;
+    const departmentName = dto.departmentName
+      ? this.sanitizeText(String(dto.departmentName))
+      : null;
+
     if (dto.teamId) {
       const team = await this.prisma.team.findUnique({
         where: { id: dto.teamId },
@@ -790,12 +1131,12 @@ export class TasksService {
           departments: { select: { departmentId: true } },
         },
       });
-      if (!team) throw new BadRequestException('Selected team not found');
+      if (!team) throw new BadRequestException("Selected team not found");
       const canCreateTasks =
-        isAdmin || actorUser?.permissions?.includes('TASKS:CREATE');
+        isAdmin || actorUser?.permissions?.includes("TASKS:CREATE");
       if (!canCreateTasks && team.leaderStaffId !== actorStaffId) {
         throw new ForbiddenException(
-          'You can only assign tasks to teams that you lead',
+          "You can only assign tasks to teams that you lead",
         );
       }
       const teamDepartmentIds = team.departments.length
@@ -803,12 +1144,9 @@ export class TasksService {
         : team.departmentId
           ? [team.departmentId]
           : [];
-      if (
-        departmentId &&
-        !teamDepartmentIds.includes(departmentId)
-      ) {
+      if (departmentId && !teamDepartmentIds.includes(departmentId)) {
         throw new BadRequestException(
-          'Task department must be included in the selected team',
+          "Task department must be included in the selected team",
         );
       }
       departmentId = null;
@@ -816,64 +1154,127 @@ export class TasksService {
         await this.validateTeamAssignee(dto.teamId, dto.assigneeStaffId);
       }
     } else if (dto.assigneeStaffId) {
-      const assignee = await this.prisma.staff.findFirst({
-        where: { id: dto.assigneeStaffId, status: 'ACTIVE' },
-        select: {
-          id: true,
-          email: true,
-          userId: true,
-          user: { select: { id: true, status: true } },
-        },
-      });
-      if (!assignee) {
-        throw new BadRequestException('Selected assignee must be an active system user');
-      }
-      const verifiedUser =
-        assignee.user && assignee.user.status === 'ACTIVE'
-          ? assignee.user
-          : await this.prisma.user.findFirst({
-              where: {
-                status: 'ACTIVE',
-                OR: [
-                  ...(assignee.userId ? [{ id: assignee.userId }] : []),
-                  ...(assignee.email ? [{ email: assignee.email }] : []),
-                ],
-              },
-              select: { id: true },
-            });
-      if (!verifiedUser) {
-        throw new BadRequestException('Selected assignee must be an active Admin-verified system user');
-      }
+      await this.assertVerifiedSystemStaff(
+        dto.assigneeStaffId,
+        "Selected assignee",
+      );
     }
 
-    const taskNumber = await this.sequenceService.nextTaskNumber();
+    const ownerStaffId = dto.ownerStaffId ? String(dto.ownerStaffId) : null;
+    if (ownerStaffId) {
+      await this.assertVerifiedSystemStaff(ownerStaffId, "Task Owner");
+    }
 
+    const supportingMemberIds: string[] = Array.isArray(dto.supportingMemberIds)
+      ? [
+          ...new Set<string>(
+            dto.supportingMemberIds
+              .map((v: any) => String(v).trim())
+              .filter(Boolean),
+          ),
+        ]
+      : [];
+    for (const supId of supportingMemberIds) {
+      await this.assertVerifiedSystemStaff(supId, "Supporting Team Member");
+    }
+
+    const checklistItems = Array.isArray(dto.checklist)
+      ? dto.checklist
+          .filter(
+            (item: any) => item && String(item.title || "").trim().length > 0,
+          )
+          .map((item: any, idx: number) => ({
+            id: String(item.id || `chk_${Date.now()}_${idx}`),
+            title: this.sanitizeText(String(item.title))!,
+            done: Boolean(item.done),
+          }))
+      : [];
+
+    const attachmentItems = Array.isArray(dto.attachments)
+      ? dto.attachments.filter((a: any) => a && a.fileName)
+      : [];
+
+    const taskNumber = await this.sequenceService.nextTaskNumber();
     const isAssigned = Boolean(dto.assigneeStaffId || dto.teamId);
-    const initialStatus = isAssigned ? 'ASSIGNED' : 'CREATED';
+    const initialStatus = isDraft
+      ? "DRAFT"
+      : isAssigned
+        ? "ASSIGNED"
+        : "CREATED";
 
     const task = await this.prisma.task.create({
       data: {
         taskNumber,
         title,
         description,
+        taskCategory: dto.taskCategory
+          ? this.sanitizeText(String(dto.taskCategory))
+          : null,
         projectId: dto.projectId || null,
         milestoneId: dto.milestoneId || null,
         departmentId,
+        departmentName,
         teamId: dto.teamId || null,
         assigneeStaffId: dto.assigneeStaffId || null,
         createdByStaffId: actorStaffId,
         assignedByStaffId: isAssigned ? assignedByStaffId : null,
+        ownerStaffId,
+        supportingMemberIdsJson: supportingMemberIds.length
+          ? JSON.stringify(supportingMemberIds)
+          : null,
         priority,
         status: initialStatus,
+        startDate,
         dueDate,
+        expectedCompletionDate,
         estimatedHours,
         actualHours: 0,
         progress: 0,
+        customerOrProjectName: dto.customerOrProjectName
+          ? this.sanitizeText(String(dto.customerOrProjectName))
+          : null,
+        machineOrPanelRef: dto.machineOrPanelRef
+          ? this.sanitizeText(String(dto.machineOrPanelRef))
+          : null,
+        productCategory: dto.productCategory
+          ? this.sanitizeText(String(dto.productCategory))
+          : null,
+        equipmentType: dto.equipmentType
+          ? this.sanitizeText(String(dto.equipmentType))
+          : null,
+        workLocation: dto.workLocation
+          ? this.sanitizeText(String(dto.workLocation))
+          : null,
+        productionBatchNo: dto.productionBatchNo
+          ? this.sanitizeText(String(dto.productionBatchNo))
+          : null,
+        testingRequired: Boolean(dto.testingRequired),
+        qualityInspectionRequired: Boolean(dto.qualityInspectionRequired),
+        safetyInstructions: dto.safetyInstructions
+          ? this.sanitizeText(String(dto.safetyInstructions))
+          : null,
+        technicalDocumentsNote: dto.technicalDocumentsNote
+          ? this.sanitizeText(String(dto.technicalDocumentsNote))
+          : null,
+        checklistJson: checklistItems.length
+          ? JSON.stringify(checklistItems)
+          : null,
+        dependenciesBlockers: dto.dependenciesBlockers
+          ? this.sanitizeText(String(dto.dependenciesBlockers))
+          : null,
+        expectedDeliverables: dto.expectedDeliverables
+          ? this.sanitizeText(String(dto.expectedDeliverables))
+          : null,
+        remarks: dto.remarks ? this.sanitizeText(String(dto.remarks)) : null,
+        attachmentsJson: attachmentItems.length
+          ? JSON.stringify(attachmentItems)
+          : null,
       },
       include: {
         assignee: {
           select: {
             id: true,
+            userId: true,
             fullName: true,
             employeeId: true,
             designation: { select: { name: true } },
@@ -896,12 +1297,20 @@ export class TasksService {
             designation: { select: { name: true } },
           },
         },
+        owner: {
+          select: {
+            id: true,
+            fullName: true,
+            employeeId: true,
+            designation: { select: { name: true } },
+          },
+        },
         project: true,
         milestone: true,
         team: {
           include: {
             members: {
-              include: { staff: { select: { userId: true } } },
+              include: { staff: { select: { id: true, userId: true } } },
             },
           },
         },
@@ -914,35 +1323,68 @@ export class TasksService {
       data: {
         taskId: task.id,
         staffId: actorStaffId,
-        action: 'TASK_CREATED',
+        action: isDraft ? "TASK_DRAFT_SAVED" : "TASK_CREATED",
         newValue: initialStatus,
       },
     });
 
-    // Notify assignee if assigned
-    if (dto.assigneeStaffId && (task.assignee as any)?.userId) {
-      await this.notificationService.notify({
-        userId: (task.assignee as any).userId,
-        title: 'New Task Assigned',
-        message: `You have been assigned task ${task.taskNumber}: ${task.title}`,
-        module: 'TASK',
-        entityId: task.id,
-      });
-    }
-    if (dto.teamId && task.team) {
+    // Notify assignee, owner, supporting members, and team when published (not draft)
+    if (!isDraft) {
+      const assignerLabel =
+        (task.assigner as any)?.fullName ||
+        (task.creator as any)?.fullName ||
+        actorEmail ||
+        "Manager";
       const notifiedUserIds = new Set<string>();
-      for (const member of task.team.members) {
-        const userId = member.staff.userId;
-        if (!userId || userId === (task.assignee as any)?.userId || notifiedUserIds.has(userId)) {
-          continue;
+
+      if (dto.assigneeStaffId) {
+        const assigneeUserId =
+          (task.assignee as any)?.userId ||
+          (await this.resolveStaffUserId(dto.assigneeStaffId));
+        if (assigneeUserId) {
+          notifiedUserIds.add(assigneeUserId);
+          await this.notificationService.notify({
+            userId: assigneeUserId,
+            title: "New Task Assigned",
+            message: `${assignerLabel} assigned task ${task.taskNumber}: ${task.title}`,
+            module: "TASK",
+            entityId: task.id,
+          });
         }
-        notifiedUserIds.add(userId);
-        await this.notificationService.notify({
-          userId,
-          title: 'Team Task Assigned',
+      }
+
+      if (ownerStaffId) {
+        await this.notifyStaffList({
+          staffIds: [ownerStaffId],
+          title: "Assigned as Task Owner",
+          message: `${assignerLabel} set you as owner of task ${task.taskNumber}: ${task.title}`,
+          taskId: task.id,
+          notifiedUserIds,
+          excludeUserId: actorId,
+        });
+      }
+
+      if (supportingMemberIds.length > 0) {
+        await this.notifyStaffList({
+          staffIds: supportingMemberIds,
+          title: "Added as Supporting Member",
+          message: `${assignerLabel} added you to task ${task.taskNumber}: ${task.title}`,
+          taskId: task.id,
+          notifiedUserIds,
+          excludeUserId: actorId,
+        });
+      }
+
+      if (dto.teamId && task.team) {
+        const teamStaffIds = task.team.members
+          .map((m) => m.staff?.id || m.staffId)
+          .filter(Boolean) as string[];
+        await this.notifyStaffList({
+          staffIds: teamStaffIds,
+          title: "Team Task Assigned",
           message: `Your team has been assigned task ${task.taskNumber}: ${task.title}`,
-          module: 'TASK',
-          entityId: task.id,
+          taskId: task.id,
+          notifiedUserIds,
         });
       }
     }
@@ -950,26 +1392,54 @@ export class TasksService {
     await this.auditService.log({
       userId: actorId,
       userEmail: actorEmail,
-      action: 'CREATE',
-      module: 'TASKS',
-      entityType: 'Task',
+      action: isDraft ? "DRAFT_CREATE" : "CREATE",
+      module: "TASKS",
+      entityType: "Task",
       entityId: task.id,
-      details: `Created task ${task.taskNumber}: ${task.title} (Priority: ${task.priority})`,
+      details: `${isDraft ? "Saved draft" : "Created"} task ${task.taskNumber}: ${task.title} (Priority: ${task.priority})`,
     });
 
-    return task;
+    const [hydrated] = await this.hydrateTasks([task]);
+    return hydrated;
   }
 
-  async update(id: string, dto: any, actorStaffId?: string, actorId?: string, actorEmail?: string) {
+  async update(
+    id: string,
+    dto: any,
+    actorStaffId?: string,
+    actorId?: string,
+    actorEmail?: string,
+  ) {
     const existing = await this.prisma.task.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Task not found');
+    if (!existing) throw new NotFoundException("Task not found");
 
     const updateData: any = {};
-    if (dto.title) updateData.title = dto.title;
-    if (dto.description !== undefined) updateData.description = dto.description;
-    if (dto.projectId !== undefined) updateData.projectId = dto.projectId || null;
-    if (dto.milestoneId !== undefined) updateData.milestoneId = dto.milestoneId || null;
-    if (dto.departmentId !== undefined) updateData.departmentId = dto.departmentId || null;
+    if (dto.title !== undefined) {
+      const title = String(dto.title).trim();
+      if (title.length < 3 || title.length > 150) {
+        throw new BadRequestException(
+          "Task title must be between 3 and 150 characters",
+        );
+      }
+      updateData.title = this.sanitizeText(title);
+    }
+    if (dto.description !== undefined) {
+      const description = dto.description
+        ? this.sanitizeText(String(dto.description))
+        : null;
+      if (description && description.length > 3000) {
+        throw new BadRequestException(
+          "Task description cannot exceed 3000 characters",
+        );
+      }
+      updateData.description = description;
+    }
+    if (dto.projectId !== undefined)
+      updateData.projectId = dto.projectId || null;
+    if (dto.milestoneId !== undefined)
+      updateData.milestoneId = dto.milestoneId || null;
+    if (dto.departmentId !== undefined)
+      updateData.departmentId = dto.departmentId || null;
     if (dto.teamId !== undefined) {
       const teamId = dto.teamId || null;
       if (teamId) {
@@ -980,18 +1450,15 @@ export class TasksService {
             departments: { select: { departmentId: true } },
           },
         });
-        if (!team) throw new BadRequestException('Selected team not found');
+        if (!team) throw new BadRequestException("Selected team not found");
         const teamDepartmentIds = team.departments.length
           ? team.departments.map((item) => item.departmentId)
           : team.departmentId
             ? [team.departmentId]
             : [];
-        if (
-          dto.departmentId &&
-          !teamDepartmentIds.includes(dto.departmentId)
-        ) {
+        if (dto.departmentId && !teamDepartmentIds.includes(dto.departmentId)) {
           throw new BadRequestException(
-            'Task department must be included in the selected team',
+            "Task department must be included in the selected team",
           );
         }
         updateData.departmentId = null;
@@ -1023,18 +1490,187 @@ export class TasksService {
         !teamDepartmentIds.includes(dto.departmentId)
       ) {
         throw new BadRequestException(
-          'Task department must be included in the selected team',
+          "Task department must be included in the selected team",
         );
       }
     }
     if (dto.priority) updateData.priority = dto.priority;
-    if (dto.dueDate !== undefined) updateData.dueDate = dto.dueDate ? new Date(dto.dueDate) : null;
-    if (dto.estimatedHours !== undefined) updateData.estimatedHours = Number(dto.estimatedHours);
-    if (dto.actualHours !== undefined) updateData.actualHours = Number(dto.actualHours);
+    if (dto.taskCategory !== undefined) {
+      updateData.taskCategory = dto.taskCategory
+        ? this.sanitizeText(String(dto.taskCategory))
+        : null;
+    }
+    if (dto.departmentName !== undefined) {
+      updateData.departmentName = dto.departmentName
+        ? this.sanitizeText(String(dto.departmentName))
+        : null;
+    }
+    if (dto.ownerStaffId !== undefined) {
+      if (dto.ownerStaffId) {
+        await this.assertVerifiedSystemStaff(
+          String(dto.ownerStaffId),
+          "Task Owner",
+        );
+        updateData.ownerStaffId = String(dto.ownerStaffId);
+      } else {
+        updateData.ownerStaffId = null;
+      }
+    }
+    if (Array.isArray(dto.supportingMemberIds)) {
+      const ids: string[] = [
+        ...new Set<string>(
+          dto.supportingMemberIds
+            .map((v: any) => String(v).trim())
+            .filter(Boolean),
+        ),
+      ];
+      for (const supId of ids) {
+        await this.assertVerifiedSystemStaff(supId, "Supporting Team Member");
+      }
+      updateData.supportingMemberIdsJson = ids.length
+        ? JSON.stringify(ids)
+        : null;
+    }
+    if (dto.startDate !== undefined)
+      updateData.startDate = this.parseOptionalDate(
+        dto.startDate,
+        "start date",
+      );
+    if (dto.dueDate !== undefined)
+      updateData.dueDate = this.parseOptionalDate(dto.dueDate, "due date");
+    if (dto.expectedCompletionDate !== undefined) {
+      updateData.expectedCompletionDate = this.parseOptionalDate(
+        dto.expectedCompletionDate,
+        "expected completion date",
+      );
+    }
+    if (dto.estimatedHours !== undefined) {
+      const estimatedHours = Number(dto.estimatedHours);
+      if (
+        !Number.isFinite(estimatedHours) ||
+        estimatedHours < 0 ||
+        estimatedHours > 1000
+      ) {
+        throw new BadRequestException(
+          "Estimated hours must be a number between 0 and 1000",
+        );
+      }
+      updateData.estimatedHours = estimatedHours;
+    }
+    if (dto.actualHours !== undefined)
+      updateData.actualHours = Number(dto.actualHours);
     if (dto.progress !== undefined) updateData.progress = Number(dto.progress);
+    if (dto.customerOrProjectName !== undefined) {
+      updateData.customerOrProjectName = dto.customerOrProjectName
+        ? this.sanitizeText(String(dto.customerOrProjectName))
+        : null;
+    }
+    if (dto.machineOrPanelRef !== undefined) {
+      updateData.machineOrPanelRef = dto.machineOrPanelRef
+        ? this.sanitizeText(String(dto.machineOrPanelRef))
+        : null;
+    }
+    if (dto.productCategory !== undefined) {
+      updateData.productCategory = dto.productCategory
+        ? this.sanitizeText(String(dto.productCategory))
+        : null;
+    }
+    if (dto.equipmentType !== undefined) {
+      updateData.equipmentType = dto.equipmentType
+        ? this.sanitizeText(String(dto.equipmentType))
+        : null;
+    }
+    if (dto.workLocation !== undefined) {
+      updateData.workLocation = dto.workLocation
+        ? this.sanitizeText(String(dto.workLocation))
+        : null;
+    }
+    if (dto.productionBatchNo !== undefined) {
+      updateData.productionBatchNo = dto.productionBatchNo
+        ? this.sanitizeText(String(dto.productionBatchNo))
+        : null;
+    }
+    if (dto.testingRequired !== undefined)
+      updateData.testingRequired = Boolean(dto.testingRequired);
+    if (dto.qualityInspectionRequired !== undefined) {
+      updateData.qualityInspectionRequired = Boolean(
+        dto.qualityInspectionRequired,
+      );
+    }
+    if (dto.safetyInstructions !== undefined) {
+      updateData.safetyInstructions = dto.safetyInstructions
+        ? this.sanitizeText(String(dto.safetyInstructions))
+        : null;
+    }
+    if (dto.technicalDocumentsNote !== undefined) {
+      updateData.technicalDocumentsNote = dto.technicalDocumentsNote
+        ? this.sanitizeText(String(dto.technicalDocumentsNote))
+        : null;
+    }
+    if (Array.isArray(dto.checklist)) {
+      const sanitizedList = dto.checklist
+        .filter(
+          (item: any) => item && String(item.title || "").trim().length > 0,
+        )
+        .map((item: any, idx: number) => ({
+          id: String(item.id || `chk_${Date.now()}_${idx}`),
+          title: this.sanitizeText(String(item.title))!,
+          done: Boolean(item.done),
+        }));
+      updateData.checklistJson = sanitizedList.length
+        ? JSON.stringify(sanitizedList)
+        : null;
+    }
+    if (dto.dependenciesBlockers !== undefined) {
+      updateData.dependenciesBlockers = dto.dependenciesBlockers
+        ? this.sanitizeText(String(dto.dependenciesBlockers))
+        : null;
+    }
+    if (dto.expectedDeliverables !== undefined) {
+      updateData.expectedDeliverables = dto.expectedDeliverables
+        ? this.sanitizeText(String(dto.expectedDeliverables))
+        : null;
+    }
+    if (dto.remarks !== undefined) {
+      updateData.remarks = dto.remarks
+        ? this.sanitizeText(String(dto.remarks))
+        : null;
+    }
+    if (Array.isArray(dto.attachments)) {
+      const cleanAtt = dto.attachments.filter((a: any) => a && a.fileName);
+      updateData.attachmentsJson = cleanAtt.length
+        ? JSON.stringify(cleanAtt)
+        : null;
+    }
+    if (dto.publishDraft === true && existing.status === "DRAFT") {
+      const targetAssignee =
+        dto.assigneeStaffId !== undefined
+          ? dto.assigneeStaffId
+          : existing.assigneeStaffId;
+      const targetTeam =
+        dto.teamId !== undefined ? dto.teamId : existing.teamId;
+      const targetDueDate =
+        dto.dueDate !== undefined
+          ? this.parseOptionalDate(dto.dueDate, "due date")
+          : existing.dueDate;
+      if (!targetDueDate) {
+        throw new BadRequestException("Due date is required to publish a task");
+      }
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const due = new Date(targetDueDate);
+      due.setHours(0, 0, 0, 0);
+      if (due < today) {
+        throw new BadRequestException("Due date cannot be set in the past");
+      }
+      updateData.status = targetAssignee || targetTeam ? "ASSIGNED" : "CREATED";
+    }
 
     // If reassigned
-    if (dto.assigneeStaffId !== undefined && dto.assigneeStaffId !== existing.assigneeStaffId) {
+    if (
+      dto.assigneeStaffId !== undefined &&
+      dto.assigneeStaffId !== existing.assigneeStaffId
+    ) {
       updateData.assigneeStaffId = dto.assigneeStaffId || null;
       const teamId =
         dto.teamId === undefined ? existing.teamId : dto.teamId || null;
@@ -1042,8 +1678,8 @@ export class TasksService {
         await this.validateTeamAssignee(teamId, dto.assigneeStaffId);
       }
       updateData.assignedByStaffId = actorStaffId || existing.createdByStaffId;
-      if (existing.status === 'CREATED' && dto.assigneeStaffId) {
-        updateData.status = 'ASSIGNED';
+      if (existing.status === "CREATED" && dto.assigneeStaffId) {
+        updateData.status = "ASSIGNED";
       }
 
       if (actorStaffId) {
@@ -1051,9 +1687,9 @@ export class TasksService {
           data: {
             taskId: id,
             staffId: actorStaffId,
-            action: 'REASSIGNED',
-            oldValue: existing.assigneeStaffId || 'Unassigned',
-            newValue: dto.assigneeStaffId || 'Unassigned',
+            action: "REASSIGNED",
+            oldValue: existing.assigneeStaffId || "Unassigned",
+            newValue: dto.assigneeStaffId || "Unassigned",
           },
         });
       }
@@ -1064,18 +1700,53 @@ export class TasksService {
       data: updateData,
       include: {
         assignee: true,
+        assigner: { select: { fullName: true } },
         project: true,
         team: true,
         department: true,
       },
     });
 
+    const isPublishingDraft =
+      dto.publishDraft === true && existing.status === "DRAFT";
+    const isReassigned =
+      dto.assigneeStaffId !== undefined &&
+      Boolean(dto.assigneeStaffId) &&
+      dto.assigneeStaffId !== existing.assigneeStaffId;
+
+    if (
+      (isPublishingDraft || isReassigned) &&
+      updated.status !== "DRAFT" &&
+      updated.assigneeStaffId
+    ) {
+      const assignerLabel =
+        (updated as any).assigner?.fullName || actorEmail || "Manager";
+      const notifiedUserIds = new Set<string>();
+      await this.notifyStaffList({
+        staffIds: [updated.assigneeStaffId],
+        title: isReassigned && !isPublishingDraft ? "Task Reassigned to You" : "New Task Assigned",
+        message: `${assignerLabel} assigned task ${updated.taskNumber}: ${updated.title}`,
+        taskId: updated.id,
+        notifiedUserIds,
+      });
+      if (isPublishingDraft && updated.ownerStaffId) {
+        await this.notifyStaffList({
+          staffIds: [updated.ownerStaffId],
+          title: "Assigned as Task Owner",
+          message: `${assignerLabel} set you as owner of task ${updated.taskNumber}: ${updated.title}`,
+          taskId: updated.id,
+          notifiedUserIds,
+          excludeUserId: actorId,
+        });
+      }
+    }
+
     await this.auditService.log({
       userId: actorId,
       userEmail: actorEmail,
-      action: 'UPDATE',
-      module: 'TASKS',
-      entityType: 'Task',
+      action: "UPDATE",
+      module: "TASKS",
+      entityType: "Task",
       entityId: id,
       details: `Updated task ${updated.taskNumber}`,
     });
@@ -1083,18 +1754,69 @@ export class TasksService {
     return updated;
   }
 
+  private async resolveStaffUserId(staffId?: string | null): Promise<string | null> {
+    if (!staffId) return null;
+    const staff = await this.prisma.staff.findUnique({
+      where: { id: staffId },
+      select: { id: true, userId: true, email: true },
+    });
+    if (!staff) return null;
+    if (staff.userId) return staff.userId;
+    if (staff.email) {
+      const user = await this.prisma.user.findFirst({
+        where: { email: staff.email },
+        select: { id: true },
+      });
+      if (user?.id) {
+        await this.prisma.staff
+          .update({ where: { id: staff.id }, data: { userId: user.id } })
+          .catch(() => null);
+        return user.id;
+      }
+    }
+    return null;
+  }
+
+  private async notifyStaffList(params: {
+    staffIds: string[];
+    title: string;
+    message: string;
+    taskId: string;
+    notifiedUserIds: Set<string>;
+    excludeUserId?: string;
+  }) {
+    for (const staffId of params.staffIds) {
+      const userId = await this.resolveStaffUserId(staffId);
+      if (
+        !userId ||
+        userId === params.excludeUserId ||
+        params.notifiedUserIds.has(userId)
+      ) {
+        continue;
+      }
+      params.notifiedUserIds.add(userId);
+      await this.notificationService.notify({
+        userId,
+        title: params.title,
+        message: params.message,
+        module: "TASK",
+        entityId: params.taskId,
+      });
+    }
+  }
+
   private async validateTeamAssignee(teamId: string, staffId: string) {
     const membership = await this.prisma.teamMember.findFirst({
       where: {
         teamId,
         staffId,
-        staff: { status: 'ACTIVE' },
+        staff: { status: "ACTIVE" },
       },
       select: { id: true },
     });
     if (!membership) {
       throw new BadRequestException(
-        'The individual assignee must be an active member or leader of the selected team',
+        "The individual assignee must be an active member or leader of the selected team",
       );
     }
   }
@@ -1117,18 +1839,18 @@ export class TasksService {
       },
     });
 
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundException("Task not found");
 
     const validStatuses = [
-      'CREATED',
-      'ASSIGNED',
-      'ACCEPTED',
-      'IN_PROGRESS',
-      'PENDING',
-      'REVIEW',
-      'RETURNED',
-      'COMPLETED',
-      'CANCELLED',
+      "CREATED",
+      "ASSIGNED",
+      "ACCEPTED",
+      "IN_PROGRESS",
+      "PENDING",
+      "REVIEW",
+      "RETURNED",
+      "COMPLETED",
+      "CANCELLED",
     ];
     if (!validStatuses.includes(newStatus)) {
       throw new BadRequestException(`Invalid status: ${newStatus}`);
@@ -1151,68 +1873,85 @@ export class TasksService {
 
     const isAdmin =
       actorUser?.roles?.some((role: string) =>
-        ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'ROLE_PROJECT_MGR'].includes(role),
+        ["ROLE_ADMIN", "ADMIN", "SUPER_ADMIN", "ROLE_PROJECT_MGR"].includes(
+          role,
+        ),
       ) ||
-      actorUser?.permissions?.includes('TASKS:UPDATE') ||
-      actorUser?.permissions?.includes('TASKS:CREATE');
+      actorUser?.permissions?.includes("TASKS:UPDATE") ||
+      actorUser?.permissions?.includes("TASKS:CREATE");
 
     const isManager =
-      actorUser?.roles?.includes('ROLE_PROJECT_MGR') ||
+      actorUser?.roles?.includes("ROLE_PROJECT_MGR") ||
       actorStaffId === task.team?.leaderStaffId ||
       actorStaffId === task.department?.headStaff?.id;
-    const isTeamMember = task.teamId && actorStaffId
-      ? Boolean(
-          await this.prisma.teamMember.findFirst({
-            where: { teamId: task.teamId, staffId: actorStaffId },
-            select: { id: true },
-          }),
-        )
-      : false;
+    const isTeamMember =
+      task.teamId && actorStaffId
+        ? Boolean(
+            await this.prisma.teamMember.findFirst({
+              where: { teamId: task.teamId, staffId: actorStaffId },
+              select: { id: true },
+            }),
+          )
+        : false;
     const isAssignee = Boolean(
       actorStaffId &&
-        (task.assigneeStaffId === actorStaffId ||
-          (!task.assigneeStaffId && isTeamMember)),
+      (task.assigneeStaffId === actorStaffId ||
+        (!task.assigneeStaffId && isTeamMember)),
     );
     const isAssigner = Boolean(
       actorStaffId &&
-        (task.assignedByStaffId === actorStaffId ||
-          task.createdByStaffId === actorStaffId),
+      (task.assignedByStaffId === actorStaffId ||
+        task.createdByStaffId === actorStaffId),
     );
     const canReview = isAdmin || isManager || isAssigner;
     const allowedTransitions: Record<string, string[]> = {
-      CREATED: ['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'REVIEW', 'COMPLETED', 'CANCELLED'],
-      ASSIGNED: ['ACCEPTED', 'IN_PROGRESS', 'CANCELLED'],
-      ACCEPTED: ['IN_PROGRESS', 'REVIEW', 'CANCELLED'],
-      IN_PROGRESS: ['PENDING', 'REVIEW', 'COMPLETED', 'CANCELLED'],
-      PENDING: ['IN_PROGRESS', 'REVIEW', 'CANCELLED'],
-      RETURNED: ['IN_PROGRESS', 'REVIEW', 'CANCELLED'],
-      REVIEW: ['RETURNED', 'COMPLETED', 'IN_PROGRESS', 'CANCELLED'],
-      COMPLETED: ['IN_PROGRESS'],
+      DRAFT: ["CREATED", "ASSIGNED", "IN_PROGRESS", "CANCELLED"],
+      CREATED: [
+        "ASSIGNED",
+        "ACCEPTED",
+        "IN_PROGRESS",
+        "REVIEW",
+        "COMPLETED",
+        "CANCELLED",
+      ],
+      ASSIGNED: ["ACCEPTED", "IN_PROGRESS", "CANCELLED"],
+      ACCEPTED: ["IN_PROGRESS", "REVIEW", "CANCELLED"],
+      IN_PROGRESS: ["PENDING", "REVIEW", "COMPLETED", "CANCELLED"],
+      PENDING: ["IN_PROGRESS", "REVIEW", "CANCELLED"],
+      RETURNED: ["IN_PROGRESS", "REVIEW", "CANCELLED"],
+      REVIEW: ["RETURNED", "COMPLETED", "IN_PROGRESS", "CANCELLED"],
+      COMPLETED: ["IN_PROGRESS"],
     };
-    if (!isAdmin && !(allowedTransitions[task.status] ?? []).includes(newStatus)) {
+    if (
+      !isAdmin &&
+      !(allowedTransitions[task.status] ?? []).includes(newStatus)
+    ) {
       throw new BadRequestException(
         `Cannot move a task from ${task.status} to ${newStatus}`,
       );
     }
     if (
-      ['ACCEPTED', 'IN_PROGRESS', 'PENDING', 'REVIEW'].includes(newStatus) &&
-      !isAssignee && !isAdmin && !isAssigner && !isManager
+      ["ACCEPTED", "IN_PROGRESS", "PENDING", "REVIEW"].includes(newStatus) &&
+      !isAssignee &&
+      !isAdmin &&
+      !isAssigner &&
+      !isManager
     ) {
       throw new ForbiddenException(
-        'Only the assigned employee or manager can update work status',
+        "Only the assigned employee or manager can update work status",
       );
     }
     if (
-      ['RETURNED', 'COMPLETED', 'CANCELLED'].includes(newStatus) &&
+      ["RETURNED", "COMPLETED", "CANCELLED"].includes(newStatus) &&
       !canReview
     ) {
       throw new ForbiddenException(
-        'Only the task assigner or a manager can review, return, or complete this task',
+        "Only the task assigner or a manager can review, return, or complete this task",
       );
     }
 
     const updateData: any = { status: newStatus };
-    if (newStatus === 'COMPLETED') {
+    if (newStatus === "COMPLETED") {
       updateData.progress = 100;
     }
 
@@ -1221,7 +1960,8 @@ export class TasksService {
       data: updateData,
     });
 
-    const effectiveStaffId = actorStaffId || task.createdByStaffId || task.assignedByStaffId;
+    const effectiveStaffId =
+      actorStaffId || task.createdByStaffId || task.assignedByStaffId;
 
     // Record activity
     if (effectiveStaffId) {
@@ -1229,7 +1969,7 @@ export class TasksService {
         data: {
           taskId: id,
           staffId: effectiveStaffId,
-          action: 'STATUS_CHANGE',
+          action: "STATUS_CHANGE",
           oldValue: oldStatus,
           newValue: newStatus,
         },
@@ -1249,28 +1989,28 @@ export class TasksService {
 
     // Notify parties
     const reviewer = task.assigner?.userId ? task.assigner : task.creator;
-    if (newStatus === 'REVIEW' && reviewer?.userId) {
+    if (newStatus === "REVIEW" && reviewer?.userId) {
       await this.notificationService.notify({
         userId: reviewer.userId,
-        title: 'Task Submitted for Review',
+        title: "Task Submitted for Review",
         message: `Task ${task.taskNumber} has been submitted to you by the assignee for review.`,
-        module: 'TASK',
+        module: "TASK",
         entityId: id,
       });
-    } else if (newStatus === 'RETURNED' && task.assignee?.userId) {
+    } else if (newStatus === "RETURNED" && task.assignee?.userId) {
       await this.notificationService.notify({
         userId: task.assignee.userId,
-        title: 'Task Returned for Changes',
-        message: `Task ${task.taskNumber} returned for revision: ${notes || 'See comments'}`,
-        module: 'TASK',
+        title: "Task Returned for Changes",
+        message: `Task ${task.taskNumber} returned for revision: ${notes || "See comments"}`,
+        module: "TASK",
         entityId: id,
       });
-    } else if (newStatus === 'COMPLETED' && task.assignee?.userId) {
+    } else if (newStatus === "COMPLETED" && task.assignee?.userId) {
       await this.notificationService.notify({
         userId: task.assignee.userId,
-        title: 'Task Approved & Completed',
+        title: "Task Approved & Completed",
         message: `Task ${task.taskNumber} has been approved and completed.`,
-        module: 'TASK',
+        module: "TASK",
         entityId: id,
       });
     }
@@ -1278,7 +2018,12 @@ export class TasksService {
     return updated;
   }
 
-  async addComment(taskId: string, comment: string, staffId?: string, actorUser?: any) {
+  async addComment(
+    taskId: string,
+    comment: string,
+    staffId?: string,
+    actorUser?: any,
+  ) {
     if (!staffId && (actorUser?.id || actorUser?.email)) {
       const staff = await this.prisma.staff.findFirst({
         where: {
@@ -1294,8 +2039,10 @@ export class TasksService {
       where: { id: taskId },
       select: { createdByStaffId: true, assignedByStaffId: true },
     });
-    const effectiveStaffId = staffId || task?.createdByStaffId || task?.assignedByStaffId;
-    if (!effectiveStaffId) throw new BadRequestException('Staff profile required to post comment');
+    const effectiveStaffId =
+      staffId || task?.createdByStaffId || task?.assignedByStaffId;
+    if (!effectiveStaffId)
+      throw new BadRequestException("Staff profile required to post comment");
 
     return this.prisma.taskComment.create({
       data: {
@@ -1319,12 +2066,12 @@ export class TasksService {
       where: { id },
       include: { creator: true, assigner: true },
     });
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundException("Task not found");
 
     const isAdmin =
       actorUser?.roles?.some((role: string) =>
-        ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role),
-      ) || actorUser?.permissions?.includes('TASKS:DELETE');
+        ["ROLE_ADMIN", "ADMIN", "SUPER_ADMIN"].includes(role),
+      ) || actorUser?.permissions?.includes("TASKS:DELETE");
 
     const isCreatorOrAssigner =
       actorStaffId &&
@@ -1333,7 +2080,7 @@ export class TasksService {
 
     if (!isAdmin && !isCreatorOrAssigner) {
       throw new ForbiddenException(
-        'Only administrators or task creators can delete this task',
+        "Only administrators or task creators can delete this task",
       );
     }
 
@@ -1345,9 +2092,9 @@ export class TasksService {
     await this.auditService.log({
       userId: actorUser?.id,
       userEmail: actorUser?.email,
-      action: 'DELETE',
-      module: 'TASKS',
-      entityType: 'Task',
+      action: "DELETE",
+      module: "TASKS",
+      entityType: "Task",
       entityId: id,
       details: `Deleted task ${task.taskNumber}: ${task.title}`,
     });
@@ -1366,11 +2113,11 @@ export class TasksService {
     actorUser?: any,
   ) {
     if (!hours || hours <= 0) {
-      throw new BadRequestException('Logged hours must be greater than zero');
+      throw new BadRequestException("Logged hours must be greater than zero");
     }
 
     const task = await this.prisma.task.findUnique({ where: { id } });
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundException("Task not found");
 
     if (!actorStaffId && (actorUser?.id || actorUser?.email)) {
       const staff = await this.prisma.staff.findFirst({
@@ -1391,22 +2138,22 @@ export class TasksService {
       },
     });
 
-    const effectiveStaffId = actorStaffId || task.createdByStaffId || task.assignedByStaffId;
+    const effectiveStaffId =
+      actorStaffId || task.createdByStaffId || task.assignedByStaffId;
     if (effectiveStaffId) {
       await this.prisma.taskActivity.create({
         data: {
           taskId: id,
           staffId: effectiveStaffId,
-          action: 'LOG_HOURS',
+          action: "LOG_HOURS",
           oldValue: `${task.actualHours} hrs`,
-          newValue: `${updated.actualHours} hrs (+${hours} hrs)${notes ? ': ' + notes : ''}`,
+          newValue: `${updated.actualHours} hrs (+${hours} hrs)${notes ? ": " + notes : ""}`,
         },
       });
     }
 
     return updated;
   }
-
 
   async getTaskStats(staffId?: string) {
     const now = new Date();
@@ -1424,24 +2171,31 @@ export class TasksService {
     });
 
     const total = allTasks.length;
-    const completed = allTasks.filter((t) => t.status === 'COMPLETED').length;
-    const inProgress = allTasks.filter((t) =>
-      ['IN_PROGRESS', 'PENDING', 'ACCEPTED'].includes(t.status),
+    const completed = allTasks.filter((t) => t.status === "COMPLETED").length;
+    const pending = allTasks.filter((t) =>
+      ["DRAFT", "CREATED", "ASSIGNED", "ACCEPTED", "PENDING"].includes(
+        t.status,
+      ),
+    ).length;
+    const inProgress = allTasks.filter(
+      (t) => t.status === "IN_PROGRESS",
     ).length;
     const review = allTasks.filter((t) =>
-      ['REVIEW', 'RETURNED'].includes(t.status),
+      ["REVIEW", "RETURNED"].includes(t.status),
     ).length;
     const overdue = allTasks.filter(
       (t) =>
-        t.status !== 'COMPLETED' &&
-        t.status !== 'CANCELLED' &&
+        t.status !== "COMPLETED" &&
+        t.status !== "CANCELLED" &&
+        t.status !== "DRAFT" &&
         t.dueDate &&
         new Date(t.dueDate) < now,
     ).length;
     const critical = allTasks.filter(
       (t) =>
-        (t.priority === 'CRITICAL' || t.priority === 'HIGH') &&
-        t.status !== 'COMPLETED',
+        t.priority === "CRITICAL" &&
+        t.status !== "COMPLETED" &&
+        t.status !== "CANCELLED",
     ).length;
 
     let myTotal = 0;
@@ -1452,16 +2206,17 @@ export class TasksService {
     if (staffId) {
       const myTasks = allTasks.filter((t) => t.assigneeStaffId === staffId);
       myTotal = myTasks.length;
-      myCompleted = myTasks.filter((t) => t.status === 'COMPLETED').length;
-      myPending = myTasks.filter((t) => t.status !== 'COMPLETED').length;
+      myCompleted = myTasks.filter((t) => t.status === "COMPLETED").length;
+      myPending = myTasks.filter((t) => t.status !== "COMPLETED").length;
       myOverdue = myTasks.filter(
         (t) =>
-          t.status !== 'COMPLETED' && t.dueDate && new Date(t.dueDate) < now,
+          t.status !== "COMPLETED" && t.dueDate && new Date(t.dueDate) < now,
       ).length;
     }
 
     return {
       total,
+      pending,
       inProgress,
       review,
       completed,
@@ -1475,5 +2230,152 @@ export class TasksService {
         overdue: myOverdue,
       },
     };
+  }
+
+  async updateChecklist(
+    taskId: string,
+    items: any[],
+    actorStaffId?: string,
+    actorUser?: any,
+  ) {
+    actorStaffId = await this.ensureActorStaffId(
+      actorStaffId,
+      actorUser?.id,
+      actorUser?.email,
+    );
+    const task = await this.prisma.task.findUnique({ where: { id: taskId } });
+    if (!task) throw new NotFoundException("Task not found");
+
+    const cleanItems = Array.isArray(items)
+      ? items
+          .filter((item) => item && String(item.title || "").trim().length > 0)
+          .map((item, idx) => ({
+            id: String(item.id || `chk_${Date.now()}_${idx}`),
+            title: this.sanitizeText(String(item.title))!,
+            done: Boolean(item.done),
+          }))
+      : [];
+
+    const doneCount = cleanItems.filter((i) => i.done).length;
+    const autoProgress =
+      cleanItems.length > 0
+        ? Math.round((doneCount / cleanItems.length) * 100)
+        : task.progress;
+
+    const updated = await this.prisma.task.update({
+      where: { id: taskId },
+      data: {
+        checklistJson: cleanItems.length ? JSON.stringify(cleanItems) : null,
+        progress:
+          task.status === "COMPLETED" || task.status === "CANCELLED"
+            ? task.progress
+            : autoProgress,
+      },
+    });
+
+    const effectiveStaffId = actorStaffId || task.createdByStaffId;
+    if (effectiveStaffId) {
+      await this.prisma.taskActivity.create({
+        data: {
+          taskId,
+          staffId: effectiveStaffId,
+          action: "CHECKLIST_UPDATED",
+          newValue: `${doneCount}/${cleanItems.length} completed`,
+        },
+      });
+    }
+
+    const [hydrated] = await this.hydrateTasks([updated]);
+    return hydrated;
+  }
+
+  handleAttachmentUpload(file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException("No file uploaded");
+    }
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const allowedExts = [
+      ".pdf",
+      ".xls",
+      ".xlsx",
+      ".csv",
+      ".doc",
+      ".docx",
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".webp",
+      ".gif",
+    ];
+    if (!allowedExts.includes(ext)) {
+      try {
+        fs.unlinkSync(file.path);
+      } catch (_) {}
+      throw new BadRequestException(
+        "Unsupported attachment type. Allowed: PDF, Excel (.xls/.xlsx/.csv), Word (.doc/.docx), and Images (.png/.jpg/.webp).",
+      );
+    }
+    const fileType = [".png", ".jpg", ".jpeg", ".webp", ".gif"].includes(ext)
+      ? "IMAGE"
+      : ext === ".pdf"
+        ? "PDF"
+        : [".xls", ".xlsx", ".csv"].includes(ext)
+          ? "EXCEL"
+          : "WORD";
+
+    return {
+      id: path.parse(file.filename).name,
+      fileName: file.filename,
+      originalName: file.originalname,
+      mimeType: file.mimetype,
+      fileType,
+      sizeBytes: file.size,
+      url: `/api/v1/tasks/attachments/${file.filename}`,
+      uploadedAt: new Date().toISOString(),
+    };
+  }
+
+  async authorizeAttachmentAccess(filename: string, actorUser: any) {
+    if (!actorUser?.id) {
+      throw new ForbiddenException("Authentication required");
+    }
+    const isAdmin =
+      actorUser?.roles?.some((role: string) =>
+        ["ROLE_ADMIN", "ADMIN", "SUPER_ADMIN"].includes(role),
+      ) || actorUser?.permissions?.includes("TASKS:VIEW");
+    if (isAdmin) return true;
+
+    const matchingTask = await this.prisma.task.findFirst({
+      where: { attachmentsJson: { contains: filename } },
+      select: {
+        id: true,
+        assigneeStaffId: true,
+        createdByStaffId: true,
+        assignedByStaffId: true,
+        ownerStaffId: true,
+      },
+    });
+    if (!matchingTask) {
+      throw new NotFoundException("Task attachment not found");
+    }
+    const staffId = await this.ensureActorStaffId(
+      actorUser?.staffId,
+      actorUser?.id,
+      actorUser?.email,
+    );
+    if (
+      !staffId ||
+      ![
+        matchingTask.assigneeStaffId,
+        matchingTask.createdByStaffId,
+        matchingTask.assignedByStaffId,
+        matchingTask.ownerStaffId,
+      ].includes(staffId)
+    ) {
+      throw new ForbiddenException(
+        "You do not have access to this task attachment",
+      );
+    }
+    return true;
   }
 }

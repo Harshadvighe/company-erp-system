@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
 import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
+import 'package:saark_erp_mobile/core/utils/web_utils.dart';
 import 'package:saark_erp_mobile/features/tasks/data/tasks_repository.dart';
 
 class TaskDetailPage extends ConsumerStatefulWidget {
@@ -1192,9 +1194,255 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
               ],
             ),
           ),
+          ..._buildIndustrialSections(),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildIndustrialSections() {
+    final t = _task;
+    if (t == null) return const [];
+
+    final taskCategory = t['taskCategory']?.toString();
+    final deptName = t['department'] is Map
+        ? t['department']['name']?.toString()
+        : t['departmentName']?.toString();
+    final owner = t['owner'] is Map ? Map<String, dynamic>.from(t['owner']) : null;
+    final supMembers = (t['supportingMembers'] as List? ?? [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final checklist = (t['checklist'] as List? ?? [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final attachments = (t['attachments'] as List? ?? [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+
+    final industrialSpecs = <MapEntry<String, String>>[
+      if (taskCategory != null && taskCategory.isNotEmpty)
+        MapEntry('Task Category', taskCategory),
+      if (deptName != null && deptName.isNotEmpty)
+        MapEntry('Department', deptName),
+      if (owner != null)
+        MapEntry('Task Owner', '${owner['fullName']}'),
+      if (t['customerOrProjectName'] != null)
+        MapEntry('Project / Customer', '${t['customerOrProjectName']}'),
+      if (t['machineOrPanelRef'] != null)
+        MapEntry('Machine / Panel Ref', '${t['machineOrPanelRef']}'),
+      if (t['productCategory'] != null)
+        MapEntry('Product Category', '${t['productCategory']}'),
+      if (t['equipmentType'] != null)
+        MapEntry('Equipment Type', '${t['equipmentType']}'),
+      if (t['workLocation'] != null)
+        MapEntry('Work Location', '${t['workLocation']}'),
+      if (t['productionBatchNo'] != null)
+        MapEntry('Production Batch', '${t['productionBatchNo']}'),
+      if (t['testingRequired'] == true)
+        const MapEntry('Testing Required', 'Yes'),
+      if (t['qualityInspectionRequired'] == true)
+        const MapEntry('QC Inspection Required', 'Yes'),
+      if (t['safetyInstructions'] != null)
+        MapEntry('Safety Instructions', '${t['safetyInstructions']}'),
+      if (t['technicalDocumentsNote'] != null)
+        MapEntry('Required Tech Docs', '${t['technicalDocumentsNote']}'),
+      if (t['expectedDeliverables'] != null)
+        MapEntry('Expected Deliverables', '${t['expectedDeliverables']}'),
+      if (t['dependenciesBlockers'] != null)
+        MapEntry('Dependencies / Blockers', '${t['dependenciesBlockers']}'),
+      if (t['remarks'] != null)
+        MapEntry('Remarks', '${t['remarks']}'),
+    ];
+
+    final widgets = <Widget>[];
+
+    if (industrialSpecs.isNotEmpty || supMembers.isNotEmpty) {
+      widgets.add(const SizedBox(height: 16));
+      widgets.add(
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppTheme.darkSurface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.darkBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(LucideIcons.wrench, size: 18, color: AppTheme.primary),
+                  SizedBox(width: 8),
+                  Text('Industrial Specifications & Execution',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 16,
+                runSpacing: 12,
+                children: industrialSpecs.map((entry) {
+                  return SizedBox(
+                    width: 240,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(entry.key,
+                            style: const TextStyle(fontSize: 11.5, color: AppTheme.darkTextMuted)),
+                        const SizedBox(height: 2),
+                        Text(entry.value,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+              if (supMembers.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const Text('Supporting Team Members',
+                    style: TextStyle(fontSize: 12, color: AppTheme.darkTextMuted)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: supMembers
+                      .map((m) => Chip(
+                            label: Text('${m['fullName'] ?? ''}',
+                                style: const TextStyle(fontSize: 12)),
+                            backgroundColor: AppTheme.darkCard,
+                          ))
+                      .toList(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (checklist.isNotEmpty) {
+      widgets.add(const SizedBox(height: 16));
+      widgets.add(
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppTheme.darkSurface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.darkBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(LucideIcons.clipboardCheck, size: 18, color: AppTheme.success),
+                  SizedBox(width: 8),
+                  Text('Task Execution Checklist',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...checklist.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final item = entry.value;
+                final done = item['done'] == true;
+                return CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: done,
+                  activeColor: AppTheme.success,
+                  onChanged: (val) async {
+                    final nextList = checklist
+                        .map((c) => Map<String, dynamic>.from(c))
+                        .toList();
+                    nextList[idx]['done'] = val == true;
+                    try {
+                      await ref
+                          .read(tasksRepositoryProvider)
+                          .updateTaskChecklist(widget.taskId, nextList);
+                      ref.invalidate(allTasksProvider(null));
+                      _loadTask();
+                    } catch (_) {}
+                  },
+                  title: Text(
+                    (item['title'] ?? '').toString(),
+                    style: TextStyle(
+                      fontSize: 14,
+                      decoration: done ? TextDecoration.lineThrough : null,
+                      color: done ? AppTheme.darkTextMuted : AppTheme.darkText,
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (attachments.isNotEmpty) {
+      widgets.add(const SizedBox(height: 16));
+      widgets.add(
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppTheme.darkSurface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.darkBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(LucideIcons.paperclip, size: 18, color: AppTheme.info),
+                  SizedBox(width: 8),
+                  Text('Attached Documents & Files',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: attachments.map((att) {
+                  final name = (att['originalName'] ?? att['fileName'] ?? 'File').toString();
+                  final url = (att['url'] ?? '').toString();
+                  return OutlinedButton.icon(
+                    icon: const Icon(LucideIcons.fileText, size: 15),
+                    label: Text(name),
+                    onPressed: url.isEmpty
+                        ? null
+                        : () async {
+                            try {
+                              final bytes = await ref
+                                  .read(tasksRepositoryProvider)
+                                  .fetchTaskAttachmentBytes(url);
+                              downloadBytesFile(bytes, name);
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Download failed: $e')),
+                                );
+                              }
+                            }
+                          },
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return widgets;
   }
 
   Widget _buildInfoCard(IconData icon, String label, String value,

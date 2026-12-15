@@ -8,6 +8,7 @@ class TaskItem {
   final String taskNumber;
   final String title;
   final String? description;
+  final String? taskCategory;
   final String? projectId;
   final String? projectName;
   final String? projectNumber;
@@ -29,15 +30,37 @@ class TaskItem {
   final String? createdByStaffId;
   final String? creatorName;
   final String? creatorDesignation;
+  final String? ownerStaffId;
+  final String? ownerName;
+  final String? ownerDesignation;
+  final List<String> supportingMemberIds;
+  final List<Map<String, dynamic>> supportingMembers;
   final String assignmentScope;
   final String? teamRole;
   final bool isTaskAssigner;
   final String priority;
   final String status;
+  final DateTime? startDate;
   final DateTime? dueDate;
+  final DateTime? expectedCompletionDate;
   final double estimatedHours;
   final double actualHours;
   final int progress;
+  final String? customerOrProjectName;
+  final String? machineOrPanelRef;
+  final String? productCategory;
+  final String? equipmentType;
+  final String? workLocation;
+  final String? productionBatchNo;
+  final bool testingRequired;
+  final bool qualityInspectionRequired;
+  final String? safetyInstructions;
+  final String? technicalDocumentsNote;
+  final List<Map<String, dynamic>> checklist;
+  final String? dependenciesBlockers;
+  final String? expectedDeliverables;
+  final String? remarks;
+  final List<Map<String, dynamic>> attachments;
   final DateTime createdAt;
 
   const TaskItem({
@@ -45,6 +68,7 @@ class TaskItem {
     required this.taskNumber,
     required this.title,
     this.description,
+    this.taskCategory,
     this.projectId,
     this.projectName,
     this.projectNumber,
@@ -66,15 +90,37 @@ class TaskItem {
     this.createdByStaffId,
     this.creatorName,
     this.creatorDesignation,
+    this.ownerStaffId,
+    this.ownerName,
+    this.ownerDesignation,
+    this.supportingMemberIds = const [],
+    this.supportingMembers = const [],
     this.assignmentScope = '',
     this.teamRole,
     this.isTaskAssigner = false,
     required this.priority,
     required this.status,
+    this.startDate,
     this.dueDate,
+    this.expectedCompletionDate,
     required this.estimatedHours,
     required this.actualHours,
     required this.progress,
+    this.customerOrProjectName,
+    this.machineOrPanelRef,
+    this.productCategory,
+    this.equipmentType,
+    this.workLocation,
+    this.productionBatchNo,
+    this.testingRequired = false,
+    this.qualityInspectionRequired = false,
+    this.safetyInstructions,
+    this.technicalDocumentsNote,
+    this.checklist = const [],
+    this.dependenciesBlockers,
+    this.expectedDeliverables,
+    this.remarks,
+    this.attachments = const [],
     required this.createdAt,
   });
 
@@ -90,19 +136,45 @@ class TaskItem {
         json['assigner'] is Map ? json['assigner'] as Map : const {};
     final creator =
         json['creator'] is Map ? json['creator'] as Map : const {};
+    final owner =
+        json['owner'] is Map ? json['owner'] as Map : const {};
+
+    final supIds = (json['supportingMemberIds'] is List)
+        ? (json['supportingMemberIds'] as List).map((e) => e.toString()).toList()
+        : const <String>[];
+    final supMembers = (json['supportingMembers'] is List)
+        ? (json['supportingMembers'] as List)
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList()
+        : const <Map<String, dynamic>>[];
+    final checklist = (json['checklist'] is List)
+        ? (json['checklist'] as List)
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList()
+        : const <Map<String, dynamic>>[];
+    final attachments = (json['attachments'] is List)
+        ? (json['attachments'] as List)
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList()
+        : const <Map<String, dynamic>>[];
 
     return TaskItem(
       id: json['id'] ?? '',
       taskNumber: json['taskNumber'] ?? '',
       title: json['title'] ?? '',
       description: json['description'],
+      taskCategory: json['taskCategory']?.toString(),
       projectId: json['projectId']?.toString() ?? project['id']?.toString(),
       projectName: project['name']?.toString(),
       projectNumber: project['projectNumber']?.toString(),
       milestoneId: json['milestoneId']?.toString() ?? milestone['id']?.toString(),
       milestoneTitle: milestone['title']?.toString(),
       departmentId: json['departmentId']?.toString() ?? department['id']?.toString(),
-      departmentName: department['name']?.toString(),
+      departmentName:
+          department['name']?.toString() ?? json['departmentName']?.toString(),
       teamId: json['teamId']?.toString() ?? team['id']?.toString(),
       teamName: team['name']?.toString(),
       assigneeName: assignee['fullName']?.toString(),
@@ -125,16 +197,43 @@ class TaskItem {
       creatorDesignation: (creator['designation'] is Map)
           ? creator['designation']['name']?.toString()
           : null,
+      ownerStaffId: json['ownerStaffId']?.toString(),
+      ownerName: owner['fullName']?.toString(),
+      ownerDesignation: (owner['designation'] is Map)
+          ? owner['designation']['name']?.toString()
+          : null,
+      supportingMemberIds: supIds,
+      supportingMembers: supMembers,
       assignmentScope: json['assignmentScope']?.toString() ?? 'DIRECT',
       teamRole: json['teamRole']?.toString(),
       isTaskAssigner: json['isTaskAssigner'] == true,
       priority: json['priority'] ?? 'MEDIUM',
       status: json['status'] ?? 'CREATED',
+      startDate:
+          json['startDate'] != null ? DateTime.tryParse(json['startDate']) : null,
       dueDate:
           json['dueDate'] != null ? DateTime.tryParse(json['dueDate']) : null,
+      expectedCompletionDate: json['expectedCompletionDate'] != null
+          ? DateTime.tryParse(json['expectedCompletionDate'])
+          : null,
       estimatedHours: (json['estimatedHours'] ?? 0).toDouble(),
       actualHours: (json['actualHours'] ?? 0).toDouble(),
       progress: json['progress'] ?? 0,
+      customerOrProjectName: json['customerOrProjectName']?.toString(),
+      machineOrPanelRef: json['machineOrPanelRef']?.toString(),
+      productCategory: json['productCategory']?.toString(),
+      equipmentType: json['equipmentType']?.toString(),
+      workLocation: json['workLocation']?.toString(),
+      productionBatchNo: json['productionBatchNo']?.toString(),
+      testingRequired: json['testingRequired'] == true,
+      qualityInspectionRequired: json['qualityInspectionRequired'] == true,
+      safetyInstructions: json['safetyInstructions']?.toString(),
+      technicalDocumentsNote: json['technicalDocumentsNote']?.toString(),
+      checklist: checklist,
+      dependenciesBlockers: json['dependenciesBlockers']?.toString(),
+      expectedDeliverables: json['expectedDeliverables']?.toString(),
+      remarks: json['remarks']?.toString(),
+      attachments: attachments,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt']) ?? DateTime.now()
           : DateTime.now(),
@@ -244,6 +343,45 @@ class TasksRepository {
 
   Future<void> updateTaskProgress(String id, int progress) async {
     await _dio.patch('/tasks/$id/progress', data: {'progress': progress});
+  }
+
+  Future<TaskItem> updateTaskChecklist(
+    String id,
+    List<Map<String, dynamic>> checklist,
+  ) async {
+    final response = await _dio.patch(
+      '/tasks/$id/checklist',
+      data: {'checklist': checklist},
+    );
+    final data = _payload(response.data);
+    if (data is! Map) {
+      throw const FormatException('Unexpected checklist response');
+    }
+    return TaskItem.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  Future<Map<String, dynamic>> uploadTaskAttachment(
+    String fileName,
+    List<int> bytes,
+  ) async {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: fileName),
+    });
+    final response = await _dio.post('/tasks/upload', data: formData);
+    final data = _payload(response.data);
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw const FormatException('Unexpected task upload response');
+  }
+
+  Future<Uint8List> fetchTaskAttachmentBytes(String urlOrPath) async {
+    final cleaned = urlOrPath.startsWith('/api/v1/')
+        ? urlOrPath.substring('/api/v1'.length)
+        : urlOrPath;
+    final response = await _dio.get<List<int>>(
+      cleaned,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const <int>[]);
   }
 
   Future<void> addComment(String id, String comment) async {

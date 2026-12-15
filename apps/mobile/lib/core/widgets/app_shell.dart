@@ -11,6 +11,8 @@ import 'package:saark_erp_mobile/core/network/dio_client.dart';
 import 'package:saark_erp_mobile/core/session/user_activity_tracker.dart';
 import 'package:saark_erp_mobile/core/utils/web_utils.dart';
 import 'package:saark_erp_mobile/core/widgets/birthday_celebration_dialog.dart';
+import 'package:saark_erp_mobile/core/notifications/notifications_provider.dart';
+import 'package:saark_erp_mobile/core/notifications/notifications_dialog.dart';
 
 /// Opens the Enterprise Database Record Dashboard.
 Future<void> _openDatabasePortal(BuildContext context) async {
@@ -39,13 +41,13 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   Timer? _presenceTimer;
   Timer? _officeHoursTimer;
+  Timer? _notificationsTimer;
   bool _isPresenceDialogOpen = false;
   bool _isDailyWorkAlarmOpen = false;
   DateTime? _dailyWorkAlarmSnoozedUntil;
   DateTime? _lastDailyWorkStatusCheck;
 
   static bool _birthdayPromptShownThisSession = false;
-  static bool _yesterdayPromptShownThisSession = false;
   Map<String, dynamic>? _birthdayData;
 
   @override
@@ -53,10 +55,99 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.initState();
     _startPresenceTimer();
     _startOfficeHoursTimer();
+    _startNotificationsPolling();
     _checkBirthdays();
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) _checkDailyWorkInitial();
     });
+  }
+
+  void _startNotificationsPolling() {
+    _notificationsTimer?.cancel();
+    Future.microtask(() {
+      if (mounted && ref.read(currentUserProvider) != null) {
+        ref.read(notificationsProvider.notifier).fetchNotifications();
+      }
+    });
+    _notificationsTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted && ref.read(currentUserProvider) != null) {
+        ref.read(notificationsProvider.notifier).fetchNotifications(silent: true);
+      }
+    });
+  }
+
+  void _showTaskNotificationBanner(AppNotificationItem alert) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final isTask =
+        alert.module.toUpperCase() == 'TASK' && (alert.entityId?.isNotEmpty ?? false);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppTheme.darkCardElevated,
+        duration: const Duration(seconds: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: AppTheme.primary),
+        ),
+        content: Row(
+          children: [
+            const Icon(
+              Icons.notifications_active_rounded,
+              color: AppTheme.primary,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    alert.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                  if (alert.message.isNotEmpty)
+                    Text(
+                      alert.message,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTypography.darkTextSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        action: isTask
+            ? SnackBarAction(
+                label: 'View Task',
+                textColor: AppTheme.primary,
+                onPressed: () {
+                  ref.read(notificationsProvider.notifier).markAsRead(alert.id);
+                  if (mounted) {
+                    context.go('/tasks/${alert.entityId}');
+                  }
+                },
+              )
+            : SnackBarAction(
+                label: 'Dismiss',
+                textColor: AppTypography.darkTextSecondary,
+                onPressed: () =>
+                    ref.read(notificationsProvider.notifier).markAsRead(alert.id),
+              ),
+      ),
+    );
   }
 
   Future<void> _checkBirthdays() async {
@@ -87,6 +178,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   void dispose() {
     _presenceTimer?.cancel();
     _officeHoursTimer?.cancel();
+    _notificationsTimer?.cancel();
     super.dispose();
   }
 
@@ -133,37 +225,9 @@ class _AppShellState extends ConsumerState<AppShell> {
 
       final isAlarmWin = (now.hour == 17 && now.minute >= 45) || d['isAlarmWindow'] == true;
       final todaySubmitted = d['todaySubmitted'] == true;
-      final yesterdayNeeds = d['yesterdayNeedsBackfill'] == true;
-      final yesterdayDate = (d['yesterdayDate'] ?? '').toString();
-
       if (isAlarmWin && !todaySubmitted && !_isDailyWorkAlarmOpen) {
         _showDailyWorkAlarmDialog(60 - now.minute);
         return;
-      }
-
-      if (yesterdayNeeds &&
-          !_yesterdayPromptShownThisSession &&
-          !widget.currentRoute.startsWith('/tasks') &&
-          mounted) {
-        _yesterdayPromptShownThisSession = true;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Previous day ($yesterdayDate) daily work update is missing (will show Alert in report).',
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
-            ),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFFD97706),
-            duration: const Duration(seconds: 7),
-            action: SnackBarAction(
-              label: 'Fill Now',
-              textColor: Colors.white,
-              onPressed: () {
-                if (mounted) context.go('/tasks?tab=daily&date=yesterday');
-              },
-            ),
-          ),
-        );
       }
     } catch (_) {}
   }
@@ -355,6 +419,14 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<NotificationsState>(notificationsProvider, (previous, next) {
+      final alert = next.pendingAlert;
+      if (alert != null && alert.id != previous?.pendingAlert?.id && mounted) {
+        ref.read(notificationsProvider.notifier).dismissPendingAlert();
+        _showTaskNotificationBanner(alert);
+      }
+    });
+
     if (widget.currentRoute.startsWith('/hr') ||
         widget.currentRoute.startsWith('/sales-marketing') ||
         widget.currentRoute.startsWith('/crm/customer-vendor') ||
@@ -1160,31 +1232,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                   ),
                   const SizedBox(width: 4),
                 ],
-                IconButton(
-                  icon: Stack(
-                    children: [
-                      const Icon(Icons.notifications_outlined, size: 21),
-                      if (birthdayData != null && birthdayData['hasCelebrantsToday'] == true)
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF26522),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  tooltip: 'Celebrations & Notifications',
-                  onPressed: () {
-                    if (birthdayData != null && birthdayData['hasCelebrantsToday'] == true) {
-                      BirthdayCelebrationDialog.show(context, birthdayData);
-                    }
-                  },
+                _NotificationBellButton(
+                  birthdayData: birthdayData,
+                  iconSize: 21,
                 ),
                 PopupMenuButton(
                   icon: CircleAvatar(
@@ -1455,6 +1505,84 @@ class _SidebarItem extends StatelessWidget {
   }
 }
 
+class _NotificationBellButton extends ConsumerWidget {
+  final Map<String, dynamic>? birthdayData;
+  final Color? iconColor;
+  final double iconSize;
+
+  const _NotificationBellButton({
+    required this.birthdayData,
+    this.iconColor,
+    this.iconSize = 24,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unreadCount = ref.watch(
+      notificationsProvider.select((s) => s.unreadCount),
+    );
+    final hasBirthday =
+        birthdayData != null && birthdayData!['hasCelebrantsToday'] == true;
+
+    return IconButton(
+      tooltip: unreadCount > 0
+          ? 'Notifications ($unreadCount unread)'
+          : 'Notifications & Celebrations',
+      onPressed: () {
+        ref.read(notificationsProvider.notifier).fetchNotifications(silent: true);
+        NotificationsDialog.show(context, birthdayData: birthdayData);
+      },
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(
+            Icons.notifications_outlined,
+            size: iconSize,
+            color: iconColor,
+          ),
+          if (unreadCount > 0)
+            Positioned(
+              right: -5,
+              top: -4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF26522),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppTheme.darkSurface, width: 1.5),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  unreadCount > 9 ? '9+' : '$unreadCount',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            )
+          else if (hasBirthday)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF26522),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 // ─── Top Header ───────────────────────────────────────────────────────────────
 
 class _TopHeader extends StatelessWidget {
@@ -1566,31 +1694,9 @@ class _TopHeader extends StatelessWidget {
             AppSpacing.gapW16,
           ],
           // Notifications
-          IconButton(
-            icon: Stack(
-              children: [
-                const Icon(Icons.notifications_outlined, color: AppTypography.darkTextSecondary),
-                if (birthdayData != null && birthdayData['hasCelebrantsToday'] == true)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF26522),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            tooltip: 'Celebrations & Notifications',
-            onPressed: () {
-              if (birthdayData != null && birthdayData['hasCelebrantsToday'] == true) {
-                BirthdayCelebrationDialog.show(context, birthdayData);
-              }
-            },
+          _NotificationBellButton(
+            birthdayData: birthdayData,
+            iconColor: AppTypography.darkTextSecondary,
           ),
           const SizedBox(width: 8),
           // User Avatar + dropdown

@@ -1,0 +1,251 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:saark_erp_mobile/core/notifications/notifications_dialog.dart';
+import 'package:saark_erp_mobile/core/notifications/notifications_provider.dart';
+import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+
+class _MockNotificationsAdapter implements HttpClientAdapter {
+  final List<Map<String, dynamic>> serverItems;
+  final List<String> calls = <String>[];
+
+  _MockNotificationsAdapter(this.serverItems);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    calls.add('${options.method} ${options.path}');
+
+    if (options.method == 'GET' && options.path == '/notifications') {
+      return ResponseBody.fromString(
+        jsonEncode({'data': serverItems}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
+
+    if (options.method == 'PUT' && options.path == '/notifications/read-all') {
+      for (final item in serverItems) {
+        item['isRead'] = true;
+      }
+      return ResponseBody.fromString(
+        jsonEncode({'data': {'count': serverItems.length}}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
+
+    if (options.method == 'PUT' && options.path.endsWith('/read')) {
+      final parts = options.path.split('/');
+      final id = parts.length >= 3 ? parts[parts.length - 2] : '';
+      for (final item in serverItems) {
+        if (item['id'] == id) item['isRead'] = true;
+      }
+      return ResponseBody.fromString(
+        jsonEncode({'data': {'count': 1}}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
+
+    return ResponseBody.fromString('{}', 404);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _FakeNotificationsNotifier extends NotificationsNotifier {
+  _FakeNotificationsNotifier(List<AppNotificationItem> initialItems)
+    : super(
+        Dio(),
+        () => 'user-sneha',
+        initialState: NotificationsState(
+          items: initialItems,
+          hasLoadedOnce: true,
+        ),
+      );
+
+  @override
+  Future<void> fetchNotifications({bool silent = false}) async {}
+
+  @override
+  Future<void> markAsRead(String notificationId) async {
+    state = state.copyWith(
+      items: [
+        for (final item in state.items)
+          if (item.id == notificationId) item.copyWith(isRead: true) else item,
+      ],
+      clearPendingAlert: state.pendingAlert?.id == notificationId,
+    );
+  }
+
+  @override
+  Future<void> markAllAsRead() async {
+    state = state.copyWith(
+      items: [for (final item in state.items) item.copyWith(isRead: true)],
+      clearPendingAlert: true,
+    );
+  }
+}
+
+void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  test('NotificationsNotifier fetches, detects new unread task alert, and marks read', () async {
+    final adapter = _MockNotificationsAdapter([
+      {
+        'id': 'notif-1',
+        'title': 'New Task Assigned',
+        'message': 'Saark Admin assigned task TSK-2026-099: Panel Testing',
+        'module': 'TASK',
+        'entityId': 'task-99',
+        'isRead': false,
+        'createdAt': DateTime.now().toIso8601String(),
+      },
+      {
+        'id': 'notif-2',
+        'title': 'Team Task Assigned',
+        'message': 'Your team has been assigned task TSK-2026-098: PLC Check',
+        'module': 'TASK',
+        'entityId': 'task-98',
+        'isRead': true,
+        'createdAt': DateTime.now().subtract(const Duration(hours: 2)).toIso8601String(),
+      },
+    ]);
+
+    final dio = Dio()..httpClientAdapter = adapter;
+    final notifier = NotificationsNotifier(dio, () => 'user-sneha');
+
+    await notifier.fetchNotifications();
+
+    expect(notifier.state.items.length, 2);
+    expect(notifier.state.unreadCount, 1);
+    expect(notifier.state.pendingAlert?.id, 'notif-1');
+    expect(notifier.state.pendingAlert?.entityId, 'task-99');
+
+    notifier.dismissPendingAlert();
+    expect(notifier.state.pendingAlert, isNull);
+
+    await notifier.markAsRead('notif-1');
+    expect(notifier.state.unreadCount, 0);
+    expect(adapter.calls, contains('PUT /notifications/notif-1/read'));
+
+    adapter.serverItems.insert(0, {
+      'id': 'notif-3',
+      'title': 'Task Reassigned to You',
+      'message': 'Rahul Patil assigned task TSK-2026-100: Drive Wiring',
+      'module': 'TASK',
+      'entityId': 'task-100',
+      'isRead': false,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+
+    await notifier.fetchNotifications(silent: true);
+    expect(notifier.state.unreadCount, 1);
+    expect(notifier.state.pendingAlert?.id, 'notif-3');
+
+    await notifier.markAllAsRead();
+    expect(notifier.state.unreadCount, 0);
+    expect(adapter.calls, contains('PUT /notifications/read-all'));
+  });
+
+  for (final viewport in [
+    const Size(1280, 800),
+    const Size(390, 844),
+    const Size(360, 780),
+  ]) {
+    testWidgets(
+      'NotificationsDialog displays unread task assignment & navigates on tap at ${viewport.width.toInt()}x${viewport.height.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = viewport;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final notifier = _FakeNotificationsNotifier([
+          AppNotificationItem(
+            id: 'notif-tap-1',
+            title: 'New Task Assigned',
+            message: 'Saark Admin assigned task TSK-2026-201: BMS Wiring Audit',
+            module: 'TASK',
+            entityId: 'task-201',
+            isRead: false,
+            createdAt: DateTime.now(),
+          ),
+        ]);
+
+        final router = GoRouter(
+          initialLocation: '/home',
+          routes: [
+            GoRoute(
+              path: '/home',
+              builder: (context, _) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => NotificationsDialog.show(context),
+                    child: const Text('Open Bell'),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/tasks/:id',
+              builder: (context, state) => Scaffold(
+                body: Text('Task Detail: ${state.pathParameters['id']}'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              notificationsProvider.overrideWith((_) => notifier),
+            ],
+            child: MaterialApp.router(
+              theme: AppTheme.darkTheme,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open Bell'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Notifications'), findsOneWidget);
+        expect(find.text('1 Unread'), findsOneWidget);
+        expect(find.text('New Task Assigned'), findsOneWidget);
+        expect(
+          find.text('Saark Admin assigned task TSK-2026-201: BMS Wiring Audit'),
+          findsOneWidget,
+        );
+        expect(find.text('Open Task →'), findsOneWidget);
+
+        await tester.tap(find.text('New Task Assigned'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Task Detail: task-201'), findsOneWidget);
+        expect(notifier.state.unreadCount, 0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}
