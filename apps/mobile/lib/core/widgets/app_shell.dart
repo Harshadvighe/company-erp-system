@@ -9,6 +9,7 @@ import 'package:saark_erp_mobile/core/widgets/saark_logo.dart';
 import 'package:saark_erp_mobile/core/biometrics/session_presence_dialog.dart';
 import 'package:saark_erp_mobile/core/network/dio_client.dart';
 import 'package:saark_erp_mobile/core/session/user_activity_tracker.dart';
+import 'package:saark_erp_mobile/core/utils/web_utils.dart';
 import 'package:saark_erp_mobile/core/widgets/birthday_celebration_dialog.dart';
 
 /// Opens the Enterprise Database Record Dashboard.
@@ -39,8 +40,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   Timer? _presenceTimer;
   Timer? _officeHoursTimer;
   bool _isPresenceDialogOpen = false;
+  bool _isDailyWorkAlarmOpen = false;
+  DateTime? _dailyWorkAlarmSnoozedUntil;
+  DateTime? _lastDailyWorkStatusCheck;
 
   static bool _birthdayPromptShownThisSession = false;
+  static bool _yesterdayPromptShownThisSession = false;
   Map<String, dynamic>? _birthdayData;
 
   @override
@@ -49,6 +54,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     _startPresenceTimer();
     _startOfficeHoursTimer();
     _checkBirthdays();
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) _checkDailyWorkInitial();
+    });
   }
 
   Future<void> _checkBirthdays() async {
@@ -102,10 +110,153 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _startOfficeHoursTimer() {
     _officeHoursTimer?.cancel();
-    // Check clock every 15 seconds for 6:00 PM auto-logout
+    // Check clock every 15 seconds for 5:45-6:00 PM Daily Work alarm & 6:00 PM auto-logout
     _officeHoursTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       _checkEveningAutoLogout();
+      _checkDailyWorkAlarmWindow();
     });
+  }
+
+  Future<void> _checkDailyWorkInitial() async {
+    if (!mounted) return;
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+    try {
+      final dio = ref.read(dioProvider);
+      final now = DateTime.now();
+      final res = await dio.get(
+        '/tasks/daily-work/status',
+        queryParameters: {'tzOffsetMinutes': now.timeZoneOffset.inMinutes},
+      );
+      final d = res.data is Map ? (res.data['data'] ?? res.data) : null;
+      if (d is! Map || !mounted) return;
+
+      final isAlarmWin = (now.hour == 17 && now.minute >= 45) || d['isAlarmWindow'] == true;
+      final todaySubmitted = d['todaySubmitted'] == true;
+      final yesterdayNeeds = d['yesterdayNeedsBackfill'] == true;
+      final yesterdayDate = (d['yesterdayDate'] ?? '').toString();
+
+      if (isAlarmWin && !todaySubmitted && !_isDailyWorkAlarmOpen) {
+        _showDailyWorkAlarmDialog(60 - now.minute);
+        return;
+      }
+
+      if (yesterdayNeeds &&
+          !_yesterdayPromptShownThisSession &&
+          !widget.currentRoute.startsWith('/tasks') &&
+          mounted) {
+        _yesterdayPromptShownThisSession = true;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Previous day ($yesterdayDate) daily work update is missing (will show Alert in report).',
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+            ),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFD97706),
+            duration: const Duration(seconds: 7),
+            action: SnackBarAction(
+              label: 'Fill Now',
+              textColor: Colors.white,
+              onPressed: () {
+                if (mounted) context.go('/tasks?tab=daily&date=yesterday');
+              },
+            ),
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _checkDailyWorkAlarmWindow() async {
+    if (!mounted || _isDailyWorkAlarmOpen) return;
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+
+    final now = DateTime.now();
+    if (now.hour != 17 || now.minute < 45) return;
+
+    if (_dailyWorkAlarmSnoozedUntil != null &&
+        now.isBefore(_dailyWorkAlarmSnoozedUntil!)) {
+      return;
+    }
+    if (_lastDailyWorkStatusCheck != null &&
+        now.difference(_lastDailyWorkStatusCheck!).inSeconds < 45) {
+      return;
+    }
+    _lastDailyWorkStatusCheck = now;
+
+    try {
+      final dio = ref.read(dioProvider);
+      final res = await dio.get(
+        '/tasks/daily-work/status',
+        queryParameters: {'tzOffsetMinutes': now.timeZoneOffset.inMinutes},
+      );
+      final d = res.data is Map ? (res.data['data'] ?? res.data) : null;
+      if (d is Map && d['todaySubmitted'] != true && mounted && !_isDailyWorkAlarmOpen) {
+        _showDailyWorkAlarmDialog((60 - now.minute).clamp(1, 15));
+      }
+    } catch (_) {}
+  }
+
+  void _showDailyWorkAlarmDialog(int minutesLeft) {
+    if (!mounted || _isDailyWorkAlarmOpen) return;
+    _isDailyWorkAlarmOpen = true;
+    playAlarmChime();
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.darkSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Colors.orangeAccent, width: 1.5),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.alarm_on_rounded, color: Colors.orangeAccent, size: 26),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Daily Work Reminder (5:45 – 6:00 PM)',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Only $minutesLeft min left before 6:00 PM. Please fill My Daily Work (today\'s completed work and next day\'s plan) now.',
+          style: const TextStyle(fontSize: 14.5, color: Colors.white70, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              _dailyWorkAlarmSnoozedUntil =
+                  DateTime.now().add(const Duration(minutes: 3));
+              _isDailyWorkAlarmOpen = false;
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Snooze 3 min', style: TextStyle(fontSize: 14)),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              _dailyWorkAlarmSnoozedUntil =
+                  DateTime.now().add(const Duration(minutes: 3));
+              _isDailyWorkAlarmOpen = false;
+              Navigator.of(ctx).pop();
+              context.go('/tasks?tab=daily');
+            },
+            icon: const Icon(Icons.today_rounded, size: 18),
+            label: const Text('Fill My Daily Work', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primary,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _checkEveningAutoLogout() {

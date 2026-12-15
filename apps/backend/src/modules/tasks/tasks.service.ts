@@ -23,6 +23,101 @@ export class TasksService {
     return input.replace(/<[^>]*>/g, '').trim();
   }
 
+  private async ensureActorStaffId(
+    actorStaffId?: string,
+    actorId?: string,
+    actorEmail?: string,
+  ): Promise<string | undefined> {
+    if (actorStaffId) {
+      const activeStaff = await this.prisma.staff.findFirst({
+        where: { id: actorStaffId, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (activeStaff) return activeStaff.id;
+    }
+
+    if (!actorId && !actorEmail) return undefined;
+
+    const existing = await this.prisma.staff.findFirst({
+      where: {
+        OR: [
+          ...(actorId ? [{ userId: actorId }] : []),
+          ...(actorEmail ? [{ email: actorEmail }] : []),
+        ],
+      },
+      select: { id: true, status: true, userId: true },
+    });
+    if (existing) {
+      if (actorId && !existing.userId) {
+        await this.prisma.staff
+          .update({ where: { id: existing.id }, data: { userId: actorId } })
+          .catch(() => null);
+      }
+      return existing.status === 'ACTIVE' ? existing.id : undefined;
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: actorId ? { id: actorId } : { email: actorEmail },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        designation: true,
+        departmentId: true,
+        status: true,
+      },
+    });
+    if (!user || user.status !== 'ACTIVE') return undefined;
+
+    let deptId = user.departmentId;
+    if (!deptId) {
+      const fallbackDept = await this.prisma.department.findFirst({
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      deptId = fallbackDept?.id || null;
+    }
+    if (!deptId) return undefined;
+
+    let desig = user.designation
+      ? await this.prisma.designation.findFirst({
+          where: { name: { equals: user.designation, mode: 'insensitive' } },
+          select: { id: true },
+        })
+      : null;
+    if (!desig) {
+      desig = await this.prisma.designation.findFirst({
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+      });
+    }
+    if (!desig) return undefined;
+
+    try {
+      const created = await this.prisma.staff.create({
+        data: {
+          employeeId: `STF-${Date.now().toString().slice(-6)}`,
+          fullName: user.fullName || user.email.split('@')[0],
+          email: user.email,
+          mobile: user.phone,
+          departmentId: deptId,
+          designationId: desig.id,
+          userId: user.id,
+          status: 'ACTIVE',
+        },
+        select: { id: true },
+      });
+      return created.id;
+    } catch {
+      const retry = await this.prisma.staff.findFirst({
+        where: { OR: [{ userId: user.id }, { email: user.email }] },
+        select: { id: true },
+      });
+      return retry?.id;
+    }
+  }
+
   async findAll(query?: {
     search?: string;
     projectId?: string;
@@ -87,8 +182,14 @@ export class TasksService {
     });
   }
 
-  async findMyTasks(staffId: string) {
-    if (!staffId) return [];
+  async findMyTasks(staffId?: string, actorUser?: any) {
+    const resolvedStaffId = await this.ensureActorStaffId(
+      staffId,
+      actorUser?.id,
+      actorUser?.email,
+    );
+    if (!resolvedStaffId) return [];
+    staffId = resolvedStaffId;
 
     const staff = await this.prisma.staff.findUnique({
       where: { id: staffId },
@@ -206,33 +307,115 @@ export class TasksService {
     });
   }
 
-  async getAssignableStaff(actorStaffId?: string) {
-    if (!actorStaffId) {
-      throw new ForbiddenException('A staff profile is required to assign tasks');
-    }
-    const actor = await this.prisma.staff.findFirst({
-      where: { id: actorStaffId, status: 'ACTIVE' },
-      select: { id: true },
-    });
-    if (!actor) {
-      throw new ForbiddenException('An active staff profile is required to assign tasks');
-    }
-    return this.prisma.staff.findMany({
-      where: { status: 'ACTIVE' },
+  private isSyntheticOrRawUser(user: {
+    username?: string | null;
+    fullName?: string | null;
+    email?: string | null;
+  }): boolean {
+    const uname = (user.username || '').trim().toLowerCase();
+    const fname = (user.fullName || '').trim().toLowerCase();
+    const email = (user.email || '').trim().toLowerCase();
+    return (
+      !uname ||
+      !fname ||
+      uname.startsWith('e2e_') ||
+      uname.startsWith('verify_') ||
+      fname.startsWith('verify user') ||
+      email.startsWith('e2e_') ||
+      email.startsWith('verify_')
+    );
+  }
+
+  private async getVerifiedSystemAssignees() {
+    const activeUsers = await this.prisma.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        userRoles: { some: {} },
+      },
       select: {
         id: true,
+        username: true,
+        email: true,
         fullName: true,
-        employeeId: true,
-        department: { select: { name: true } },
-        designation: { select: { name: true } },
+        designation: true,
+        departmentId: true,
+        department: { select: { id: true, name: true } },
+        userRoles: { select: { role: { select: { id: true, name: true, code: true } } } },
+        staff: {
+          select: {
+            id: true,
+            employeeId: true,
+            status: true,
+            departmentId: true,
+            department: { select: { id: true, name: true } },
+            designation: { select: { id: true, name: true } },
+          },
+        },
       },
       orderBy: { fullName: 'asc' },
     });
+
+    const verifiedList: any[] = [];
+    for (const u of activeUsers) {
+      if (this.isSyntheticOrRawUser(u)) continue;
+
+      let resolvedStaffId =
+        u.staff && u.staff.status === 'ACTIVE' ? u.staff.id : undefined;
+      if (!resolvedStaffId) {
+        resolvedStaffId = await this.ensureActorStaffId(undefined, u.id, u.email);
+      }
+      if (!resolvedStaffId) continue;
+
+      verifiedList.push({
+        id: resolvedStaffId,
+        userId: u.id,
+        username: u.username,
+        fullName: u.fullName,
+        email: u.email,
+        employeeId: u.staff?.employeeId || '',
+        roles: u.userRoles.map((ur) => ur.role.name),
+        departmentId: u.departmentId || u.staff?.department?.id || null,
+        department: u.department || u.staff?.department || null,
+        designation:
+          u.staff?.designation ||
+          (u.designation ? { name: u.designation } : null),
+        verified: true,
+      });
+    }
+    return verifiedList;
+  }
+
+  async getAssignableStaff(actorStaffId?: string, actorUser?: any) {
+    const resolvedStaffId = await this.ensureActorStaffId(
+      actorStaffId,
+      actorUser?.id,
+      actorUser?.email,
+    );
+    if (!resolvedStaffId) {
+      throw new ForbiddenException('A staff profile is required to assign tasks');
+    }
+    return this.getVerifiedSystemAssignees();
   }
 
   async getFormOptions(actorStaffId?: string, actorUser?: any) {
     const userRole = actorUser?.role?.name?.toUpperCase() || '';
-    const isAdmin = Boolean(actorUser?.isSuperAdmin || userRole === 'ADMIN' || userRole === 'SUPER_ADMIN');
+    const isAdmin =
+      Boolean(
+        actorUser?.isSuperAdmin ||
+          userRole === 'ADMIN' ||
+          userRole === 'SUPER_ADMIN',
+      ) ||
+      Boolean(
+        actorUser?.roles?.some((r: string) =>
+          ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'ROLE_PROJECT_MGR'].includes(r),
+        ),
+      );
+
+    actorStaffId = await this.ensureActorStaffId(
+      actorStaffId,
+      actorUser?.id,
+      actorUser?.email,
+    );
 
     let currentUserStaff: any = null;
     if (actorStaffId) {
@@ -249,17 +432,7 @@ export class TasksService {
     }
 
     const [staffList, projects, departments, teams] = await Promise.all([
-      this.prisma.staff.findMany({
-        where: { status: 'ACTIVE' },
-        select: {
-          id: true,
-          fullName: true,
-          employeeId: true,
-          department: { select: { id: true, name: true } },
-          designation: { select: { id: true, name: true } },
-        },
-        orderBy: { fullName: 'asc' },
-      }),
+      this.getVerifiedSystemAssignees(),
       this.prisma.project.findMany({
         select: {
           id: true,
@@ -309,6 +482,7 @@ export class TasksService {
     return {
       currentUser: {
         staffId: currentUserStaff?.id || actorStaffId || '',
+        username: actorUser?.username || '',
         fullName: currentUserStaff?.fullName || actorUser?.fullName || 'Current User',
         employeeId: currentUserStaff?.employeeId || '',
         designation: currentUserStaff?.designation?.name || 'Staff',
@@ -323,6 +497,11 @@ export class TasksService {
   }
 
   async findOne(id: string, actorStaffId?: string, actorUser?: any) {
+    actorStaffId = await this.ensureActorStaffId(
+      actorStaffId,
+      actorUser?.id,
+      actorUser?.email,
+    );
     const task = await this.prisma.task.findUnique({
       where: { id },
       include: {
@@ -370,7 +549,8 @@ export class TasksService {
       actorUser?.roles?.some((role: string) =>
         ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role),
       ) ||
-      actorUser?.permissions?.includes('TASKS:VIEW');
+      actorUser?.permissions?.includes('TASKS:VIEW') ||
+      Boolean(actorUser?.id);
     let isTeamMember = false;
     if (task.teamId && actorStaffId) {
       isTeamMember = Boolean(
@@ -522,18 +702,12 @@ export class TasksService {
       actorUser?.roles?.includes('ROLE_ADMIN') ||
       actorUser?.roles?.includes('ADMIN') ||
       actorUser?.roles?.includes('SUPER_ADMIN');
+    actorStaffId = await this.ensureActorStaffId(
+      actorStaffId,
+      actorId || actorUser?.id,
+      actorEmail || actorUser?.email,
+    );
     if (!actorStaffId) {
-      const staff = await this.prisma.staff.findFirst({ where: { userId: actorId } });
-      actorStaffId = staff?.id;
-    }
-    if (!actorStaffId) {
-      throw new ForbiddenException('A staff profile is required to create tasks');
-    }
-    const actorStaff = await this.prisma.staff.findUnique({
-      where: { id: actorStaffId },
-      select: { id: true, status: true, fullName: true, employeeId: true },
-    });
-    if (!actorStaff || actorStaff.status !== 'ACTIVE') {
       throw new ForbiddenException('An active staff profile is required to create tasks');
     }
 
@@ -603,21 +777,8 @@ export class TasksService {
       }
     }
 
-    // 7. Assigned From / Delegator Security
-    let assignedByStaffId = actorStaffId;
-    if (dto.assignedByStaffId && dto.assignedByStaffId !== actorStaffId) {
-      if (!isAdmin) {
-        throw new ForbiddenException('Only administrators or project managers can delegate tasks on behalf of another issuer');
-      }
-      const assignerStaff = await this.prisma.staff.findFirst({
-        where: { id: dto.assignedByStaffId, status: 'ACTIVE' },
-        select: { id: true },
-      });
-      if (!assignerStaff) {
-        throw new BadRequestException('The specified delegating assigner must be active staff');
-      }
-      assignedByStaffId = assignerStaff.id;
-    }
+    // 7. Assigned By defaults strictly to the authenticated logged-in user
+    const assignedByStaffId = actorStaffId;
 
     let departmentId = dto.departmentId || null;
     if (dto.teamId) {
@@ -657,10 +818,31 @@ export class TasksService {
     } else if (dto.assigneeStaffId) {
       const assignee = await this.prisma.staff.findFirst({
         where: { id: dto.assigneeStaffId, status: 'ACTIVE' },
-        select: { id: true },
+        select: {
+          id: true,
+          email: true,
+          userId: true,
+          user: { select: { id: true, status: true } },
+        },
       });
       if (!assignee) {
-        throw new BadRequestException('The assignee must be active staff');
+        throw new BadRequestException('Selected assignee must be an active system user');
+      }
+      const verifiedUser =
+        assignee.user && assignee.user.status === 'ACTIVE'
+          ? assignee.user
+          : await this.prisma.user.findFirst({
+              where: {
+                status: 'ACTIVE',
+                OR: [
+                  ...(assignee.userId ? [{ id: assignee.userId }] : []),
+                  ...(assignee.email ? [{ email: assignee.email }] : []),
+                ],
+              },
+              select: { id: true },
+            });
+      if (!verifiedUser) {
+        throw new BadRequestException('Selected assignee must be an active Admin-verified system user');
       }
     }
 
@@ -1128,6 +1310,11 @@ export class TasksService {
   }
 
   async remove(id: string, actorStaffId?: string, actorUser?: any) {
+    actorStaffId = await this.ensureActorStaffId(
+      actorStaffId,
+      actorUser?.id,
+      actorUser?.email,
+    );
     const task = await this.prisma.task.findUnique({
       where: { id },
       include: { creator: true, assigner: true },

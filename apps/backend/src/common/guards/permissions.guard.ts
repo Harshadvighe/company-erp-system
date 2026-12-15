@@ -34,6 +34,19 @@ export class PermissionsGuard implements CanActivate {
       return true;
     }
 
+    // Task Manager is assigned by default to every authenticated active user
+    if (
+      requiredPermissions.every((perm) => {
+        const [mod, act] = perm.split(':');
+        return (
+          (mod === 'TASKS' || mod === 'MY_WORK') &&
+          act !== 'DELETE'
+        );
+      })
+    ) {
+      return true;
+    }
+
     // PBAC Check
     const userPermissions: string[] = user.permissions || [];
     if (requiredPermissions.some((perm) => userPermissions.includes(perm))) {

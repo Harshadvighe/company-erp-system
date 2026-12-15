@@ -415,12 +415,62 @@ export class AdminService {
     }
   }
 
+  private async resolveDepartmentId(departmentInput?: string | null): Promise<string | null> {
+    if (departmentInput === undefined || departmentInput === null) return null;
+    const raw = String(departmentInput).trim();
+    if (!raw) return null;
+
+    const dept = await this.prisma.department.findFirst({
+      where: {
+        OR: [
+          { id: raw },
+          { code: { equals: raw, mode: 'insensitive' } },
+          { name: { equals: raw, mode: 'insensitive' } },
+        ],
+      },
+    });
+    if (!dept) {
+      throw new BadRequestException(`Department '${raw}' does not exist.`);
+    }
+    return dept.id;
+  }
+
+  private ensureDefaultTaskModule(rawModules?: any): string {
+    let list: string[] = [];
+    if (Array.isArray(rawModules)) {
+      list = rawModules.map((m) => String(m).trim()).filter(Boolean);
+    } else if (typeof rawModules === 'string' && rawModules.trim().length > 0) {
+      try {
+        const parsed = JSON.parse(rawModules);
+        if (Array.isArray(parsed)) {
+          list = parsed.map((m) => String(m).trim()).filter(Boolean);
+        }
+      } catch {
+        list = rawModules.split(',').map((m) => m.trim()).filter(Boolean);
+      }
+    }
+    if (!list.includes('TASKS')) {
+      list.push('TASKS');
+    }
+    return JSON.stringify(list);
+  }
+
   async createDepartment(dto: { name: string; code: string }) {
+    const name = (dto.name || '').trim();
+    const code = (dto.code || '').trim().toUpperCase();
+    if (!name || !code) {
+      throw new BadRequestException('Department name and code are required');
+    }
     const exists = await this.prisma.department.findFirst({
-      where: { OR: [{ name: dto.name }, { code: dto.code }] },
+      where: {
+        OR: [
+          { name: { equals: name, mode: 'insensitive' } },
+          { code: { equals: code, mode: 'insensitive' } },
+        ],
+      },
     });
     if (exists) throw new ConflictException('Department with this name or code already exists');
-    return this.prisma.department.create({ data: dto });
+    return this.prisma.department.create({ data: { name, code } });
   }
 
   async updateDepartment(id: string, dto: { name?: string; code?: string }) {
@@ -566,7 +616,16 @@ export class AdminService {
         failedFaceAttempts: true,
         createdAt: true,
         department: { select: { id: true, name: true, code: true } },
-        employee: { select: { id: true, employeeCode: true, departmentId: true, assignedModules: true, status: true } },
+        employee: {
+          select: {
+            id: true,
+            employeeCode: true,
+            departmentId: true,
+            department: { select: { id: true, name: true, code: true } },
+            assignedModules: true,
+            status: true,
+          },
+        },
         userRoles: { select: { role: { select: { id: true, name: true, code: true } } } },
       },
       orderBy: { createdAt: 'desc' },
@@ -599,6 +658,7 @@ export class AdminService {
         phone: dto.phone,
         designation: dto.designation,
         departmentId: dto.departmentId,
+        assignedModules: this.ensureDefaultTaskModule((dto as any).assignedModules),
         status: 'ACTIVE',
       },
     });
@@ -631,13 +691,33 @@ export class AdminService {
     }
 
     const updateData: any = {};
+    let resolvedDeptId: string | null | undefined = undefined;
     if (dto.fullName) updateData.fullName = dto.fullName;
     if (dto.phone !== undefined) updateData.phone = dto.phone;
     if (dto.designation !== undefined) updateData.designation = dto.designation;
-    if (dto.departmentId !== undefined) updateData.departmentId = dto.departmentId;
+    if (dto.departmentId !== undefined) {
+      resolvedDeptId = await this.resolveDepartmentId(dto.departmentId);
+      updateData.departmentId = resolvedDeptId;
+    }
     if (dto.status) updateData.status = dto.status;
+    if (dto.assignedModules !== undefined) {
+      updateData.assignedModules = this.ensureDefaultTaskModule(dto.assignedModules);
+    }
 
     const user = await this.prisma.user.update({ where: { id }, data: updateData });
+
+    if (resolvedDeptId !== undefined) {
+      await this.prisma.employee.updateMany({
+        where: { OR: [{ userId: id }, { email: existing.email }] },
+        data: { departmentId: resolvedDeptId },
+      });
+      if (resolvedDeptId) {
+        await this.prisma.staff.updateMany({
+          where: { OR: [{ userId: id }, { email: existing.email }] },
+          data: { departmentId: resolvedDeptId },
+        });
+      }
+    }
 
     if (dto.roleIds !== undefined) {
       await this.prisma.userRole.deleteMany({ where: { userId: id } });
@@ -801,10 +881,14 @@ export class AdminService {
     if (!employee) throw new NotFoundException(`Employee '${employeeId}' not found`);
 
     const validatedPassword = await this.validatePasswordAgainstPolicy(dto.password);
-    const targetDeptId = dto.departmentId || employee.departmentId;
-    const modulesToAssign = (dto as any).assignedModules
-      ? (typeof (dto as any).assignedModules === 'string' ? (dto as any).assignedModules : JSON.stringify((dto as any).assignedModules))
-      : (employee.assignedModules || null);
+    const targetDeptId = dto.departmentId !== undefined
+      ? ((await this.resolveDepartmentId(dto.departmentId)) || employee.departmentId)
+      : employee.departmentId;
+    const modulesToAssign = this.ensureDefaultTaskModule(
+      (dto as any).assignedModules !== undefined
+        ? (dto as any).assignedModules
+        : employee.assignedModules,
+    );
     const passwordHash = await bcrypt.hash(validatedPassword, 12);
     let user: any;
 
@@ -981,6 +1065,7 @@ export class AdminService {
         userId: user.id,
         departmentId: deptId,
         status: 'ACTIVE',
+        assignedModules: modulesToAssign,
       },
       include: {
         department: true,
@@ -1183,9 +1268,13 @@ export class AdminService {
     // Prepare modules string if provided
     let modulesJson: string | undefined = undefined;
     if (dto.assignedModules !== undefined) {
-      modulesJson = Array.isArray(dto.assignedModules)
-        ? JSON.stringify(dto.assignedModules)
-        : dto.assignedModules;
+      modulesJson = this.ensureDefaultTaskModule(dto.assignedModules);
+    }
+
+    // Resolve canonical departmentId once for Employee, User, and Staff
+    let resolvedDeptId: string | null | undefined = undefined;
+    if (dto.departmentId !== undefined) {
+      resolvedDeptId = await this.resolveDepartmentId(dto.departmentId);
     }
 
     // Update Employee if exists
@@ -1195,7 +1284,7 @@ export class AdminService {
       if (dto.lastName) updateEmployeeData.lastName = dto.lastName.trim();
       if (dto.email) updateEmployeeData.email = dto.email.trim();
       if (dto.phone !== undefined) updateEmployeeData.phone = dto.phone.trim();
-      if (dto.departmentId !== undefined) updateEmployeeData.departmentId = dto.departmentId || null;
+      if (resolvedDeptId !== undefined) updateEmployeeData.departmentId = resolvedDeptId;
       if (dto.designation !== undefined) updateEmployeeData.designation = dto.designation.trim();
       if (dto.status) updateEmployeeData.status = dto.status;
       if (dto.dateOfBirth !== undefined) {
@@ -1223,7 +1312,7 @@ export class AdminService {
       if (fullName) userUpdateData.fullName = fullName;
       if (dto.email) userUpdateData.email = dto.email.trim();
       if (dto.phone !== undefined) userUpdateData.phone = dto.phone.trim();
-      if (dto.departmentId !== undefined) userUpdateData.departmentId = dto.departmentId || null;
+      if (resolvedDeptId !== undefined) userUpdateData.departmentId = resolvedDeptId;
       if (dto.designation !== undefined) userUpdateData.designation = dto.designation.trim();
       if (dto.status) userUpdateData.status = dto.status;
       if (dto.username) userUpdateData.username = dto.username.trim();
@@ -1248,6 +1337,20 @@ export class AdminService {
         await this.prisma.employee.update({
           where: { id: employee.id },
           data: { userId: user.id },
+        });
+      }
+    }
+
+    // Keep linked Staff record in sync with official department
+    if (resolvedDeptId) {
+      const staffOr: any[] = [];
+      if (user?.id) staffOr.push({ userId: user.id });
+      if (employee?.email || user?.email) staffOr.push({ email: employee?.email || user?.email });
+      if (employee?.employeeCode) staffOr.push({ employeeId: employee.employeeCode });
+      if (staffOr.length > 0) {
+        await this.prisma.staff.updateMany({
+          where: { OR: staffOr },
+          data: { departmentId: resolvedDeptId },
         });
       }
     }

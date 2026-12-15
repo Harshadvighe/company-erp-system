@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+void playAlarmChime() {
+  debugPrint('playAlarmChime (non-web)');
+}
+
 void openWebUrl(String url) {
   debugPrint('openWebUrl (non-web): $url');
 }
@@ -17,4 +21,8 @@ void downloadExcelFile(String content, String filename) {
 
 void openPrintableDocument(String htmlContent, String title) {
   debugPrint('openPrintableDocument (non-web): $title');
+}
+
+void openMediaBytes(List<int> bytes, String mimeType, String filename) {
+  debugPrint('openMediaBytes (non-web): $filename ($mimeType)');
 }

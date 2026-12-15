@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saark_erp_mobile/core/network/dio_client.dart';
@@ -288,6 +289,163 @@ class TasksRepository {
     } catch (_) {}
     return {};
   }
+
+  // ─── MY DAILY WORK ──────────────────────────────────────────────────────────
+
+  int get _tzOffsetMinutes => DateTime.now().timeZoneOffset.inMinutes;
+
+  Future<Map<String, dynamic>> getDailyWorkStatus() async {
+    final response = await _dio.get(
+      '/tasks/daily-work/status',
+      queryParameters: {'tzOffsetMinutes': _tzOffsetMinutes},
+    );
+    final data = _payload(response.data);
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return {};
+  }
+
+  Future<Map<String, dynamic>> uploadDailyWorkMedia(
+    String fileName,
+    List<int> bytes,
+  ) async {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: fileName),
+    });
+    final response = await _dio.post('/tasks/daily-work/upload', data: formData);
+    final data = _payload(response.data);
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw const FormatException('Unexpected upload response');
+  }
+
+  Future<Map<String, dynamic>> submitDailyWork({
+    String? workDate,
+    String shiftName = 'General',
+    String workCategory = 'Operations',
+    double hoursWorked = 8.0,
+    required String todayWork,
+    required String nextDayPlan,
+    String? blockers,
+    List<Map<String, dynamic>> attachments = const [],
+  }) async {
+    final trimmedBlockers = blockers?.trim();
+    final response = await _dio.post(
+      '/tasks/daily-work',
+      data: {
+        if (workDate != null && workDate.isNotEmpty) 'workDate': workDate,
+        'shiftName': shiftName,
+        'workCategory': workCategory,
+        'hoursWorked': hoursWorked,
+        'todayWork': todayWork,
+        'nextDayPlan': nextDayPlan,
+        if (trimmedBlockers != null && trimmedBlockers.isNotEmpty)
+          'blockers': trimmedBlockers,
+        'attachments': attachments,
+        'tzOffsetMinutes': _tzOffsetMinutes,
+      },
+    );
+    final data = _payload(response.data);
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw const FormatException('Unexpected daily work response');
+  }
+
+  Future<Map<String, dynamic>> getDailyWorkReport({
+    String? from,
+    String? to,
+    String scope = 'mine',
+    bool alertOnly = false,
+    String? search,
+    String? department,
+    String? statusFilter,
+  }) async {
+    final trimmedSearch = search?.trim();
+    final response = await _dio.get(
+      '/tasks/daily-work/report',
+      queryParameters: {
+        if (from != null && from.isNotEmpty) 'from': from,
+        if (to != null && to.isNotEmpty) 'to': to,
+        'scope': scope,
+        if (alertOnly) 'alertOnly': 'true',
+        if (trimmedSearch != null && trimmedSearch.isNotEmpty)
+          'search': trimmedSearch,
+        if (department != null && department.isNotEmpty && department != 'ALL')
+          'department': department,
+        if (statusFilter != null &&
+            statusFilter.isNotEmpty &&
+            statusFilter != 'ALL')
+          'status': statusFilter,
+        'tzOffsetMinutes': _tzOffsetMinutes,
+      },
+    );
+    final data = _payload(response.data);
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return {'rows': [], 'summary': {}};
+  }
+
+  Future<String> exportDailyWorkCsv({
+    String? from,
+    String? to,
+    String scope = 'mine',
+    bool alertOnly = false,
+    String? search,
+    String? department,
+    String? statusFilter,
+  }) async {
+    final trimmedSearch = search?.trim();
+    final response = await _dio.get<String>(
+      '/tasks/daily-work/export',
+      queryParameters: {
+        if (from != null && from.isNotEmpty) 'from': from,
+        if (to != null && to.isNotEmpty) 'to': to,
+        'scope': scope,
+        if (alertOnly) 'alertOnly': 'true',
+        if (trimmedSearch != null && trimmedSearch.isNotEmpty)
+          'search': trimmedSearch,
+        if (department != null && department.isNotEmpty && department != 'ALL')
+          'department': department,
+        if (statusFilter != null &&
+            statusFilter.isNotEmpty &&
+            statusFilter != 'ALL')
+          'status': statusFilter,
+        'tzOffsetMinutes': _tzOffsetMinutes,
+      },
+      options: Options(responseType: ResponseType.plain),
+    );
+    return response.data ?? '';
+  }
+
+  Future<Map<String, dynamic>> reviewDailyWork({
+    required String id,
+    required String status,
+    String? remarks,
+  }) async {
+    final trimmedRemarks = remarks?.trim();
+    final response = await _dio.patch(
+      '/tasks/daily-work/$id/review',
+      data: {
+        'status': status,
+        if (trimmedRemarks != null && trimmedRemarks.isNotEmpty)
+          'remarks': trimmedRemarks,
+      },
+    );
+    final data = _payload(response.data);
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return {};
+  }
+
+  Future<void> deleteDailyWork(String id) async {
+    await _dio.delete('/tasks/daily-work/$id');
+  }
+
+  Future<Uint8List> fetchDailyWorkMediaBytes(String urlOrPath) async {
+    final cleaned = urlOrPath.startsWith('/api/v1/')
+        ? urlOrPath.substring('/api/v1'.length)
+        : urlOrPath;
+    final response = await _dio.get<List<int>>(
+      cleaned,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const <int>[]);
+  }
 }
 
 final tasksRepositoryProvider = Provider<TasksRepository>((ref) {
@@ -311,3 +469,5 @@ final taskFormOptionsProvider =
     FutureProvider<Map<String, dynamic>>((ref) async {
   return ref.watch(tasksRepositoryProvider).getFormOptions();
 });
+
+final dailyWorkRefreshProvider = StateProvider<int>((ref) => 0);

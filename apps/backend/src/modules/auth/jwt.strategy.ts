@@ -101,6 +101,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           : user.assignedModules;
       } catch (_) {}
     }
+    if (!Array.isArray(assignedModules)) assignedModules = [];
+    if (!assignedModules.includes('TASKS')) {
+      assignedModules = [...assignedModules, 'TASKS'];
+    }
 
     const result = {
       id: user.id,

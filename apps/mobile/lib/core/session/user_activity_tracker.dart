@@ -91,17 +91,27 @@ class _UserActivityTrackerState extends ConsumerState<UserActivityTracker>
     if (inactiveDuration >= _idleThreshold) {
       _isLoggingOut = true;
       try {
+        final user = authState.user;
+        final isAdmin = user != null &&
+            (user.username.trim().toLowerCase() == 'saarkadmin' ||
+                user.username.trim().toLowerCase() == 'admin' ||
+                user.roles.any((r) => const ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN']
+                    .contains(r.trim().toUpperCase())));
+
         final result = await ref.read(authProvider.notifier).recordIdleLogout();
         final count = result?['idleLogoutCount'] ?? 1;
-        final isLocked = (result?['isIdleLocked'] == true) || (count is num && count >= 10);
+        final isLocked = !isAdmin &&
+            ((result?['isIdleLocked'] == true) || (count is num && count >= 10));
 
         if (mounted) {
-          final query = isLocked
-              ? 'reason=idle_locked&count=$count&locked=true'
-              : 'reason=idle_timeout&count=$count';
-          
+          final query = isAdmin
+              ? ''
+              : isLocked
+                  ? '?reason=idle_locked&count=$count&locked=true'
+                  : '?reason=idle_timeout&count=$count';
+
           try {
-            GoRouter.of(context).go('/login?$query');
+            GoRouter.of(context).go('/login$query');
           } catch (_) {}
         }
       } catch (e) {

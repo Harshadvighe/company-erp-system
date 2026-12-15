@@ -9,20 +9,63 @@ import {
   Param,
   Query,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
   Req,
+  Res,
+  BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import * as fs from 'fs';
+import * as path from 'path';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TasksService } from './tasks.service';
+import { DailyWorkService } from './daily-work.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+
+const dailyWorkUploadDir = path.resolve(process.cwd(), 'storage', 'daily_work');
+
+@ApiTags('Tasks')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@Controller('api/v1/tasks/daily-work/media')
+export class DailyWorkMediaController {
+  constructor(private readonly dailyWorkService: DailyWorkService) {}
+
+  @Get(':filename')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Serve uploaded daily work photo or video file' })
+  async getMedia(
+    @Param('filename') filename: string,
+    @Req() req: any,
+    @Res() res: any,
+  ) {
+    const safeName = path.basename(filename || '');
+    if (!safeName || !/^[a-zA-Z0-9._-]+$/.test(safeName)) {
+      throw new BadRequestException('Invalid media filename');
+    }
+    await this.dailyWorkService.authorizeMediaAccess(safeName, req.user);
+    const fullPath = path.resolve(dailyWorkUploadDir, safeName);
+    if (!fs.existsSync(fullPath)) {
+      throw new NotFoundException('Media file not found');
+    }
+    return res.sendFile(fullPath);
+  }
+}
 
 @ApiTags('Tasks')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('api/v1/tasks')
 export class TasksController {
-  constructor(private readonly tasksService: TasksService) {}
+  constructor(
+    private readonly tasksService: TasksService,
+    private readonly dailyWorkService: DailyWorkService,
+  ) {}
 
   @Get()
   @RequirePermissions('TASKS:VIEW')
@@ -34,7 +77,7 @@ export class TasksController {
   @Get('my-tasks')
   @ApiOperation({ summary: 'List tasks assigned to logged-in user staff profile' })
   findMyTasks(@Req() req: any) {
-    return this.tasksService.findMyTasks(req.user?.staffId);
+    return this.tasksService.findMyTasks(req.user?.staffId, req.user);
   }
 
   @Get('my-led-teams')
@@ -46,7 +89,7 @@ export class TasksController {
   @Get('assignees')
   @ApiOperation({ summary: 'List active staff available for task assignment' })
   getAssignableStaff(@Req() req: any) {
-    return this.tasksService.getAssignableStaff(req.user?.staffId);
+    return this.tasksService.getAssignableStaff(req.user?.staffId, req.user);
   }
 
   @Get('stats/summary')
@@ -59,6 +102,136 @@ export class TasksController {
   @ApiOperation({ summary: 'Get task creation metadata options (staff, projects, milestones, departments, teams)' })
   getFormOptions(@Req() req: any) {
     return this.tasksService.getFormOptions(req.user?.staffId, req.user);
+  }
+
+  // ─── MY DAILY WORK ──────────────────────────────────────────────────────────
+
+  @Get('daily-work/status')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Get daily work submission status and 5:45-6:00 PM alarm window' })
+  getDailyWorkStatus(
+    @Req() req: any,
+    @Query('tzOffsetMinutes') tzOffsetMinutes?: string,
+  ) {
+    const parsedOffset =
+      tzOffsetMinutes !== undefined ? Number(tzOffsetMinutes) : undefined;
+    return this.dailyWorkService.getStatus(req.user, parsedOffset);
+  }
+
+  @Get('daily-work/report')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Get daily work report rows with late/missed alerts' })
+  getDailyWorkReport(
+    @Req() req: any,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('scope') scope?: string,
+    @Query('alertOnly') alertOnly?: string,
+    @Query('search') search?: string,
+    @Query('department') department?: string,
+    @Query('status') status?: string,
+    @Query('tzOffsetMinutes') tzOffsetMinutes?: string,
+  ) {
+    const parsedOffset =
+      tzOffsetMinutes !== undefined ? Number(tzOffsetMinutes) : undefined;
+    return this.dailyWorkService.getReport(
+      {
+        from,
+        to,
+        scope,
+        alertOnly: alertOnly === 'true',
+        search,
+        department,
+        statusFilter: status,
+        tzOffsetMinutes: parsedOffset,
+      },
+      req.user,
+    );
+  }
+
+  @Get('daily-work/export')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Export daily work report CSV with alert flags' })
+  async exportDailyWorkReport(
+    @Req() req: any,
+    @Res() res: any,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('scope') scope?: string,
+    @Query('alertOnly') alertOnly?: string,
+    @Query('search') search?: string,
+    @Query('department') department?: string,
+    @Query('status') status?: string,
+    @Query('tzOffsetMinutes') tzOffsetMinutes?: string,
+  ) {
+    const parsedOffset =
+      tzOffsetMinutes !== undefined ? Number(tzOffsetMinutes) : undefined;
+    const { filename, csv } = await this.dailyWorkService.buildCsvExport(
+      {
+        from,
+        to,
+        scope,
+        alertOnly: alertOnly === 'true',
+        search,
+        department,
+        statusFilter: status,
+        tzOffsetMinutes: parsedOffset,
+      },
+      req.user,
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.send('\uFEFF' + csv);
+  }
+
+  @Post('daily-work/upload')
+  @RequirePermissions('TASKS:CREATE')
+  @ApiOperation({ summary: 'Upload photo or video attachment for daily work update' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          if (!fs.existsSync(dailyWorkUploadDir)) {
+            fs.mkdirSync(dailyWorkUploadDir, { recursive: true });
+          }
+          cb(null, dailyWorkUploadDir);
+        },
+        filename: (_req, file, cb) => {
+          const ext = path.extname(file.originalname || '').toLowerCase();
+          const safeExt = /^[a-z0-9.]+$/i.test(ext) ? ext : '';
+          cb(null, `dw_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${safeExt}`);
+        },
+      }),
+      limits: { fileSize: 50 * 1024 * 1024 },
+    }),
+  )
+  uploadDailyWorkMedia(@UploadedFile() file: Express.Multer.File) {
+    return this.dailyWorkService.handleFileUpload(file);
+  }
+
+  @Post('daily-work')
+  @RequirePermissions('TASKS:CREATE')
+  @ApiOperation({ summary: 'Submit or update daily work entry (today or previous day backfill)' })
+  submitDailyWork(@Body() dto: any, @Req() req: any) {
+    return this.dailyWorkService.submitDailyWork(dto, req.user);
+  }
+
+  @Patch('daily-work/:id/review')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Supervisor sign-off (APPROVED / FLAGGED / PENDING_REVIEW) for daily work entry' })
+  reviewDailyWork(
+    @Param('id') id: string,
+    @Body() dto: { status: string; remarks?: string },
+    @Req() req: any,
+  ) {
+    return this.dailyWorkService.reviewDailyWork(id, dto, req.user);
+  }
+
+  @Delete('daily-work/:id')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Delete a daily work entry' })
+  deleteDailyWork(@Param('id') id: string, @Req() req: any) {
+    return this.dailyWorkService.deleteDailyWork(id, req.user);
   }
 
   @Get(':id')
@@ -125,7 +298,6 @@ export class TasksController {
   }
 
   @Delete(':id')
-  @RequirePermissions('TASKS:DELETE')
   @ApiOperation({ summary: 'Delete task (Admins or Task Creators/Assigners)' })
   remove(@Param('id') id: string, @Req() req: any) {
     return this.tasksService.remove(id, req.user?.staffId, req.user);

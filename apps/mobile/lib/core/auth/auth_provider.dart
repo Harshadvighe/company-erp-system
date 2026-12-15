@@ -115,7 +115,10 @@ class AuthUser {
 
   bool canAccessModule(String moduleKey) {
     if (isAdmin) return true;
-    if (assignedModules.isNotEmpty) {
+    // Task Manager is assigned by default to every user
+    if (moduleKey == 'TASKS') return true;
+    final nonDefaultModules = assignedModules.where((m) => m != 'TASKS').toList();
+    if (nonDefaultModules.isNotEmpty) {
       return assignedModules.contains(moduleKey);
     }
     // Fallback to role-based permission checks if no explicit modules assigned
@@ -224,8 +227,13 @@ class AuthUser {
   bool hasPermission(String module, String action) {
     if (isAdmin) return true;
     final act = action.toUpperCase();
-    if (assignedModules.isNotEmpty) {
-      final mod = module.toUpperCase();
+    final mod = module.toUpperCase();
+    // Task Manager is assigned by default to every user
+    if ((mod == 'TASKS' || mod == 'MY_WORK') && act != 'DELETE') {
+      return true;
+    }
+    final nonDefaultModules = assignedModules.where((m) => m != 'TASKS').toList();
+    if (nonDefaultModules.isNotEmpty) {
       if (mod == 'CRM' || mod == 'CUSTOMERS' || mod == 'SALES' || mod == 'LEADS' || mod == 'QUOTATIONS') {
         if (assignedModules.contains('SALES_MARKETING') || assignedModules.contains('B2B_TRADING')) {
           if (act != 'DELETE' || permissions.contains('$module:$action')) return true;
@@ -278,11 +286,7 @@ class AuthUser {
           return false;
         }
       } else if (mod == 'TASKS' || mod == 'MY_WORK') {
-        if (assignedModules.contains('TASKS') || assignedModules.contains('MAINTENANCE')) {
-          if (act != 'DELETE' || permissions.contains('$module:$action')) return true;
-        } else {
-          return false;
-        }
+        if (act != 'DELETE' || permissions.contains('$module:$action')) return true;
       } else if (mod == 'ADMIN' || mod == 'SETTINGS') {
         if (assignedModules.contains('ADMINISTRATION')) {
           return true;

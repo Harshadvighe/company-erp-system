@@ -2666,3 +2666,41 @@ model OfficeExpense {
   @@index([category])
   @@index([staffEmail])
 }
+
+// -------------------------------------------------------------
+// MY DAILY WORK LOGS & 6:00 PM COMPLIANCE ALERTS
+// -------------------------------------------------------------
+model DailyWorkLog {
+  id                String    @id @default(uuid())
+  userId            String    @map("user_id")
+  staffId           String?   @map("staff_id")
+  employeeName      String    @map("employee_name")
+  employeeCode      String?   @map("employee_code")
+  departmentName    String?   @map("department_name")
+  workDate          String    @map("work_date") // YYYY-MM-DD
+  shiftName         String    @default("General") @map("shift_name")
+  workCategory      String    @default("Operations") @map("work_category")
+  hoursWorked       Float     @default(8.0) @map("hours_worked")
+  todayWork         String    @map("today_work")
+  nextDayPlan       String    @map("next_day_plan")
+  blockers          String?
+  attachmentsJson   String?   @map("attachments_json") // JSON array of photo/video metadata
+  status            String    @default("ON_TIME") // ON_TIME, LATE_AFTER_6PM, PREVIOUS_DAY_BACKFILL
+  isLate            Boolean   @default(false) @map("is_late")
+  isBackfill        Boolean   @default(false) @map("is_backfill")
+  hasAlert          Boolean   @default(false) @map("has_alert")
+  alertMessage      String?   @map("alert_message")
+  supervisorStatus  String    @default("PENDING_REVIEW") @map("supervisor_status") // PENDING_REVIEW, APPROVED, FLAGGED
+  supervisorRemarks String?   @map("supervisor_remarks")
+  reviewedById      String?   @map("reviewed_by_id")
+  reviewedByName    String?   @map("reviewed_by_name")
+  reviewedAt        DateTime? @map("reviewed_at")
+  submittedAt       DateTime  @default(now()) @map("submitted_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@unique([userId, workDate])
+  @@index([workDate])
+  @@index([userId])
+  @@map("daily_work_logs")
+}

@@ -556,14 +556,14 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                   Icon(Icons.timeline_rounded, size: 18, color: AppTheme.primary),
                   SizedBox(width: 8),
                   Text(
-                    'Lifecycle Pipeline',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    'Status',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                   ),
                 ],
               ),
               if (isReturned)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.red.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
@@ -571,26 +571,26 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded, size: 14, color: Colors.red),
+                      Icon(Icons.warning_amber_rounded, size: 15, color: Colors.red),
                       SizedBox(width: 4),
                       Text(
                         'RETURNED FOR CHANGES',
                         style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.bold, color: Colors.red),
+                            fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red),
                       ),
                     ],
                   ),
                 )
               else if (isCancelled)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.grey.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
                     'CANCELLED',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
                   ),
                 ),
             ],
@@ -645,8 +645,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                           Text(
                             stage['label'] as String,
                             style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                              fontSize: 13.5,
+                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                               color: isCurrent
                                   ? Colors.white
                                   : isDone
@@ -737,11 +737,13 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                         (membership['staff'] as Map?)?['id'] == currentStaffId)
                 ? 'Team Member'
                 : 'Team Assignment';
-    final isCreator =
-        user?.staffId != null && task['createdByStaffId'] == user!.staffId;
+    final isCreator = user?.staffId != null &&
+        (task['createdByStaffId'] == user!.staffId ||
+            task['assignedByStaffId'] == user.staffId);
     final canManage = user?.isProjectManager == true ||
         user?.isAdmin == true ||
-        teamRole == 'Team Leader';
+        teamRole == 'Team Leader' ||
+        isCreator;
     final canDelete = canManage || isCreator || user?.isAdmin == true;
 
     DateTime? dueDate;
@@ -770,17 +772,17 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.format_list_bulleted_rounded, size: 16, color: AppTheme.primary),
+                    Icon(Icons.format_list_bulleted_rounded, size: 18, color: AppTheme.primary),
                     SizedBox(width: 6),
-                    Text('Tasks', style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w500)),
+                    Text('Tasks', style: TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w500)),
                   ],
                 ),
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+            const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
             const SizedBox(width: 4),
-            Text(taskNumber, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(taskNumber, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           ],
         ),
         actions: [
@@ -804,6 +806,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: AppTheme.primary,
+          labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
           tabs: [
             const Tab(icon: Icon(Icons.info_outline), text: 'Overview'),
             Tab(
@@ -972,7 +976,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
 
           Text(
             title,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -981,7 +985,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
             children: [
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
@@ -992,12 +996,12 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                   style: TextStyle(
                       color: statusColor,
                       fontWeight: FontWeight.bold,
-                      fontSize: 12),
+                      fontSize: 13),
                 ),
               ),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 decoration: BoxDecoration(
                   color: priorityColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
@@ -1009,7 +1013,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                   style: TextStyle(
                       color: priorityColor,
                       fontWeight: FontWeight.bold,
-                      fontSize: 12),
+                      fontSize: 13),
                 ),
               ),
             ],
@@ -1030,11 +1034,11 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Progress Completion',
+                    const Text('Progress',
                         style: TextStyle(
                             color: AppTheme.darkText,
                             fontWeight: FontWeight.w600,
-                            fontSize: 13)),
+                            fontSize: 15)),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1042,14 +1046,14 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                             style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: statusColor,
-                                fontSize: 14)),
+                                fontSize: 16)),
                         const SizedBox(width: 8),
                         InkWell(
                           onTap: _showProgressSliderDialog,
                           borderRadius: BorderRadius.circular(6),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                                horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: AppTheme.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
@@ -1058,11 +1062,11 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(Icons.edit,
-                                    size: 12, color: AppTheme.primary),
+                                    size: 14, color: AppTheme.primary),
                                 SizedBox(width: 4),
                                 Text('Update',
                                     style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 13,
                                         color: AppTheme.primary,
                                         fontWeight: FontWeight.bold)),
                               ],
@@ -1171,18 +1175,18 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                     Icon(Icons.notes,
                         size: 20, color: AppTheme.darkTextSecondary),
                     SizedBox(width: 8),
-                    Text('Task Specifications & Notes',
+                    Text('Notes',
                         style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 15)),
+                            fontWeight: FontWeight.bold, fontSize: 16)),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Text(
                   description,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 15,
                     color: AppTheme.darkTextSecondary,
-                    height: 1.5,
+                    height: 1.55,
                   ),
                 ),
               ],
@@ -1199,8 +1203,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        width: 220,
-        padding: const EdgeInsets.all(12),
+        width: 245,
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppTheme.darkSurface,
           borderRadius: BorderRadius.circular(10),
@@ -1211,7 +1215,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
                 color: (alert ? Colors.red : AppTheme.primary)
                     .withValues(alpha: 0.1),
@@ -1220,32 +1224,32 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
               child: Icon(icon,
                   size: 20, color: alert ? Colors.red : AppTheme.primary),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12.5,
                         color: AppTheme.darkTextSecondary,
                       )),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     value,
                     style: const TextStyle(
                         color: AppTheme.darkText,
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12.5,
                         color: alert ? Colors.red : AppTheme.darkTextSecondary,
                         fontWeight: alert ? FontWeight.bold : FontWeight.normal,
                       ),
@@ -1277,11 +1281,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                       const Text('No comments yet',
                           style: TextStyle(
                               fontWeight: FontWeight.w600,
+                              fontSize: 15,
                               color: AppTheme.darkText)),
-                      const SizedBox(height: 4),
-                      const Text('Start a collaboration thread below',
-                          style: TextStyle(
-                              color: AppTheme.darkTextSecondary, fontSize: 13)),
                     ],
                   ),
                 )
@@ -1329,13 +1330,13 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                                       Text(author,
                                           style: const TextStyle(
                                               fontWeight: FontWeight.bold,
-                                              fontSize: 14)),
+                                              fontSize: 15)),
                                       if (time != null)
                                         Text(
                                             DateFormat('dd MMM, hh:mm a')
                                                 .format(time),
                                             style: const TextStyle(
-                                                fontSize: 11,
+                                                fontSize: 12.5,
                                                 color: AppTheme
                                                     .darkTextSecondary)),
                                     ],
@@ -1343,9 +1344,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                                   const SizedBox(height: 6),
                                   Text(text,
                                       style: const TextStyle(
-                                          fontSize: 13,
+                                          fontSize: 14.5,
                                           color: AppTheme.darkTextSecondary,
-                                          height: 1.3)),
+                                          height: 1.4)),
                                 ],
                               ),
                             ),
@@ -1368,7 +1369,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                 child: TextField(
                   controller: _commentController,
                   decoration: InputDecoration(
-                    hintText: 'Add an update, test result or query...',
+                    hintText: 'Write a comment...',
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8)),
                     contentPadding: const EdgeInsets.symmetric(
@@ -1453,13 +1454,13 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                     children: [
                       Text('$actor performed $action',
                           style: const TextStyle(
-                              fontWeight: FontWeight.w600, fontSize: 13)),
+                              fontWeight: FontWeight.w600, fontSize: 14.5)),
                       if (oldValue != null || newValue != null) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
                           '${oldValue != null ? "$oldValue → " : ""}$newValue',
                           style: const TextStyle(
-                              fontSize: 12, color: AppTheme.darkTextSecondary),
+                              fontSize: 13.5, color: AppTheme.darkTextSecondary),
                         ),
                       ],
                     ],
@@ -1469,7 +1470,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                   Text(
                     DateFormat('dd MMM, hh:mm a').format(time),
                     style: const TextStyle(
-                        fontSize: 11, color: AppTheme.darkTextSecondary),
+                        fontSize: 12.5, color: AppTheme.darkTextSecondary),
                   ),
               ],
             ),

@@ -25,6 +25,20 @@ export class AuthService {
     private readonly faceRecognitionService: FaceRecognitionService,
   ) {}
 
+  private isAdminIdleExempt(user: any): boolean {
+    const username = (user?.username || '').toString().trim().toLowerCase();
+    if (username === 'saarkadmin' || username === 'admin') {
+      return true;
+    }
+    const roleTokens: string[] = (user?.userRoles || [])
+      .flatMap((ur: any) => [
+        (ur?.role?.name || '').toString().trim().toUpperCase(),
+        (ur?.role?.code || '').toString().trim().toUpperCase(),
+      ])
+      .filter(Boolean);
+    return roleTokens.some((r) => ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(r));
+  }
+
   /**
    * Checks whether the current time in IST (Indian Standard Time, UTC+5:30) is past 6:00 PM (18:00)
    */
@@ -98,8 +112,15 @@ export class AuthService {
       throw new UnauthorizedException('User account is currently locked or inactive');
     }
 
-    // Check 10-count Inactivity Logout Lockout Policy
-    if (user.isIdleLocked || (user.idleLogoutCount ?? 0) >= 10) {
+    // Check 10-count Inactivity Logout Lockout Policy (Admins are exempt)
+    if (this.isAdminIdleExempt(user)) {
+      if (user.isIdleLocked || (user.idleLogoutCount ?? 0) > 0) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { idleLogoutCount: 0, isIdleLocked: false, idleLockedAt: null },
+        });
+      }
+    } else if (user.isIdleLocked || (user.idleLogoutCount ?? 0) >= 10) {
       throw new UnauthorizedException(
         'Account Locked: You have exceeded the maximum limit of 10 inactivity auto-logouts. Please contact HR to restore login access.',
       );
@@ -271,8 +292,15 @@ export class AuthService {
       throw new UnauthorizedException('User account is currently locked or inactive');
     }
 
-    // Check 10-count Inactivity Logout Lockout Policy
-    if (user.isIdleLocked || (user.idleLogoutCount ?? 0) >= 10) {
+    // Check 10-count Inactivity Logout Lockout Policy (Admins are exempt)
+    if (this.isAdminIdleExempt(user)) {
+      if (user.isIdleLocked || (user.idleLogoutCount ?? 0) > 0) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { idleLogoutCount: 0, isIdleLocked: false, idleLockedAt: null },
+        });
+      }
+    } else if (user.isIdleLocked || (user.idleLogoutCount ?? 0) >= 10) {
       throw new UnauthorizedException(
         'Account Locked: You have exceeded the maximum limit of 10 inactivity auto-logouts. Please contact HR to restore login access.',
       );
@@ -920,8 +948,15 @@ export class AuthService {
       } catch (_) {}
     }
 
-    // Check 10-count Inactivity Logout Lockout Policy
-    if (bestMatchUser.isIdleLocked || (bestMatchUser.idleLogoutCount ?? 0) >= 10) {
+    // Check 10-count Inactivity Logout Lockout Policy (Admins are exempt)
+    if (this.isAdminIdleExempt(bestMatchUser)) {
+      if (bestMatchUser.isIdleLocked || (bestMatchUser.idleLogoutCount ?? 0) > 0) {
+        await this.prisma.user.update({
+          where: { id: bestMatchUser.id },
+          data: { idleLogoutCount: 0, isIdleLocked: false, idleLockedAt: null },
+        });
+      }
+    } else if (bestMatchUser.isIdleLocked || (bestMatchUser.idleLogoutCount ?? 0) >= 10) {
       throw new UnauthorizedException(
         `Account Locked: ${bestMatchUser.fullName} has exceeded the maximum limit of 10 inactivity auto-logouts. Please contact HR to restore login access.`,
       );
@@ -1195,6 +1230,9 @@ export class AuthService {
     } catch (_) {
       userAssignedModules = [];
     }
+    if (!userAssignedModules.includes('TASKS')) {
+      userAssignedModules = [...userAssignedModules, 'TASKS'];
+    }
 
     const target = this.resolveUserTargetModule(user);
 
@@ -1267,7 +1305,7 @@ export class AuthService {
       };
 
       for (const m of assignedList) {
-        if (moduleMap[m]) return moduleMap[m];
+        if (m !== 'TASKS' && moduleMap[m]) return moduleMap[m];
       }
     }
 
@@ -1430,10 +1468,49 @@ export class AuthService {
   async recordIdleTimeoutLogout(userId: string, sessionId?: string, ipAddress?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
+      include: {
+        userRoles: {
+          include: { role: true },
+        },
+      },
     });
 
     if (!user) {
       throw new UnauthorizedException('User not found');
+    }
+
+    // Admins are exempt from the 10-count inactivity lockout tag/counter
+    if (this.isAdminIdleExempt(user)) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          idleLogoutCount: 0,
+          isIdleLocked: false,
+          idleLockedAt: null,
+          lastActivityAt: new Date(),
+        },
+      });
+
+      await this.auditService.log({
+        userId: user.id,
+        userEmail: user.email,
+        action: 'IDLE_TIMEOUT_LOGOUT',
+        module: 'AUTH',
+        entityType: 'USER',
+        entityId: user.id,
+        details: `Admin ${user.fullName} (${user.username}) auto-logged out after inactivity. Lockout counter exempt for Admin.`,
+        ipAddress,
+      });
+
+      await this.logout(userId, sessionId, 'IDLE_TIMEOUT_ADMIN', ipAddress);
+
+      return {
+        success: true,
+        idleLogoutCount: 0,
+        isIdleLocked: false,
+        maxLimit: 10,
+        message: 'Admin session closed due to inactivity.',
+      };
     }
 
     const nextCount = (user.idleLogoutCount || 0) + 1;

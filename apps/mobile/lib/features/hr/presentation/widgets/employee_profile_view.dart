@@ -251,39 +251,53 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                           try {
                             final adminRepo = ref.read(adminRepositoryProvider);
                             final created = await adminRepo.createDepartment(name: name, code: code);
+                            final refreshedDepts = await adminRepo.getDepartments();
                             if (mounted) {
                               setState(() {
-                                _departments.add(created);
+                                _departments = refreshedDepts.isNotEmpty ? refreshedDepts : [..._departments, created];
                                 _selectedDepartmentId = created.id;
                               });
                               Navigator.of(dialogCtx).pop();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   backgroundColor: const Color(0xFF2E7D32),
-                                  content: Text('Department "$name" created and selected successfully!'),
+                                  content: Text('Official Department "${created.name} (${created.code})" created and selected!'),
                                 ),
                               );
                             }
                           } catch (err) {
                             setDialogState(() => isSaving = false);
-                            if (mounted) {
-                              final localCode = code.isNotEmpty
-                                  ? code
-                                  : name.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '_');
-                              final localItem = DepartmentItem(
-                                id: 'dept_' + DateTime.now().millisecondsSinceEpoch.toString(),
-                                name: name,
-                                code: localCode.length > 10 ? localCode.substring(0, 10) : localCode,
+                            // If department already exists on server, sync list and select it
+                            try {
+                              final adminRepo = ref.read(adminRepositoryProvider);
+                              final refreshedDepts = await adminRepo.getDepartments();
+                              final matched = refreshedDepts.where(
+                                (d) =>
+                                    d.name.toLowerCase() == name.toLowerCase() ||
+                                    (code.isNotEmpty && d.code.toLowerCase() == code.toLowerCase()),
                               );
-                              setState(() {
-                                _departments.add(localItem);
-                                _selectedDepartmentId = localItem.id;
-                              });
-                              Navigator.of(dialogCtx).pop();
+                              if (matched.isNotEmpty && mounted) {
+                                final existing = matched.first;
+                                setState(() {
+                                  _departments = refreshedDepts;
+                                  _selectedDepartmentId = existing.id;
+                                });
+                                Navigator.of(dialogCtx).pop();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: const Color(0xFFF26522),
+                                    content: Text('Official Department "${existing.name} (${existing.code})" already exists — selected.'),
+                                  ),
+                                );
+                                return;
+                              }
+                            } catch (_) {}
+
+                            if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  backgroundColor: const Color(0xFF2E7D32),
-                                  content: Text('Department "$name" added and selected!'),
+                                  backgroundColor: Colors.redAccent,
+                                  content: Text('Could not create department: $err'),
                                 ),
                               );
                             }
@@ -338,7 +352,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
 
   // ERP Module Options for Granular Employee Access & Designed Models
   List<ErpModuleDefinition> _erpModuleOptions = List.from(ErpModulesRegistry.defaultModules);
-  List<String> _selectedModules = ['SALES_MARKETING'];
+  List<String> _selectedModules = ['SALES_MARKETING', 'TASKS'];
 
   // Dropdown values
   String _selectedGender = '';
@@ -579,15 +593,19 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       if (mounted) {
         setState(() {
           _departments = depts;
-          // Set default department to R&D / Engineering if available
-          final rndDept = depts.firstWhere(
-            (d) => d.code == 'RND' || d.name.toLowerCase().contains('research') || d.name.toLowerCase().contains('r&d'),
-            orElse: () => depts.isNotEmpty ? depts.first : DepartmentItem(id: '', name: 'R&D / Engineering', code: 'RND'),
-          );
-          if (rndDept.id.isNotEmpty) {
-            _selectedDepartmentId = rndDept.id;
-          } else if (depts.isNotEmpty) {
-            _selectedDepartmentId = depts.first.id;
+          // Preserve currently selected department if valid; otherwise pick default only when creating a new record
+          final hasValidSelection =
+              _selectedDepartmentId != null && depts.any((d) => d.id == _selectedDepartmentId);
+          if (!hasValidSelection && _selectedRecordId == null) {
+            final rndDept = depts.firstWhere(
+              (d) => d.code == 'RND' || d.name.toLowerCase().contains('research') || d.name.toLowerCase().contains('r&d'),
+              orElse: () => depts.isNotEmpty ? depts.first : DepartmentItem(id: '', name: 'R&D / Engineering', code: 'RND'),
+            );
+            if (rndDept.id.isNotEmpty) {
+              _selectedDepartmentId = rndDept.id;
+            } else if (depts.isNotEmpty) {
+              _selectedDepartmentId = depts.first.id;
+            }
           }
 
           _records = employees.map((e) => EmployeeProfileRecord.fromEmployee(e)).toList();
@@ -655,10 +673,18 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       _designationController.text = _selectedDesignation;
       if (record.departmentId != null && _departments.any((d) => d.id == record.departmentId)) {
         _selectedDepartmentId = record.departmentId;
+      } else {
+        final byName = _departments.where(
+          (d) => d.name.toLowerCase() == record.departmentName.trim().toLowerCase(),
+        );
+        _selectedDepartmentId = byName.isNotEmpty ? byName.first.id : null;
       }
       _selectedModules = record.assignedModules.isNotEmpty
           ? List<String>.from(record.assignedModules)
-          : ['SALES_MARKETING'];
+          : ['SALES_MARKETING', 'TASKS'];
+      if (!_selectedModules.contains('TASKS')) {
+        _selectedModules.add('TASKS');
+      }
       _loadModuleOptions(includeAssigned: record.assignedModules);
     });
 
@@ -874,7 +900,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       _livePhotoBase64 = null;
       _isBiometricEnrolled = false;
       _enableFaceAuth = true;
-      _selectedModules = ['SALES_MARKETING'];
+      _selectedModules = ['SALES_MARKETING', 'TASKS'];
       if (_departments.isNotEmpty) {
         final rndDept = _departments.firstWhere(
           (d) => d.code == 'RND' || d.name.toLowerCase().contains('research') || d.name.toLowerCase().contains('r&d'),
@@ -1392,7 +1418,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                       Text(
                         _selectedRecordId != null
                             ? 'Editing Employee Profile (${_empIdController.text}) — Click "Clear / New" to add a new employee'
-                            : 'Add / Update Employee Profile (Submits to Admin for Department & Account Provisioning)',
+                            : 'Add / Update Employee Profile (Submits to Admin for Account Provisioning)',
                         style: const TextStyle(
                           color: Color(0xFFF26522),
                           fontSize: 13,
@@ -1580,11 +1606,11 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
           ),
           const SizedBox(height: 6),
 
-          // Row 3: Full Name & Department
+          // Row 3: Full Name & Official Department
           _buildRow(
             leftLabel: 'Full Name:',
             leftInput: _buildTextInput(controller: _fullNameController),
-            rightLabel: 'Department *:',
+            rightLabel: 'Official Department *:',
             rightInput: Row(
               children: [
                 Expanded(
@@ -1600,19 +1626,16 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                       child: DropdownButton<String>(
                         value: _departments.any((d) => d.id == _selectedDepartmentId) ? _selectedDepartmentId : null,
                         dropdownColor: const Color(0xFF1E2024),
-                        hint: const Text('Select Department (e.g. Research & Development)', style: TextStyle(color: Colors.white38, fontSize: 12)),
+                        hint: const Text('Select Official Department', style: TextStyle(color: Colors.white38, fontSize: 12)),
                         icon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 20),
                         isDense: true,
                         isExpanded: true,
                         style: const TextStyle(color: Colors.white, fontSize: 12),
                         items: [
                           ..._departments.map((d) {
-                            final displayName = (d.code == 'RND' || d.name.toLowerCase().contains('r&d') || d.name.toLowerCase().contains('research'))
-                                ? 'Research and Development (${d.code})'
-                                : '${d.name} (${d.code})';
                             return DropdownMenuItem<String>(
                               value: d.id,
-                              child: Text(displayName, style: const TextStyle(fontSize: 12)),
+                              child: Text('${d.name} (${d.code})', style: const TextStyle(fontSize: 12)),
                             );
                           }),
                           const DropdownMenuItem<String>(
@@ -2053,7 +2076,9 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
               const SizedBox(width: 8),
               TextButton(
                 onPressed: () {
-                  setState(() => _selectedModules.clear());
+                  setState(() {
+                    _selectedModules = ['TASKS'];
+                  });
                 },
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -2672,7 +2697,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                   columns: const [
                     DataColumn(label: Text('Employee ID', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                     DataColumn(label: Text('Full Name', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
-                    DataColumn(label: Text('Department', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
+                    DataColumn(label: Text('Official Department', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                     DataColumn(label: Text('Designation', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                     DataColumn(label: Text('Work Email', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                     DataColumn(label: Text('Assigned Modules', style: TextStyle(color: Color(0xFFF26522), fontWeight: FontWeight.bold, fontSize: 12))),

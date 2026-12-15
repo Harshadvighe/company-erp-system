@@ -537,9 +537,22 @@ export class HrService {
       ? new Date(dto.dateOfBirth)
       : null;
 
-    const serializedModules = dto.assignedModules
-      ? (typeof dto.assignedModules === 'string' ? dto.assignedModules : JSON.stringify(dto.assignedModules))
-      : null;
+    const ensureTasksModule = (raw?: any): string => {
+      let list: string[] = [];
+      if (Array.isArray(raw)) {
+        list = raw.map((m) => String(m).trim()).filter(Boolean);
+      } else if (typeof raw === 'string' && raw.trim().length > 0) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) list = parsed.map((m) => String(m).trim()).filter(Boolean);
+        } catch {
+          list = raw.split(',').map((m) => m.trim()).filter(Boolean);
+        }
+      }
+      if (!list.includes('TASKS')) list.push('TASKS');
+      return JSON.stringify(list);
+    };
+    const serializedModules = ensureTasksModule(dto.assignedModules);
 
     const employeeCode = await this.sequenceService.nextEmployeeCode();
 
@@ -594,20 +607,20 @@ export class HrService {
     // Resolve departmentId to ensure it is a valid UUID that exists in DB
     let validDepartmentId: string | null = null;
     if (dto.departmentId && dto.departmentId.trim().length > 0) {
-      try {
-        const dept = await this.prisma.department.findFirst({
-          where: {
-            OR: [
-              { id: dto.departmentId.trim() },
-              { code: dto.departmentId.trim() },
-              { name: { equals: dto.departmentId.trim(), mode: 'insensitive' } },
-            ],
-          },
-        });
-        validDepartmentId = dept?.id || null;
-      } catch (_) {
-        validDepartmentId = null;
+      const rawDept = dto.departmentId.trim();
+      const dept = await this.prisma.department.findFirst({
+        where: {
+          OR: [
+            { id: rawDept },
+            { code: { equals: rawDept, mode: 'insensitive' } },
+            { name: { equals: rawDept, mode: 'insensitive' } },
+          ],
+        },
+      });
+      if (!dept) {
+        throw new BadRequestException(`Department '${rawDept}' does not exist.`);
       }
+      validDepartmentId = dept.id;
     }
 
     // User account & password provisioning are restricted to the Admin module
@@ -939,20 +952,20 @@ export class HrService {
     let validDepartmentId: string | null | undefined = undefined;
     if (dto.departmentId !== undefined) {
       if (dto.departmentId && dto.departmentId.trim().length > 0) {
-        try {
-          const dept = await this.prisma.department.findFirst({
-            where: {
-              OR: [
-                { id: dto.departmentId.trim() },
-                { code: dto.departmentId.trim() },
-                { name: { equals: dto.departmentId.trim(), mode: 'insensitive' } },
-              ],
-            },
-          });
-          validDepartmentId = dept?.id || null;
-        } catch (_) {
-          validDepartmentId = null;
+        const rawDept = dto.departmentId.trim();
+        const dept = await this.prisma.department.findFirst({
+          where: {
+            OR: [
+              { id: rawDept },
+              { code: { equals: rawDept, mode: 'insensitive' } },
+              { name: { equals: rawDept, mode: 'insensitive' } },
+            ],
+          },
+        });
+        if (!dept) {
+          throw new BadRequestException(`Department '${rawDept}' does not exist.`);
         }
+        validDepartmentId = dept.id;
       } else {
         validDepartmentId = null;
       }
@@ -971,7 +984,22 @@ export class HrService {
       : undefined;
 
     let serializedModules = dto.assignedModules !== undefined
-      ? (dto.assignedModules ? (typeof dto.assignedModules === 'string' ? dto.assignedModules : JSON.stringify(dto.assignedModules)) : null)
+      ? (() => {
+          let list: string[] = [];
+          const raw = dto.assignedModules;
+          if (Array.isArray(raw)) {
+            list = raw.map((m) => String(m).trim()).filter(Boolean);
+          } else if (typeof raw === 'string' && raw.trim().length > 0) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) list = parsed.map((m) => String(m).trim()).filter(Boolean);
+            } catch {
+              list = raw.split(',').map((m) => m.trim()).filter(Boolean);
+            }
+          }
+          if (!list.includes('TASKS')) list.push('TASKS');
+          return JSON.stringify(list);
+        })()
       : undefined;
 
     let updatedUserId = existing.userId;
@@ -1070,6 +1098,16 @@ export class HrService {
         },
       },
     });
+
+    // Keep linked Staff record in sync with department updates from HR
+    if (validDepartmentId) {
+      const staffOr: any[] = [{ email: updated.email }, { employeeId: updated.employeeCode }];
+      if (updatedUserId) staffOr.push({ userId: updatedUserId });
+      await this.prisma.staff.updateMany({
+        where: { OR: staffOr },
+        data: { departmentId: validDepartmentId },
+      });
+    }
 
     if (!updated.assignedModules && updated.user?.assignedModules) {
       return {
@@ -1640,12 +1678,22 @@ export class HrService {
       ],
     });
 
-    const totalUsers = users.length;
-    const lockedCount = users.filter((u) => u.isIdleLocked || (u.idleLogoutCount ?? 0) >= 10).length;
-    const atRiskCount = users.filter((u) => (u.idleLogoutCount ?? 0) >= 5 && !u.isIdleLocked).length;
+    const nonAdminUsers = users.filter((u) => {
+      const uname = (u.username || '').trim().toLowerCase();
+      if (uname === 'saarkadmin' || uname === 'admin') return false;
+      const roleTokens = (u.userRoles || []).flatMap((ur) => [
+        (ur.role?.name || '').trim().toUpperCase(),
+        (ur.role?.code || '').trim().toUpperCase(),
+      ]);
+      return !roleTokens.some((r) => ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(r));
+    });
+
+    const totalUsers = nonAdminUsers.length;
+    const lockedCount = nonAdminUsers.filter((u) => u.isIdleLocked || (u.idleLogoutCount ?? 0) >= 10).length;
+    const atRiskCount = nonAdminUsers.filter((u) => (u.idleLogoutCount ?? 0) >= 5 && !u.isIdleLocked).length;
 
     return {
-      users,
+      users: nonAdminUsers,
       stats: {
         totalUsers,
         lockedCount,

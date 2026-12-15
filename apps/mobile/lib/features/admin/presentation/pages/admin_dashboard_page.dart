@@ -152,6 +152,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
   Future<void> _refreshRequests() async {
     try {
       final repo = ref.read(adminRepositoryProvider);
+      final depts = await repo.getDepartments();
       final reqs = await repo.getEmployeeRequests(
         departmentId: _selectedDeptId,
         status: _selectedStatus,
@@ -162,6 +163,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
       );
       if (mounted) {
         setState(() {
+          _departments = depts;
           _requests = reqs;
           _users = users;
         });
@@ -583,16 +585,143 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
     );
   }
 
+  String? _resolveDepartmentSelection(String? deptId, String? deptName) {
+    if (deptId != null && _departments.any((d) => d.id == deptId)) {
+      return deptId;
+    }
+    if (deptName != null && deptName.trim().isNotEmpty) {
+      final byName = _departments.where(
+        (d) => d.name.toLowerCase() == deptName.trim().toLowerCase(),
+      );
+      if (byName.isNotEmpty) return byName.first.id;
+    }
+    return _departments.isNotEmpty ? _departments.first.id : null;
+  }
+
+  Future<void> _showAdminAddDepartmentDialog(
+    StateSetter parentSetState,
+    ValueChanged<String> onSelected,
+  ) async {
+    final nameCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    bool userEditedCode = false;
+    bool isSaving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDlgState) {
+            return AlertDialog(
+              backgroundColor: AppTheme.darkSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: const BorderSide(color: AppTheme.darkBorder),
+              ),
+              title: const Row(
+                children: [
+                  Icon(Icons.domain_add, color: AppTheme.primary, size: 20),
+                  AppSpacing.gapW8,
+                  Text(
+                    'Add Official Department',
+                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Department Name *', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    AppSpacing.gapH6,
+                    TextField(
+                      controller: nameCtrl,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      decoration: InputDecoration(
+                        hintText: 'e.g. Research & Development',
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
+                        filled: true,
+                        fillColor: AppTheme.darkBackground,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: const BorderSide(color: AppTheme.darkBorder)),
+                      ),
+                      onChanged: (val) {
+                        if (!userEditedCode) {
+                          final autoCode = val.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '_');
+                          setDlgState(() {
+                            codeCtrl.text = autoCode.length > 10 ? autoCode.substring(0, 10) : autoCode;
+                          });
+                        }
+                      },
+                    ),
+                    AppSpacing.gapH12,
+                    const Text('Department Code *', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    AppSpacing.gapH6,
+                    TextField(
+                      controller: codeCtrl,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      decoration: InputDecoration(
+                        hintText: 'e.g. RND',
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
+                        filled: true,
+                        fillColor: AppTheme.darkBackground,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: const BorderSide(color: AppTheme.darkBorder)),
+                      ),
+                      onChanged: (_) => userEditedCode = true,
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
+                  child: const Text('Cancel', style: TextStyle(color: AppTypography.darkTextSecondary)),
+                ),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final name = nameCtrl.text.trim();
+                          final code = codeCtrl.text.trim();
+                          if (name.isEmpty) return;
+                          setDlgState(() => isSaving = true);
+                          try {
+                            final repo = ref.read(adminRepositoryProvider);
+                            final created = await repo.createDepartment(name: name, code: code);
+                            final refreshed = await repo.getDepartments();
+                            if (mounted) {
+                              setState(() {
+                                _departments = refreshed.isNotEmpty ? refreshed : [..._departments, created];
+                              });
+                              parentSetState(() => onSelected(created.id));
+                              Navigator.pop(dialogCtx);
+                            }
+                          } catch (err) {
+                            setDlgState(() => isSaving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Could not add department: $err'), backgroundColor: AppTheme.error),
+                              );
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: Colors.white),
+                  child: Text(isSaving ? 'Adding...' : 'Add Department'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   // -------------------------------------------------------------
   // REVIEW & PROVISION USER DIALOG
   // -------------------------------------------------------------
   void _showProvisioningDialog(Employee employee) {
-    String? initialDeptId = employee.departmentId;
-    if (initialDeptId == null || !_departments.any((d) => d.id == initialDeptId)) {
-      if (_departments.isNotEmpty) {
-        initialDeptId = _departments.first.id;
-      }
-    }
+    final initialDeptId = _resolveDepartmentSelection(employee.departmentId, employee.departmentName);
 
     String suggestedUsername = employee.email.split('@').first.toLowerCase().replaceAll(RegExp(r'[^a-z0-9.]'), '');
     if (suggestedUsername.isEmpty) {
@@ -668,33 +797,58 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                         style: TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: AppTypography.bold, letterSpacing: 0.5),
                       ),
                       AppSpacing.gapH6,
-                      Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.darkBackground,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: AppTheme.darkBorder),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _departments.any((d) => d.id == selectedDeptId) ? selectedDeptId : null,
-                            dropdownColor: AppTheme.darkSurface,
-                            hint: const Text('Select Department', style: TextStyle(color: AppTypography.darkTextMuted, fontSize: 12)),
-                            icon: const Icon(Icons.arrow_drop_down, color: AppTypography.darkTextSecondary),
-                            isExpanded: true,
-                            style: const TextStyle(color: AppTypography.darkTextPrimary, fontSize: 13),
-                            items: _departments.map((d) {
-                              return DropdownMenuItem<String>(
-                                value: d.id,
-                                child: Text('${d.name} (${d.code})'),
-                              );
-                            }).toList(),
-                            onChanged: (v) {
-                              if (v != null) setDialogState(() => selectedDeptId = v);
-                            },
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: 38,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: AppTheme.darkBackground,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: AppTheme.darkBorder),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: _departments.any((d) => d.id == selectedDeptId) ? selectedDeptId : null,
+                                  dropdownColor: AppTheme.darkSurface,
+                                  hint: const Text('Select Official Department', style: TextStyle(color: AppTypography.darkTextMuted, fontSize: 12)),
+                                  icon: const Icon(Icons.arrow_drop_down, color: AppTypography.darkTextSecondary),
+                                  isExpanded: true,
+                                  style: const TextStyle(color: AppTypography.darkTextPrimary, fontSize: 13),
+                                  items: _departments.map((d) {
+                                    return DropdownMenuItem<String>(
+                                      value: d.id,
+                                      child: Text('${d.name} (${d.code})'),
+                                    );
+                                  }).toList(),
+                                  onChanged: (v) {
+                                    if (v != null) setDialogState(() => selectedDeptId = v);
+                                  },
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          AppSpacing.gapW8,
+                          Tooltip(
+                            message: 'Add Official Department',
+                            child: InkWell(
+                              onTap: () => _showAdminAddDepartmentDialog(setDialogState, (id) => selectedDeptId = id),
+                              borderRadius: BorderRadius.circular(4),
+                              child: Container(
+                                height: 38,
+                                width: 38,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: AppTheme.primary.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: AppTheme.primary.withValues(alpha: 0.4)),
+                                ),
+                                child: const Icon(Icons.add, color: AppTheme.primary, size: 18),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       AppSpacing.gapH16,
                       const Text(
@@ -924,7 +1078,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
   }
 
 
-  List<ErpModuleDefinition> _adminModuleOptions = List.from(ErpModulesRegistry.defaultModules);
+  final List<ErpModuleDefinition> _adminModuleOptions = List.from(ErpModulesRegistry.defaultModules);
 
   void _showEditEmployeeDialog(Employee employee) {
     // Dynamically ensure all modules and models are present in options
@@ -941,7 +1095,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
     final desigCtrl = TextEditingController(text: employee.designation);
     final usernameCtrl = TextEditingController(text: employee.username ?? employee.email.split('@').first.toLowerCase());
 
-    String selectedDeptId = employee.departmentId ?? (_departments.isNotEmpty ? _departments.first.id : '');
+    String selectedDeptId = _resolveDepartmentSelection(employee.departmentId, employee.departmentName) ?? '';
     String selectedStatus = employee.status;
     List<String> selectedModules = List<String>.from(employee.assignedModules.isNotEmpty
         ? employee.assignedModules
@@ -952,12 +1106,15 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
             );
             final code = (dept.code.isNotEmpty ? dept.code : dept.name).toUpperCase();
             if (code.contains('PROD')) return ['PRODUCTION', 'TASKS'];
-            if (code.contains('HR')) return ['HR', 'ATTENDANCE'];
-            if (code.contains('IT') || code.contains('ADMIN')) return ['ADMINISTRATION'];
-            if (code.contains('ACC') || code.contains('FIN')) return ['ACCOUNTS'];
-            if (code.contains('SALES') || code.contains('MKT')) return ['SALES_MARKETING'];
-            return <String>[];
+            if (code.contains('HR')) return ['HR', 'ATTENDANCE', 'TASKS'];
+            if (code.contains('IT') || code.contains('ADMIN')) return ['ADMINISTRATION', 'TASKS'];
+            if (code.contains('ACC') || code.contains('FIN')) return ['ACCOUNTS', 'TASKS'];
+            if (code.contains('SALES') || code.contains('MKT')) return ['SALES_MARKETING', 'TASKS'];
+            return <String>['TASKS'];
           }());
+    if (!selectedModules.contains('TASKS')) {
+      selectedModules.add('TASKS');
+    }
     String? selectedRoleId = _roles.isNotEmpty ? _roles.first.id : null;
     bool isSubmitting = false;
 
@@ -1081,33 +1238,58 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                               children: [
                                 const Text('Official Department:', style: TextStyle(color: AppTypography.darkTextSecondary, fontSize: 11)),
                                 AppSpacing.gapH4,
-                                Container(
-                                  height: 38,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.darkBackground,
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: AppTheme.darkBorder),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: _departments.any((d) => d.id == selectedDeptId) ? selectedDeptId : null,
-                                      dropdownColor: AppTheme.darkSurface,
-                                      hint: const Text('Select Department', style: TextStyle(color: AppTypography.darkTextMuted, fontSize: 12)),
-                                      icon: const Icon(Icons.arrow_drop_down, color: AppTypography.darkTextSecondary),
-                                      isExpanded: true,
-                                      style: const TextStyle(color: AppTypography.darkTextPrimary, fontSize: 12),
-                                      items: _departments.map((d) {
-                                        return DropdownMenuItem<String>(
-                                          value: d.id,
-                                          child: Text('${d.name} (${d.code})', overflow: TextOverflow.ellipsis),
-                                        );
-                                      }).toList(),
-                                      onChanged: (v) {
-                                        if (v != null) setDialogState(() => selectedDeptId = v);
-                                      },
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Container(
+                                        height: 38,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.darkBackground,
+                                          borderRadius: BorderRadius.circular(4),
+                                          border: Border.all(color: AppTheme.darkBorder),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: DropdownButton<String>(
+                                            value: _departments.any((d) => d.id == selectedDeptId) ? selectedDeptId : null,
+                                            dropdownColor: AppTheme.darkSurface,
+                                            hint: const Text('Select Official Department', style: TextStyle(color: AppTypography.darkTextMuted, fontSize: 12)),
+                                            icon: const Icon(Icons.arrow_drop_down, color: AppTypography.darkTextSecondary),
+                                            isExpanded: true,
+                                            style: const TextStyle(color: AppTypography.darkTextPrimary, fontSize: 12),
+                                            items: _departments.map((d) {
+                                              return DropdownMenuItem<String>(
+                                                value: d.id,
+                                                child: Text('${d.name} (${d.code})', overflow: TextOverflow.ellipsis),
+                                              );
+                                            }).toList(),
+                                            onChanged: (v) {
+                                              if (v != null) setDialogState(() => selectedDeptId = v);
+                                            },
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    AppSpacing.gapW6,
+                                    Tooltip(
+                                      message: 'Add Official Department',
+                                      child: InkWell(
+                                        onTap: () => _showAdminAddDepartmentDialog(setDialogState, (id) => selectedDeptId = id),
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: Container(
+                                          height: 38,
+                                          width: 34,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: AppTheme.primary.withValues(alpha: 0.15),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: AppTheme.primary.withValues(alpha: 0.4)),
+                                          ),
+                                          child: const Icon(Icons.add, color: AppTheme.primary, size: 16),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -1243,7 +1425,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                           TextButton(
                             onPressed: () {
                               setDialogState(() {
-                                selectedModules = ['SALES_MARKETING'];
+                                selectedModules = ['SALES_MARKETING', 'TASKS'];
                               });
                             },
                             child: const Text('Reset', style: TextStyle(color: AppTypography.darkTextMuted, fontSize: 11)),

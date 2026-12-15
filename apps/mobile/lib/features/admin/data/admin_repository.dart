@@ -58,7 +58,12 @@ class AdminUserItem {
     final emp = json['employee'] is Map ? json['employee'] as Map<String, dynamic> : null;
     final employeeId = emp?['id']?.toString();
     final employeeCode = emp?['employeeCode']?.toString();
-    final deptId = json['departmentId']?.toString() ?? json['department']?['id']?.toString() ?? emp?['departmentId']?.toString();
+    final deptId = json['departmentId']?.toString() ??
+        json['department']?['id']?.toString() ??
+        emp?['departmentId']?.toString() ??
+        emp?['department']?['id']?.toString();
+    final deptName = json['department']?['name']?.toString() ??
+        emp?['department']?['name']?.toString();
 
     List<String> modules = [];
     final rawModules = json['assignedModules'] ?? emp?['assignedModules'];
@@ -79,7 +84,7 @@ class AdminUserItem {
       phone: json['phone'],
       designation: json['designation'],
       status: json['status'] ?? 'ACTIVE',
-      departmentName: json['department']?['name'],
+      departmentName: deptName,
       departmentId: deptId,
       employeeId: employeeId,
       employeeCode: employeeCode,
