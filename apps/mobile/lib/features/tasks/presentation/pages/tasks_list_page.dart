@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
+import 'package:saark_erp_mobile/core/notifications/notifications_provider.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
 import 'package:saark_erp_mobile/features/my_work/data/my_work_repository.dart';
 import 'package:saark_erp_mobile/features/tasks/data/tasks_repository.dart';
@@ -17,6 +18,8 @@ enum TaskScopeFilter { all, myTasks, assignedByMe, overdue }
 enum TaskSortBy { dueDate, priority, progress, newest }
 
 enum TaskDateFilter { all, today, next7Days, thisMonth, custom }
+
+enum _DragDropRole { assignee, blocker }
 
 class TasksListPage extends ConsumerStatefulWidget {
   final String? initialView;
@@ -43,6 +46,11 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
   bool _pendingOnly = false;
   bool _criticalOnly = false;
   bool _showAdvancedFilters = false;
+  bool _showDragAssignRoster = false;
+  _DragDropRole _dragDropRole = _DragDropRole.assignee;
+  final TextEditingController _rosterSearchController = TextEditingController();
+  String _rosterSearchQuery = '';
+  bool _isUpdatingDrop = false;
 
   bool _isNewTaskOpen = false;
   TaskItem? _editingDraftTask;
@@ -72,6 +80,10 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
       setState(
           () => _searchQuery = _searchController.text.trim().toLowerCase());
     });
+    _rosterSearchController.addListener(() {
+      setState(() =>
+          _rosterSearchQuery = _rosterSearchController.text.trim().toLowerCase());
+    });
   }
 
   @override
@@ -88,7 +100,488 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _rosterSearchController.dispose();
     super.dispose();
+  }
+
+  bool _canManageTask(TaskItem task, AuthUser? user) {
+    final isTaskAssigner = task.isTaskAssigner ||
+        task.assignedByStaffId == user?.staffId ||
+        task.createdByStaffId == user?.staffId;
+    return user?.isProjectManager == true ||
+        user?.isAdmin == true ||
+        (user?.permissions.contains('TASKS:EDIT') ?? false) ||
+        isTaskAssigner ||
+        task.teamRole == 'LEADER' ||
+        task.assignmentScope == 'DEPARTMENT';
+  }
+
+  Future<void> _handleUserDropOnTask(
+    TaskItem task,
+    Map<String, dynamic> staff,
+  ) async {
+    if (_isUpdatingDrop) return;
+    final staffId = staff['id']?.toString() ?? '';
+    final staffName = (staff['fullName'] ?? 'User').toString();
+    if (staffId.isEmpty) return;
+
+    setState(() => _isUpdatingDrop = true);
+    try {
+      final repo = ref.read(tasksRepositoryProvider);
+      final isBlockerMode = _dragDropRole == _DragDropRole.blocker;
+      await repo.updateTask(
+        task.id,
+        isBlockerMode
+            ? {'addBlockerStaffId': staffId}
+            : {'assigneeStaffId': staffId},
+      );
+      ref.invalidate(allTasksProvider(null));
+      ref.invalidate(myTasksProvider);
+      ref.invalidate(taskStatsProvider);
+      ref.read(notificationsProvider.notifier).fetchNotifications(silent: true);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: isBlockerMode ? AppTheme.warning : AppTheme.success,
+            content: Text(
+              isBlockerMode
+                  ? 'Marked $staffName as Blocker on ${task.taskNumber} & sent notification.'
+                  : 'Assigned $staffName to ${task.taskNumber} & sent notification.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppTheme.error,
+            content: Text('Failed to update ${task.taskNumber}: $e'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUpdatingDrop = false);
+    }
+  }
+
+  Widget _wrapTaskDragTarget({
+    required TaskItem task,
+    required bool canManage,
+    required Widget child,
+    EdgeInsetsGeometry margin = EdgeInsets.zero,
+  }) {
+    if (!canManage) return child;
+    final isBlocker = _dragDropRole == _DragDropRole.blocker;
+    final accent = isBlocker ? AppTheme.error : AppTheme.primary;
+
+    return DragTarget<Map<String, dynamic>>(
+      onWillAcceptWithDetails: (details) =>
+          (details.data['id']?.toString().isNotEmpty ?? false),
+      onAcceptWithDetails: (details) => _handleUserDropOnTask(task, details.data),
+      builder: (context, candidateData, rejectedData) {
+        final hovering = candidateData.isNotEmpty;
+        if (!hovering) return child;
+        final draggedName =
+            (candidateData.first?['fullName'] ?? 'User').toString();
+        return Stack(
+          children: [
+            DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: accent, width: 2),
+                color: accent.withValues(alpha: 0.08),
+              ),
+              child: child,
+            ),
+            Positioned(
+              right: 12,
+              top: 8,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  margin: margin,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    isBlocker
+                        ? 'Drop Blocker: $draggedName'
+                        : 'Drop to Assign: $draggedName',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildBlockerBadgeRow(TaskItem task, {bool compact = false}) {
+    final hasBlockers = task.blockers.isNotEmpty;
+    final hasReason = task.dependenciesBlockers?.trim().isNotEmpty == true;
+    if (!hasBlockers && !hasReason) return const SizedBox.shrink();
+
+    final blockerNames = task.blockers
+        .map((b) => (b['fullName'] ?? '').toString())
+        .where((n) => n.isNotEmpty)
+        .join(', ');
+
+    return Padding(
+      padding: EdgeInsets.only(top: compact ? 4 : 8),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 7 : 9,
+          vertical: compact ? 3 : 5,
+        ),
+        decoration: BoxDecoration(
+          color: AppTheme.error.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: AppTheme.error.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.shieldAlert,
+              size: compact ? 12 : 13.5,
+              color: const Color(0xFFFCA5A5),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                [
+                  if (blockerNames.isNotEmpty) 'Blocker: $blockerNames',
+                  if (hasReason) task.dependenciesBlockers!.trim(),
+                ].join(' • '),
+                maxLines: compact ? 1 : 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: compact ? 11 : 12,
+                  color: const Color(0xFFFCA5A5),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDragDropRosterBar() {
+    final staffAsync = ref.watch(assignableStaffProvider);
+    final isBlockerMode = _dragDropRole == _DragDropRole.blocker;
+    final accent = isBlockerMode ? AppTheme.error : AppTheme.primary;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _bgCard,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isBlockerMode ? LucideIcons.shieldAlert : LucideIcons.userPlus,
+                    size: 16,
+                    color: accent,
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'Drag & Drop User Roster',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: _inkPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: AppTheme.darkCard,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildRosterModeButton(
+                      label: 'Assign Task',
+                      icon: LucideIcons.userCheck,
+                      selected: !isBlockerMode,
+                      color: AppTheme.primary,
+                      onTap: () =>
+                          setState(() => _dragDropRole = _DragDropRole.assignee),
+                    ),
+                    _buildRosterModeButton(
+                      label: 'Mark as Blocker',
+                      icon: LucideIcons.shieldAlert,
+                      selected: isBlockerMode,
+                      color: AppTheme.error,
+                      onTap: () =>
+                          setState(() => _dragDropRole = _DragDropRole.blocker),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 190,
+                height: 32,
+                child: TextField(
+                  controller: _rosterSearchController,
+                  style: const TextStyle(fontSize: 12.5, color: _inkPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'Filter employees...',
+                    hintStyle: const TextStyle(fontSize: 12, color: _inkMuted),
+                    prefixIcon:
+                        const Icon(LucideIcons.search, size: 13, color: _inkMuted),
+                    isDense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    filled: true,
+                    fillColor: AppTheme.darkCard,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(7),
+                      borderSide: const BorderSide(color: _border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(7),
+                      borderSide: const BorderSide(color: _border),
+                    ),
+                  ),
+                ),
+              ),
+              Text(
+                isBlockerMode
+                    ? 'Drag a user onto any task to mark them as Blocker & notify'
+                    : 'Drag a user onto any task to assign & notify',
+                style: const TextStyle(fontSize: 11.5, color: _inkSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          staffAsync.when(
+            loading: () => const SizedBox(
+              height: 40,
+              child: Center(
+                child: LinearProgressIndicator(
+                  minHeight: 2,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ),
+            error: (err, _) => Text(
+              'Unable to load verified users: $err',
+              style: const TextStyle(fontSize: 12, color: AppTheme.error),
+            ),
+            data: (staffList) {
+              final filtered = staffList.where((s) {
+                if (_rosterSearchQuery.isEmpty) return true;
+                final fullName = (s['fullName'] ?? '').toString().toLowerCase();
+                final uname = (s['username'] ?? '').toString().toLowerCase();
+                final dept = (s['department'] is Map ? s['department']['name'] : '')
+                    .toString()
+                    .toLowerCase();
+                return fullName.contains(_rosterSearchQuery) ||
+                    uname.contains(_rosterSearchQuery) ||
+                    dept.contains(_rosterSearchQuery);
+              }).toList();
+
+              if (filtered.isEmpty) {
+                return const Text(
+                  'No verified company users match your filter.',
+                  style: TextStyle(fontSize: 12, color: _inkMuted),
+                );
+              }
+
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: filtered.map((staff) {
+                    final fullName = (staff['fullName'] ?? 'User').toString();
+                    final dept = (staff['department'] is Map
+                            ? staff['department']['name']
+                            : null)
+                        ?.toString();
+                    final uname = (staff['username'] ?? '').toString();
+                    final subtitle = dept?.isNotEmpty == true
+                        ? dept!
+                        : (uname.isNotEmpty ? '@$uname' : 'Verified');
+                    final initial =
+                        fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U';
+
+                    final chipBody = Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.darkCardElevated,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(LucideIcons.gripVertical,
+                              size: 13, color: _inkMuted),
+                          const SizedBox(width: 5),
+                          CircleAvatar(
+                            radius: 11,
+                            backgroundColor: accent.withValues(alpha: 0.2),
+                            child: Text(
+                              initial,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                fullName,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _inkPrimary,
+                                ),
+                              ),
+                              Text(
+                                subtitle,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: _inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+
+                    return Draggable<Map<String, dynamic>>(
+                      data: staff,
+                      feedback: Material(
+                        color: Colors.transparent,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isBlockerMode
+                                    ? LucideIcons.shieldAlert
+                                    : LucideIcons.userCheck,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isBlockerMode
+                                    ? 'Blocker: $fullName'
+                                    : 'Assign: $fullName',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      childWhenDragging: Opacity(opacity: 0.4, child: chipBody),
+                      child: chipBody,
+                    );
+                  }).toList(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRosterModeButton({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? color.withValues(alpha: 0.16) : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: selected ? Border.all(color: color.withValues(alpha: 0.5)) : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: selected ? color : _inkSecondary),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? color : _inkSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _openNewTaskForm({TaskItem? draft}) {
@@ -344,6 +837,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                   children: [
                     _buildKpiMetricsBar(stats),
                     _buildFilterAndSearchBar(allTasks, filteredTasks.length),
+                    if (_showDragAssignRoster) _buildDragDropRosterBar(),
                     Expanded(
                       child: _viewMode == TaskViewMode.table
                           ? _buildTableView(filteredTasks, user)
@@ -758,6 +1252,16 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
           _pendingOnly = false;
           _selectedStatus = v;
         }),
+      ),
+      InkWell(
+        onTap: () =>
+            setState(() => _showDragAssignRoster = !_showDragAssignRoster),
+        borderRadius: BorderRadius.circular(8),
+        child: _filterPillContainer(
+          label: 'Drag Assign / Blocker',
+          icon: LucideIcons.gripVertical,
+          highlighted: _showDragAssignRoster,
+        ),
       ),
       InkWell(
         onTap: () =>
@@ -1194,81 +1698,86 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
   Widget _buildTableRow(TaskItem task, AuthUser? user, {required bool isLast}) {
     final isOverdue = _isTaskOverdue(task);
     final priorityColor = _getPriorityColor(task.priority);
+    final canManage = _canManageTask(task, user);
 
-    return InkWell(
-      onTap: () => task.status == 'DRAFT'
-          ? _openNewTaskForm(draft: task)
-          : context.go('/tasks/${task.id}'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          border:
-              isLast ? null : const Border(bottom: BorderSide(color: _border)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Task ID
-            SizedBox(
-              width: 118,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(
-                        color: AppTheme.primary.withValues(alpha: 0.35)),
-                  ),
-                  child: Text(
-                    task.taskNumber,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.primaryDark,
+    return _wrapTaskDragTarget(
+      task: task,
+      canManage: canManage,
+      child: InkWell(
+        onTap: () => task.status == 'DRAFT'
+            ? _openNewTaskForm(draft: task)
+            : context.go('/tasks/${task.id}'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            border:
+                isLast ? null : const Border(bottom: BorderSide(color: _border)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Task ID
+              SizedBox(
+                width: 118,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
+                          color: AppTheme.primary.withValues(alpha: 0.35)),
                     ),
-                  ),
-                ),
-              ),
-            ),
-            // Task Title + Category
-            SizedBox(
-              width: 260,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Text(
+                      task.taskNumber,
                       style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: _inkPrimary),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primaryDark,
+                      ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        if (task.taskCategory != null &&
-                            task.taskCategory!.isNotEmpty)
-                          task.taskCategory!,
-                        if (task.machineOrPanelRef != null &&
-                            task.machineOrPanelRef!.isNotEmpty)
-                          task.machineOrPanelRef!,
-                        if (task.projectName != null) task.projectName!,
-                      ].take(2).join(' • '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, color: _inkMuted),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              // Task Title + Category + Blockers
+              SizedBox(
+                width: 260,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: _inkPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          if (task.taskCategory != null &&
+                              task.taskCategory!.isNotEmpty)
+                            task.taskCategory!,
+                          if (task.machineOrPanelRef != null &&
+                              task.machineOrPanelRef!.isNotEmpty)
+                            task.machineOrPanelRef!,
+                          if (task.projectName != null) task.projectName!,
+                        ].take(2).join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, color: _inkMuted),
+                      ),
+                      _buildBlockerBadgeRow(task, compact: true),
+                    ],
+                  ),
+                ),
+              ),
             // Assigned To
             SizedBox(
               width: 170,
@@ -1434,6 +1943,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -1459,16 +1969,12 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
     final canWorkTask = isAssignee ||
         (task.assignmentScope == 'TEAM' && task.assigneeStaffId == null) ||
         task.assignmentScope == 'DEPARTMENT';
-    final isTaskAssigner = task.isTaskAssigner ||
-        task.assignedByStaffId == user?.staffId ||
-        task.createdByStaffId == user?.staffId;
-    final canManage = user?.isProjectManager == true ||
-        user?.isAdmin == true ||
-        isTaskAssigner ||
-        task.teamRole == 'LEADER' ||
-        task.assignmentScope == 'DEPARTMENT';
+    final canManage = _canManageTask(task, user);
 
-    return Card(
+    return _wrapTaskDragTarget(
+      task: task,
+      canManage: canManage,
+      child: Card(
       color: _bgCard,
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
@@ -1686,6 +2192,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     ),
                 ],
               ),
+              _buildBlockerBadgeRow(task),
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (_, cardConstraints) {
@@ -1845,6 +2352,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -2006,8 +2514,12 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
   Widget _buildKanbanCard(TaskItem task, AuthUser? user) {
     final isOverdue = _isTaskOverdue(task);
     final priorityColor = _getPriorityColor(task.priority);
+    final canManage = _canManageTask(task, user);
 
-    return Card(
+    return _wrapTaskDragTarget(
+      task: task,
+      canManage: canManage,
+      child: Card(
       color: AppTheme.darkCard,
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
@@ -2150,10 +2662,12 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     ),
                 ],
               ),
+              _buildBlockerBadgeRow(task, compact: true),
             ],
           ),
         ),
       ),
+    ),
     );
   }
 

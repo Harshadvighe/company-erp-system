@@ -57,6 +57,7 @@ export class TasksService implements OnModuleInit {
       `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "department_name" TEXT`,
       `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "owner_staff_id" TEXT`,
       `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "supporting_member_ids_json" TEXT`,
+      `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "blocker_member_ids_json" TEXT`,
       `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "start_date" TIMESTAMP(3)`,
       `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "expected_completion_date" TIMESTAMP(3)`,
       `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "customer_or_project_name" TEXT`,
@@ -102,7 +103,10 @@ export class TasksService implements OnModuleInit {
   private async hydrateTasks(tasks: any[]): Promise<any[]> {
     const memberIds = new Set<string>();
     for (const t of tasks) {
-      for (const id of this.parseJsonArray(t.supportingMemberIdsJson)) {
+      for (const id of [
+        ...this.parseJsonArray(t.supportingMemberIdsJson),
+        ...this.parseJsonArray(t.blockerMemberIdsJson),
+      ]) {
         if (typeof id === "string" && id.trim()) memberIds.add(id.trim());
       }
     }
@@ -124,10 +128,17 @@ export class TasksService implements OnModuleInit {
       const supportingMemberIds = this.parseJsonArray(
         t.supportingMemberIdsJson,
       ).filter((v) => typeof v === "string");
+      const blockerStaffIds = this.parseJsonArray(
+        t.blockerMemberIdsJson,
+      ).filter((v) => typeof v === "string");
       return {
         ...t,
         supportingMemberIds,
         supportingMembers: supportingMemberIds
+          .map((id) => staffLookup.get(id))
+          .filter(Boolean),
+        blockerStaffIds,
+        blockers: blockerStaffIds
           .map((id) => staffLookup.get(id))
           .filter(Boolean),
         checklist: this.parseJsonArray(t.checklistJson),
@@ -773,6 +784,7 @@ export class TasksService implements OnModuleInit {
       );
     }
     const supportingIds = this.parseJsonArray(task.supportingMemberIdsJson);
+    const blockerIds = this.parseJsonArray((task as any).blockerMemberIdsJson);
     const hasTaskAccess =
       hasViewPermission ||
       Boolean(
@@ -782,6 +794,7 @@ export class TasksService implements OnModuleInit {
           task.createdByStaffId === actorStaffId ||
           task.ownerStaffId === actorStaffId ||
           supportingIds.includes(actorStaffId) ||
+          blockerIds.includes(actorStaffId) ||
           task.team?.leaderStaffId === actorStaffId ||
           task.department?.headStaffId === actorStaffId ||
           isTeamMember),
@@ -1178,6 +1191,19 @@ export class TasksService implements OnModuleInit {
       await this.assertVerifiedSystemStaff(supId, "Supporting Team Member");
     }
 
+    const blockerStaffIds: string[] = Array.isArray(dto.blockerStaffIds)
+      ? [
+          ...new Set<string>(
+            dto.blockerStaffIds
+              .map((v: any) => String(v).trim())
+              .filter(Boolean),
+          ),
+        ]
+      : [];
+    for (const blkId of blockerStaffIds) {
+      await this.assertVerifiedSystemStaff(blkId, "Task Blocker");
+    }
+
     const checklistItems = Array.isArray(dto.checklist)
       ? dto.checklist
           .filter(
@@ -1221,6 +1247,9 @@ export class TasksService implements OnModuleInit {
         ownerStaffId,
         supportingMemberIdsJson: supportingMemberIds.length
           ? JSON.stringify(supportingMemberIds)
+          : null,
+        blockerMemberIdsJson: blockerStaffIds.length
+          ? JSON.stringify(blockerStaffIds)
           : null,
         priority,
         status: initialStatus,
@@ -1346,11 +1375,24 @@ export class TasksService implements OnModuleInit {
           await this.notificationService.notify({
             userId: assigneeUserId,
             title: "New Task Assigned",
-            message: `${assignerLabel} assigned task ${task.taskNumber}: ${task.title}`,
+            message: `${assignerLabel} assigned task ${task.taskNumber}: ${task.title} (Role: Task Assignee)`,
             module: "TASK",
             entityId: task.id,
           });
         }
+      }
+
+      if (blockerStaffIds.length > 0) {
+        const blockerNote = task.dependenciesBlockers
+          ? ` — Blocker: ${task.dependenciesBlockers}`
+          : "";
+        await this.notifyStaffList({
+          staffIds: blockerStaffIds,
+          title: "Marked as Task Blocker",
+          message: `Task ${task.taskNumber}: ${task.title} — You are marked as Blocker by ${assignerLabel}${blockerNote}`,
+          taskId: task.id,
+          notifiedUserIds: new Set<string>(),
+        });
       }
 
       if (ownerStaffId) {
@@ -1695,6 +1737,35 @@ export class TasksService implements OnModuleInit {
       }
     }
 
+    const existingBlockerIds: string[] = this.parseJsonArray(
+      (existing as any).blockerMemberIdsJson,
+    ).filter((v) => typeof v === "string");
+    let finalBlockerIds: string[] | null = null;
+    if (Array.isArray(dto.blockerStaffIds)) {
+      finalBlockerIds = [
+        ...new Set<string>(
+          dto.blockerStaffIds.map((v: any) => String(v).trim()).filter(Boolean),
+        ),
+      ];
+    } else if (dto.addBlockerStaffId || dto.removeBlockerStaffId) {
+      const next = new Set<string>(existingBlockerIds);
+      if (dto.addBlockerStaffId) {
+        next.add(String(dto.addBlockerStaffId).trim());
+      }
+      if (dto.removeBlockerStaffId) {
+        next.delete(String(dto.removeBlockerStaffId).trim());
+      }
+      finalBlockerIds = [...next].filter(Boolean);
+    }
+    if (finalBlockerIds !== null) {
+      for (const blkId of finalBlockerIds) {
+        await this.assertVerifiedSystemStaff(blkId, "Task Blocker");
+      }
+      updateData.blockerMemberIdsJson = finalBlockerIds.length
+        ? JSON.stringify(finalBlockerIds)
+        : null;
+    }
+
     const updated = await this.prisma.task.update({
       where: { id },
       data: updateData,
@@ -1707,6 +1778,22 @@ export class TasksService implements OnModuleInit {
       },
     });
 
+    const addedBlockerIds = (finalBlockerIds ?? []).filter(
+      (blkId) => !existingBlockerIds.includes(blkId),
+    );
+    if (addedBlockerIds.length > 0 && actorStaffId) {
+      await this.prisma.taskActivity.create({
+        data: {
+          taskId: id,
+          staffId: actorStaffId,
+          action: "BLOCKER_ASSIGNED",
+          newValue: addedBlockerIds.join(", "),
+        },
+      });
+    }
+
+    const assignerLabel =
+      (updated as any).assigner?.fullName || actorEmail || "Manager";
     const isPublishingDraft =
       dto.publishDraft === true && existing.status === "DRAFT";
     const isReassigned =
@@ -1719,13 +1806,14 @@ export class TasksService implements OnModuleInit {
       updated.status !== "DRAFT" &&
       updated.assigneeStaffId
     ) {
-      const assignerLabel =
-        (updated as any).assigner?.fullName || actorEmail || "Manager";
       const notifiedUserIds = new Set<string>();
       await this.notifyStaffList({
         staffIds: [updated.assigneeStaffId],
-        title: isReassigned && !isPublishingDraft ? "Task Reassigned to You" : "New Task Assigned",
-        message: `${assignerLabel} assigned task ${updated.taskNumber}: ${updated.title}`,
+        title:
+          isReassigned && !isPublishingDraft
+            ? "Task Reassigned to You"
+            : "New Task Assigned",
+        message: `${assignerLabel} assigned task ${updated.taskNumber}: ${updated.title} (Role: Task Assignee)`,
         taskId: updated.id,
         notifiedUserIds,
       });
@@ -1741,6 +1829,22 @@ export class TasksService implements OnModuleInit {
       }
     }
 
+    const blockersToNotify = isPublishingDraft
+      ? (finalBlockerIds ?? existingBlockerIds)
+      : addedBlockerIds;
+    if (blockersToNotify.length > 0 && updated.status !== "DRAFT") {
+      const blockerNote = updated.dependenciesBlockers
+        ? ` — Blocker: ${updated.dependenciesBlockers}`
+        : "";
+      await this.notifyStaffList({
+        staffIds: blockersToNotify,
+        title: "Marked as Task Blocker",
+        message: `Task ${updated.taskNumber}: ${updated.title} — You are marked as Blocker by ${assignerLabel}${blockerNote}`,
+        taskId: updated.id,
+        notifiedUserIds: new Set<string>(),
+      });
+    }
+
     await this.auditService.log({
       userId: actorId,
       userEmail: actorEmail,
@@ -1751,7 +1855,8 @@ export class TasksService implements OnModuleInit {
       details: `Updated task ${updated.taskNumber}`,
     });
 
-    return updated;
+    const [hydrated] = await this.hydrateTasks([updated]);
+    return hydrated;
   }
 
   private async resolveStaffUserId(staffId?: string | null): Promise<string | null> {

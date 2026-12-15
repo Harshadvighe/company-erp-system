@@ -81,6 +81,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (messenger == null) return;
     final isTask =
         alert.module.toUpperCase() == 'TASK' && (alert.entityId?.isNotEmpty ?? false);
+    final isBlocker = alert.isBlockerAlert;
+    final accent = isBlocker ? AppTheme.error : AppTheme.primary;
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
@@ -89,13 +91,15 @@ class _AppShellState extends ConsumerState<AppShell> {
         duration: const Duration(seconds: 6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: AppTheme.primary),
+          side: BorderSide(color: accent),
         ),
         content: Row(
           children: [
-            const Icon(
-              Icons.notifications_active_rounded,
-              color: AppTheme.primary,
+            Icon(
+              isBlocker
+                  ? Icons.warning_amber_rounded
+                  : Icons.notifications_active_rounded,
+              color: accent,
               size: 20,
             ),
             const SizedBox(width: 10),
@@ -105,7 +109,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    alert.title,
+                    isTask ? '${alert.title} • ${alert.roleLabel}' : alert.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -132,7 +136,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         action: isTask
             ? SnackBarAction(
                 label: 'View Task',
-                textColor: AppTheme.primary,
+                textColor: accent,
                 onPressed: () {
                   ref.read(notificationsProvider.notifier).markAsRead(alert.id);
                   if (mounted) {

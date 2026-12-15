@@ -5,9 +5,52 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 import 'package:saark_erp_mobile/core/notifications/notifications_dialog.dart';
 import 'package:saark_erp_mobile/core/notifications/notifications_provider.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+import 'package:saark_erp_mobile/features/tasks/data/tasks_repository.dart';
+import 'package:saark_erp_mobile/features/tasks/presentation/pages/tasks_list_page.dart';
+
+class _DragDropFakeTasksRepository extends TasksRepository {
+  _DragDropFakeTasksRepository() : super(Dio());
+
+  final List<Map<String, dynamic>> updateCalls = <Map<String, dynamic>>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> getAssignableStaff() async {
+    return [
+      {
+        'id': 'staff-rahul',
+        'fullName': 'Rahul Patil',
+        'username': 'rahul.pm',
+        'department': {'name': 'Projects'},
+      },
+      {
+        'id': 'staff-sneha',
+        'fullName': 'Sneha More',
+        'username': 'sneha.eng',
+        'department': {'name': 'Engineering'},
+      },
+    ];
+  }
+
+  @override
+  Future<TaskItem> updateTask(String id, Map<String, dynamic> payload) async {
+    updateCalls.add({'id': id, ...payload});
+    return TaskItem(
+      id: id,
+      taskNumber: 'TSK-2026-010',
+      title: 'Panel Wiring Assembly',
+      priority: 'HIGH',
+      status: 'ASSIGNED',
+      estimatedHours: 4,
+      actualHours: 0,
+      progress: 0,
+      createdAt: DateTime.now(),
+    );
+  }
+}
 
 class _MockNotificationsAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> serverItems;
@@ -248,4 +291,167 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'NotificationsDialog clearly shows YOU ARE BLOCKER role + task title and navigates to task detail',
+    (tester) async {
+      final notifier = _FakeNotificationsNotifier([
+        AppNotificationItem(
+          id: 'notif-blk-1',
+          title: 'Marked as Task Blocker',
+          message:
+              'Task TSK-2026-305: VFD Panel Clearance — You are marked as Blocker by Saark Admin',
+          module: 'TASK',
+          entityId: 'task-305',
+          isRead: false,
+          createdAt: DateTime.now(),
+        ),
+      ]);
+
+      final router = GoRouter(
+        initialLocation: '/home',
+        routes: [
+          GoRoute(
+            path: '/home',
+            builder: (context, _) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => NotificationsDialog.show(context),
+                  child: const Text('Open Bell'),
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/tasks/:id',
+            builder: (context, state) => Scaffold(
+              body: Text('Blocker Task Detail: ${state.pathParameters['id']}'),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            notificationsProvider.overrideWith((_) => notifier),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.darkTheme,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Bell'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('YOU ARE BLOCKER'), findsOneWidget);
+      expect(find.text('Marked as Task Blocker'), findsOneWidget);
+      expect(find.textContaining('TSK-2026-305: VFD Panel Clearance'), findsOneWidget);
+
+      await tester.tap(find.text('Marked as Task Blocker'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Blocker Task Detail: task-305'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'TasksListPage Drag & Drop Roster assigns employee or marks Blocker on drop',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const adminUser = AuthUser(
+        id: 'user-admin',
+        username: 'Saarkadmin',
+        email: 'admin@saark.com',
+        fullName: 'Saark Admin',
+        designation: 'Managing Director',
+        staffId: 'staff-admin',
+        roles: ['ROLE_ADMIN'],
+        permissions: ['*'],
+      );
+
+      final fakeRepo = _DragDropFakeTasksRepository();
+      final sampleTask = TaskItem(
+        id: 'task-drag-1',
+        taskNumber: 'TSK-2026-010',
+        title: 'Panel Wiring Assembly',
+        priority: 'HIGH',
+        status: 'CREATED',
+        estimatedHours: 4,
+        actualHours: 0,
+        progress: 0,
+        createdAt: DateTime.now(),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentUserProvider.overrideWithValue(adminUser),
+            tasksRepositoryProvider.overrideWithValue(fakeRepo),
+            allTasksProvider.overrideWith((ref, _) async => [sampleTask]),
+            assignableStaffProvider
+                .overrideWith((ref) => fakeRepo.getAssignableStaff()),
+            notificationsProvider.overrideWith(
+              (_) => _FakeNotificationsNotifier(const []),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const TasksListPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Drag Assign / Blocker'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Drag & Drop User Roster'), findsOneWidget);
+      expect(find.text('Rahul Patil'), findsOneWidget);
+      expect(find.text('Sneha More'), findsOneWidget);
+
+      // Drag Rahul Patil onto Panel Wiring Assembly in Assign Task mode
+      await tester.drag(
+        find.text('Rahul Patil'),
+        tester.getCenter(find.text('Panel Wiring Assembly')) -
+            tester.getCenter(find.text('Rahul Patil')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        fakeRepo.updateCalls.any(
+          (c) => c['id'] == 'task-drag-1' && c['assigneeStaffId'] == 'staff-rahul',
+        ),
+        isTrue,
+      );
+
+      // Switch to Mark as Blocker mode and drag Sneha More onto task
+      await tester.tap(find.text('Mark as Blocker'));
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.text('Sneha More'),
+        tester.getCenter(find.text('Panel Wiring Assembly')) -
+            tester.getCenter(find.text('Sneha More')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        fakeRepo.updateCalls.any(
+          (c) => c['id'] == 'task-drag-1' && c['addBlockerStaffId'] == 'staff-sneha',
+        ),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

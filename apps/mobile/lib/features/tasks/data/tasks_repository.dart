@@ -35,6 +35,8 @@ class TaskItem {
   final String? ownerDesignation;
   final List<String> supportingMemberIds;
   final List<Map<String, dynamic>> supportingMembers;
+  final List<String> blockerStaffIds;
+  final List<Map<String, dynamic>> blockers;
   final String assignmentScope;
   final String? teamRole;
   final bool isTaskAssigner;
@@ -95,6 +97,8 @@ class TaskItem {
     this.ownerDesignation,
     this.supportingMemberIds = const [],
     this.supportingMembers = const [],
+    this.blockerStaffIds = const [],
+    this.blockers = const [],
     this.assignmentScope = '',
     this.teamRole,
     this.isTaskAssigner = false,
@@ -144,6 +148,15 @@ class TaskItem {
         : const <String>[];
     final supMembers = (json['supportingMembers'] is List)
         ? (json['supportingMembers'] as List)
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList()
+        : const <Map<String, dynamic>>[];
+    final blkIds = (json['blockerStaffIds'] is List)
+        ? (json['blockerStaffIds'] as List).map((e) => e.toString()).toList()
+        : const <String>[];
+    final blkMembers = (json['blockers'] is List)
+        ? (json['blockers'] as List)
             .whereType<Map>()
             .map((m) => Map<String, dynamic>.from(m))
             .toList()
@@ -204,6 +217,8 @@ class TaskItem {
           : null,
       supportingMemberIds: supIds,
       supportingMembers: supMembers,
+      blockerStaffIds: blkIds,
+      blockers: blkMembers,
       assignmentScope: json['assignmentScope']?.toString() ?? 'DIRECT',
       teamRole: json['teamRole']?.toString(),
       isTaskAssigner: json['isTaskAssigner'] == true,
@@ -606,6 +621,11 @@ final taskStatsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
 final taskFormOptionsProvider =
     FutureProvider<Map<String, dynamic>>((ref) async {
   return ref.watch(tasksRepositoryProvider).getFormOptions();
+});
+
+final assignableStaffProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  return ref.watch(tasksRepositoryProvider).getAssignableStaff();
 });
 
 final dailyWorkRefreshProvider = StateProvider<int>((ref) => 0);

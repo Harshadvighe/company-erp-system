@@ -287,6 +287,10 @@ class NotificationsDialog extends ConsumerWidget {
                         final isTask =
                             item.module.toUpperCase() == 'TASK' &&
                             (item.entityId?.isNotEmpty ?? false);
+                        final isBlocker = item.isBlockerAlert;
+                        final accent = isBlocker
+                            ? AppTheme.error
+                            : (isTask ? AppTheme.primary : AppTheme.info);
 
                         return InkWell(
                           borderRadius: BorderRadius.circular(10),
@@ -312,7 +316,7 @@ class NotificationsDialog extends ConsumerWidget {
                               border: Border.all(
                                 color: item.isRead
                                     ? AppTheme.darkBorder
-                                    : AppTheme.primary.withValues(alpha: 0.45),
+                                    : accent.withValues(alpha: 0.55),
                               ),
                             ),
                             child: Row(
@@ -322,21 +326,17 @@ class NotificationsDialog extends ConsumerWidget {
                                   margin: const EdgeInsets.only(top: 2),
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color:
-                                        (isTask
-                                                ? AppTheme.primary
-                                                : AppTheme.info)
-                                            .withValues(alpha: 0.14),
+                                    color: accent.withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
-                                    isTask
-                                        ? LucideIcons.clipboardCheck
-                                        : LucideIcons.bell,
+                                    isBlocker
+                                        ? LucideIcons.shieldAlert
+                                        : (isTask
+                                              ? LucideIcons.clipboardCheck
+                                              : LucideIcons.bell),
                                     size: 16,
-                                    color: isTask
-                                        ? AppTheme.primary
-                                        : AppTheme.info,
+                                    color: accent,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -354,8 +354,8 @@ class NotificationsDialog extends ConsumerWidget {
                                               margin: const EdgeInsets.only(
                                                 right: 6,
                                               ),
-                                              decoration: const BoxDecoration(
-                                                color: AppTheme.primary,
+                                              decoration: BoxDecoration(
+                                                color: accent,
                                                 shape: BoxShape.circle,
                                               ),
                                             ),
@@ -385,6 +385,33 @@ class NotificationsDialog extends ConsumerWidget {
                                           ),
                                         ],
                                       ),
+                                      if (isTask) ...[
+                                        const SizedBox(height: 5),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: accent.withValues(alpha: 0.15),
+                                            borderRadius: BorderRadius.circular(5),
+                                            border: Border.all(
+                                              color: accent.withValues(alpha: 0.45),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            item.roleLabel,
+                                            style: TextStyle(
+                                              color: isBlocker
+                                                  ? const Color(0xFFFCA5A5)
+                                                  : accent,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.4,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                       const SizedBox(height: 4),
                                       Text(
                                         item.message,

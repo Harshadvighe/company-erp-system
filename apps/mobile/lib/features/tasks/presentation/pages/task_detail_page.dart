@@ -1213,6 +1213,10 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m))
         .toList();
+    final blockerMembers = (t['blockers'] as List? ?? [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
     final checklist = (t['checklist'] as List? ?? [])
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m))
@@ -1259,7 +1263,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
 
     final widgets = <Widget>[];
 
-    if (industrialSpecs.isNotEmpty || supMembers.isNotEmpty) {
+    if (industrialSpecs.isNotEmpty ||
+        supMembers.isNotEmpty ||
+        blockerMembers.isNotEmpty) {
       widgets.add(const SizedBox(height: 16));
       widgets.add(
         Container(
@@ -1301,6 +1307,44 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                   );
                 }).toList(),
               ),
+              if (blockerMembers.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const Text('Tagged Blocker Users',
+                    style: TextStyle(fontSize: 12, color: AppTheme.darkTextMuted)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: blockerMembers
+                      .map((m) => Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.error.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                  color: AppTheme.error.withValues(alpha: 0.4)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(LucideIcons.shieldAlert,
+                                    size: 13, color: Color(0xFFFCA5A5)),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${m['fullName'] ?? ''} (Blocker)',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFFFCA5A5),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ))
+                      .toList(),
+                ),
+              ],
               if (supMembers.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 const Text('Supporting Team Members',

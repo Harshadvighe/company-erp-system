@@ -74,6 +74,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   bool _isLoadingOptions = true;
   bool _isSubmitting = false;
   bool _isUploadingAttachment = false;
+  bool _showDragUsersStrip = false;
   String? _validationBanner;
 
   String _previewTaskNumber = 'TSK-2026-NEW';
@@ -89,6 +90,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   DateTime? _expectedCompletionDate;
   final List<Map<String, dynamic>> _checklist = [];
   final List<Map<String, dynamic>> _attachments = [];
+  final List<String> _selectedBlockerStaffIds = [];
 
   // Metadata from backend
   List<Map<String, dynamic>> _staffList = [];
@@ -136,6 +138,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           .addAll(draft.checklist.map((c) => Map<String, dynamic>.from(c)));
       _attachments
           .addAll(draft.attachments.map((a) => Map<String, dynamic>.from(a)));
+      _selectedBlockerStaffIds.addAll(draft.blockerStaffIds);
     } else {
       final today = DateTime.now();
       _startDate = DateTime(today.year, today.month, today.day);
@@ -547,6 +550,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
       _expectedCompletionDate = null;
       _checklist.clear();
       _attachments.clear();
+      _selectedBlockerStaffIds.clear();
     });
     if (_scrollController.hasClients) {
       _scrollController.animateTo(0,
@@ -656,6 +660,8 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
         if (_selectedTeamId != null) 'teamId': _selectedTeamId,
         if (_selectedAssigneeStaffId != null)
           'assigneeStaffId': _selectedAssigneeStaffId,
+        if (_selectedBlockerStaffIds.isNotEmpty)
+          'blockerStaffIds': _selectedBlockerStaffIds,
         if (_startDate != null)
           'startDate':
               DateTime.utc(_startDate!.year, _startDate!.month, _startDate!.day)
@@ -1147,42 +1153,155 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
     );
   }
 
+  void _selectAssigneeStaff(String? sid) {
+    setState(() {
+      _selectedAssigneeStaffId = sid;
+      if (sid != null && _selectedDepartmentKey == null) {
+        final st = _findStaffById(sid);
+        final dId = st?['departmentId']?.toString();
+        final dName = st?['department'] is Map
+            ? st!['department']['name']?.toString()
+            : null;
+        if (dId != null) {
+          _selectedDepartmentKey = dId;
+          _selectedDepartmentName = dName;
+        }
+      }
+    });
+  }
+
+  void _addBlockerStaff(String? sid) {
+    if (sid == null || sid.isEmpty) return;
+    if (_selectedBlockerStaffIds.contains(sid)) return;
+    setState(() => _selectedBlockerStaffIds.add(sid));
+  }
+
+  Widget _buildDraggableStaffStrip() {
+    if (_staffList.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Drag & drop verified users to Assign To or Blockers:',
+          style: TextStyle(fontSize: 11.5, color: _inkMuted),
+        ),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _staffList.map((s) {
+              final sid = s['id']?.toString() ?? '';
+              final fullName = (s['fullName'] ?? 'User').toString();
+              final chip = Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppTheme.darkCardElevated,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: _border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.gripVertical,
+                        size: 12, color: _inkMuted),
+                    const SizedBox(width: 4),
+                    Text(
+                      fullName,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: _inkPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+              return Draggable<String>(
+                data: sid,
+                feedback: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      fullName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                childWhenDragging: Opacity(opacity: 0.4, child: chip),
+                child: chip,
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
   Widget _buildSectionBAssignment() {
     final assignee = _findStaffById(_selectedAssigneeStaffId);
     final deptChoices = _getDepartmentChoices();
 
     return _sectionCard(
       title: 'Assignment Details',
+      trailing: TextButton.icon(
+        onPressed: () =>
+            setState(() => _showDragUsersStrip = !_showDragUsersStrip),
+        icon: const Icon(LucideIcons.gripVertical, size: 13),
+        label: Text(_showDragUsersStrip ? 'Hide Drag' : 'Drag Assign'),
+        style: TextButton.styleFrom(
+          foregroundColor: AppTheme.primary,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          minimumSize: const Size(0, 28),
+          textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_showDragUsersStrip) _buildDraggableStaffStrip(),
           _fieldLabel('Assign To'),
-          _pickerTile(
-            text: assignee != null
-                ? _staffDisplayName(assignee)
-                : 'Select company employee or leave unassigned',
-            hasValue: assignee != null,
-            onTap: () => _showSearchableUserPicker(
-              title: 'Select Company Employee',
-              currentValue: _selectedAssigneeStaffId,
-              allowClear: true,
-              onSelected: (sid) {
-                setState(() {
-                  _selectedAssigneeStaffId = sid;
-                  if (sid != null && _selectedDepartmentKey == null) {
-                    final st = _findStaffById(sid);
-                    final dId = st?['departmentId']?.toString();
-                    final dName = st?['department'] is Map
-                        ? st!['department']['name']?.toString()
-                        : null;
-                    if (dId != null) {
-                      _selectedDepartmentKey = dId;
-                      _selectedDepartmentName = dName;
-                    }
-                  }
-                });
-              },
-            ),
+          DragTarget<String>(
+            onWillAcceptWithDetails: (details) => details.data.isNotEmpty,
+            onAcceptWithDetails: (details) =>
+                _selectAssigneeStaff(details.data),
+            builder: (ctx, candidateData, _) {
+              final hovering = candidateData.isNotEmpty;
+              return DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: hovering
+                      ? Border.all(color: AppTheme.primary, width: 2)
+                      : null,
+                ),
+                child: _pickerTile(
+                  text: hovering
+                      ? 'Drop user here to assign task'
+                      : (assignee != null
+                          ? _staffDisplayName(assignee)
+                          : 'Select company employee or leave unassigned'),
+                  hasValue: assignee != null || hovering,
+                  onTap: () => _showSearchableUserPicker(
+                    title: 'Select Company Employee',
+                    currentValue: _selectedAssigneeStaffId,
+                    allowClear: true,
+                    onSelected: _selectAssigneeStaff,
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 14),
           _fieldLabel('Department'),
@@ -1630,6 +1749,108 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Blocker Users (Notify tagged user as Blocker)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _inkPrimary,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => _showSearchableUserPicker(
+                  title: 'Mark Employee as Task Blocker',
+                  currentValue: null,
+                  allowClear: false,
+                  onSelected: _addBlockerStaff,
+                ),
+                icon: const Icon(LucideIcons.shieldAlert, size: 14),
+                label: const Text('Add Blocker'),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFFCA5A5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  minimumSize: const Size(0, 30),
+                ),
+              ),
+            ],
+          ),
+          DragTarget<String>(
+            onWillAcceptWithDetails: (details) => details.data.isNotEmpty,
+            onAcceptWithDetails: (details) => _addBlockerStaff(details.data),
+            builder: (ctx, candidateData, _) {
+              final hovering = candidateData.isNotEmpty;
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _inputFill,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: hovering ? AppTheme.error : _border,
+                    width: hovering ? 1.8 : 1,
+                  ),
+                ),
+                child: _selectedBlockerStaffIds.isEmpty
+                    ? Text(
+                        hovering
+                            ? 'Drop employee here to mark as Blocker'
+                            : 'Drag an employee here or click "Add Blocker" to notify them.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: hovering ? const Color(0xFFFCA5A5) : _inkMuted,
+                        ),
+                      )
+                    : Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: _selectedBlockerStaffIds.map((blkId) {
+                          final st = _findStaffById(blkId);
+                          final name =
+                              (st?['fullName'] ?? 'Employee').toString();
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: AppTheme.error.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                  color: AppTheme.error.withValues(alpha: 0.45)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(LucideIcons.shieldAlert,
+                                    size: 12.5, color: Color(0xFFFCA5A5)),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '$name (Blocker)',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFFFCA5A5),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                InkWell(
+                                  onTap: () => setState(() =>
+                                      _selectedBlockerStaffIds.remove(blkId)),
+                                  child: const Icon(LucideIcons.x,
+                                      size: 13, color: Color(0xFFFCA5A5)),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           _fieldLabel('Remarks / Notes'),

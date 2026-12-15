@@ -1889,6 +1889,7 @@ model Task {
   assignedByStaffId         String?
   ownerStaffId              String?        @map("owner_staff_id")
   supportingMemberIdsJson   String?        @map("supporting_member_ids_json")
+  blockerMemberIdsJson      String?        @map("blocker_member_ids_json")
   priority                  String         @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
   status                    String         @default("CREATED") // DRAFT, CREATED, ASSIGNED, ACCEPTED, IN_PROGRESS, PENDING, REVIEW, RETURNED, COMPLETED, CANCELLED
   startDate                 DateTime?      @map("start_date")

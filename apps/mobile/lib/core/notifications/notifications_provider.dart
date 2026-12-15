@@ -36,6 +36,21 @@ class AppNotificationItem {
     );
   }
 
+  bool get isBlockerAlert {
+    final t = title.toLowerCase();
+    final m = message.toLowerCase();
+    return t.contains('blocker') || m.contains('marked you as a blocker') || m.contains('marked as blocker');
+  }
+
+  String get roleLabel {
+    if (isBlockerAlert) return 'YOU ARE BLOCKER';
+    final t = title.toLowerCase();
+    if (t.contains('owner')) return 'TASK OWNER';
+    if (t.contains('team')) return 'TEAM TASK';
+    if (module.toUpperCase() == 'TASK') return 'TASK ASSIGNEE';
+    return 'ALERT';
+  }
+
   AppNotificationItem copyWith({bool? isRead}) {
     return AppNotificationItem(
       id: id,
