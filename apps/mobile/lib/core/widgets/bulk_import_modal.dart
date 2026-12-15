@@ -23,7 +23,7 @@ class BulkImportModal extends ConsumerStatefulWidget {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Dialog(
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         shape: RoundedRectangleRadius(16),
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: ConstrainedBox(
@@ -278,8 +278,8 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
   Widget _buildDialogHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppTheme.border(context))),
       ),
       child: Row(
         children: [
@@ -327,7 +327,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
     ];
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-      color: AppTheme.darkBackground,
+      color: AppTheme.bg(context),
       child: Row(
         children: List.generate(steps.length, (index) {
           final isActive = _currentStep == index;
@@ -367,11 +367,11 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
                   ),
                 ),
                 if (index < steps.length - 1)
-                  const Expanded(
+                  Expanded(
                       child: Divider(
                           indent: 10,
                           endIndent: 10,
-                          color: AppTheme.darkBorder)),
+                          color: AppTheme.border(context))),
               ],
             ),
           );
@@ -437,12 +437,12 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
               decoration: BoxDecoration(
-                color: AppTheme.darkCard,
+                color: AppTheme.card(context),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _selectedFileName != null
                       ? AppTheme.primary
-                      : AppTheme.darkBorder,
+                      : AppTheme.border(context),
                   width: 2,
                 ),
               ),
@@ -509,9 +509,9 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppTheme.darkCard,
+              color: AppTheme.card(context),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.darkBorder),
+              border: Border.all(color: AppTheme.border(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,7 +534,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
                   onChanged: (val) =>
                       setState(() => _enableGstEnrichment = val),
                 ),
-                const Divider(color: AppTheme.darkBorder),
+                Divider(color: AppTheme.border(context)),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Check Database for Duplicates',
@@ -566,7 +566,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
         // Summary Count Bar
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          color: AppTheme.darkCard,
+          color: AppTheme.card(context),
           child: Wrap(
             spacing: 12,
             runSpacing: 8,
@@ -596,8 +596,8 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
         // Search & Options Bar
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppTheme.border(context))),
           ),
           child: Row(
             children: [
@@ -615,7 +615,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(6),
                         borderSide:
-                            const BorderSide(color: AppTheme.darkBorder),
+                            BorderSide(color: AppTheme.border(context)),
                       ),
                     ),
                   ),
@@ -659,7 +659,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
                     scrollDirection: Axis.horizontal,
                     child: DataTable(
                       headingRowColor:
-                          WidgetStateProperty.all(AppTheme.darkBackground),
+                          WidgetStateProperty.all(AppTheme.bg(context)),
                       columnSpacing: 16,
                       dataRowMinHeight: 48,
                       dataRowMaxHeight: 56,
@@ -929,9 +929,9 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.25) : AppTheme.darkBackground,
+          color: isSelected ? color.withOpacity(0.25) : AppTheme.bg(context),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: isSelected ? color : AppTheme.darkBorder),
+          border: Border.all(color: isSelected ? color : AppTheme.border(context)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1009,7 +1009,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkCard,
+        backgroundColor: AppTheme.card(context),
         title: Text('Row #${row['rowNumber']} Details & Field Resolution'),
         content: SizedBox(
           width: 550,
@@ -1054,7 +1054,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
                         margin: const EdgeInsets.only(top: 4),
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                            color: AppTheme.darkBackground,
+                            color: AppTheme.bg(context),
                             borderRadius: BorderRadius.circular(6)),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1082,7 +1082,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                      color: AppTheme.darkBackground,
+                      color: AppTheme.bg(context),
                       borderRadius: BorderRadius.circular(6)),
                   child: Column(
                     children: enriched.entries
@@ -1177,7 +1177,7 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppTheme.darkCard,
+              color: AppTheme.card(context),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                   color: hasIssues ? Colors.amber : AppTheme.success),
@@ -1241,14 +1241,14 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
             Container(
               constraints: const BoxConstraints(maxHeight: 200),
               decoration: BoxDecoration(
-                color: AppTheme.darkBackground,
+                color: AppTheme.bg(context),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.darkBorder),
+                border: Border.all(color: AppTheme.border(context)),
               ),
               child: ListView.separated(
                 itemCount: errors.length,
                 separatorBuilder: (_, __) =>
-                    const Divider(height: 1, color: AppTheme.darkBorder),
+                    Divider(height: 1, color: AppTheme.border(context)),
                 itemBuilder: (ctx, i) {
                   final e = errors[i];
                   return ListTile(
@@ -1297,8 +1297,8 @@ class _BulkImportModalState extends ConsumerState<BulkImportModal> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppTheme.darkBorder)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: AppTheme.border(context))),
       ),
       child: Row(
         children: [

@@ -110,11 +110,11 @@ class _AdminOrganizationPageState extends ConsumerState<AdminOrganizationPage> {
     final headIsInActiveStaff = staff.any((member) => member['id'] == headId);
 
     return Card(
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppTheme.darkBorder),
+        side: BorderSide(color: AppTheme.border(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -273,7 +273,7 @@ class _AdminOrganizationPageState extends ConsumerState<AdminOrganizationPage> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.darkBackground,
+        color: AppTheme.bg(context),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -395,7 +395,7 @@ class _AdminOrganizationPageState extends ConsumerState<AdminOrganizationPage> {
             ..sort((a, b) =>
                 a['fullName'].toString().compareTo(b['fullName'].toString()));
           return AlertDialog(
-            backgroundColor: AppTheme.darkSurface,
+            backgroundColor: AppTheme.surface(context),
             title: Text(team == null ? 'Create team' : 'Edit team'),
             content: SizedBox(
               width: 480,

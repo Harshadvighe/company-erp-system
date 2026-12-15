@@ -49,7 +49,7 @@ class _VendorsListPageState extends ConsumerState<VendorsListPage> {
           },
         ),
         title: const Text('Vendors Directory & Management'),
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         actions: [
           IconButton(
             icon: const Icon(Icons.upload_file),
@@ -110,7 +110,7 @@ class _VendorsListPageState extends ConsumerState<VendorsListPage> {
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.darkBorder))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.border(context)))),
       child: Row(
         children: [
           Expanded(
@@ -123,7 +123,7 @@ class _VendorsListPageState extends ConsumerState<VendorsListPage> {
                 isDense: true,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppTheme.darkBorder),
+                  borderSide: BorderSide(color: AppTheme.border(context)),
                 ),
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
               ),
@@ -160,7 +160,7 @@ class _VendorsListPageState extends ConsumerState<VendorsListPage> {
               scrollDirection: Axis.horizontal,
               child: DataTable(
                 columnSpacing: 18,
-                headingRowColor: WidgetStateProperty.all(AppTheme.darkBackground),
+                headingRowColor: WidgetStateProperty.all(AppTheme.bg(context)),
                 columns: const [
                   DataColumn(label: Text('#', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
                   DataColumn(label: Text('Vendor Code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
@@ -434,7 +434,7 @@ class _VendorsListPageState extends ConsumerState<VendorsListPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.darkSurface,
+      backgroundColor: AppTheme.surface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),

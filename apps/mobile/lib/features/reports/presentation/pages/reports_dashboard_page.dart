@@ -92,7 +92,7 @@ class _ReportsDashboardPageState extends ConsumerState<ReportsDashboardPage>
           DropdownButton<String>(
             value: _selectedPeriod,
             underline: const SizedBox(),
-            dropdownColor: AppTheme.darkCard,
+            dropdownColor: AppTheme.card(context),
             items: ['This Month', 'This Quarter', 'FY 2025-26'].map((p) {
               return DropdownMenuItem(
                 value: p,
@@ -142,7 +142,7 @@ class _ReportsDashboardPageState extends ConsumerState<ReportsDashboardPage>
                     // ─── 4 Hero KPI Cards Ribbon ───────────────────────────
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      color: AppTheme.darkCard,
+                      color: AppTheme.card(context),
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           final isWide = constraints.maxWidth > 800;
@@ -190,7 +190,7 @@ class _ReportsDashboardPageState extends ConsumerState<ReportsDashboardPage>
 
                     // ─── Tab Bar ──────────────────────────────────────────
                     Container(
-                      color: AppTheme.darkCard,
+                      color: AppTheme.card(context),
                       child: TabBar(
                         controller: _tabController,
                         indicatorColor: AppTheme.primaryColor,
@@ -232,9 +232,9 @@ class _ReportsDashboardPageState extends ConsumerState<ReportsDashboardPage>
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.darkBackground,
+        color: AppTheme.bg(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
@@ -391,7 +391,7 @@ class _SalesPerformanceTab extends StatelessWidget {
                 const SizedBox(height: 12),
                 LinearProgressIndicator(
                   value: totalQuo > 0 ? (wonQuo / totalQuo) : 0,
-                  backgroundColor: AppTheme.darkBorder,
+                  backgroundColor: AppTheme.border(context),
                   color: Colors.green,
                   minHeight: 8,
                 ),
@@ -625,7 +625,7 @@ class _ProductionTab extends StatelessWidget {
                   children: stages.entries.map((e) {
                     return Chip(
                       label: Text('${e.key.replaceAll('_', ' ')}: ${e.value}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                      backgroundColor: AppTheme.darkBackground,
+                      backgroundColor: AppTheme.bg(context),
                     );
                   }).toList(),
                 ),

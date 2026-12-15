@@ -258,7 +258,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Text('Log Work Hours ($taskNumber)'),
         content: Column(
@@ -351,7 +351,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: AppTheme.darkSurface,
+          backgroundColor: AppTheme.surface(context),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text('Update Progress: $taskNumber'),
           content: Column(
@@ -458,7 +458,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Row(
           children: [
@@ -537,14 +537,14 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: AppTheme.darkSurface,
+        color: AppTheme.surface(context),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isReturned
               ? Colors.red.withValues(alpha: 0.5)
               : isCancelled
                   ? Colors.blueGrey.withValues(alpha: 0.5)
-                  : AppTheme.darkBorder,
+                  : AppTheme.border(context),
         ),
       ),
       child: Column(
@@ -754,7 +754,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.bg(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Row(
@@ -933,8 +933,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.darkSurface,
-        border: const Border(top: BorderSide(color: AppTheme.darkBorder)),
+        color: AppTheme.surface(context),
+        border: Border(top: BorderSide(color: AppTheme.border(context))),
         boxShadow: [
           BoxShadow(
               color: Colors.black.withValues(alpha: 0.05),
@@ -1026,9 +1026,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppTheme.darkSurface,
+              color: AppTheme.surface(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.darkBorder),
+              border: Border.all(color: AppTheme.border(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1036,9 +1036,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Progress',
+                    Text('Progress',
                         style: TextStyle(
-                            color: AppTheme.darkText,
+                            color: AppTheme.textPrimary(context),
                             fontWeight: FontWeight.w600,
                             fontSize: 15)),
                     Row(
@@ -1085,7 +1085,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                   child: LinearProgressIndicator(
                     value: progress / 100.0,
                     minHeight: 10,
-                    backgroundColor: AppTheme.darkBorder,
+                    backgroundColor: AppTheme.border(context),
                     valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                   ),
                 ),
@@ -1165,17 +1165,17 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: AppTheme.darkSurface,
+              color: AppTheme.surface(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.darkBorder),
+              border: Border.all(color: AppTheme.border(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(Icons.notes,
-                        size: 20, color: AppTheme.darkTextSecondary),
+                        size: 20, color: AppTheme.textSecondary(context)),
                     SizedBox(width: 8),
                     Text('Notes',
                         style: TextStyle(
@@ -1185,9 +1185,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                 const SizedBox(height: 12),
                 Text(
                   description,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
-                    color: AppTheme.darkTextSecondary,
+                    color: AppTheme.textSecondary(context),
                     height: 1.55,
                   ),
                 ),
@@ -1272,9 +1272,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: AppTheme.darkSurface,
+            color: AppTheme.surface(context),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.darkBorder),
+            border: Border.all(color: AppTheme.border(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1298,7 +1298,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(entry.key,
-                            style: const TextStyle(fontSize: 11.5, color: AppTheme.darkTextMuted)),
+                            style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted(context))),
                         const SizedBox(height: 2),
                         Text(entry.value,
                             style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
@@ -1309,8 +1309,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
               ),
               if (blockerMembers.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                const Text('Tagged Blocker Users',
-                    style: TextStyle(fontSize: 12, color: AppTheme.darkTextMuted)),
+                Text('Tagged Blocker Users',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted(context))),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -1347,8 +1347,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
               ],
               if (supMembers.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                const Text('Supporting Team Members',
-                    style: TextStyle(fontSize: 12, color: AppTheme.darkTextMuted)),
+                Text('Supporting Team Members',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted(context))),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -1357,7 +1357,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                       .map((m) => Chip(
                             label: Text('${m['fullName'] ?? ''}',
                                 style: const TextStyle(fontSize: 12)),
-                            backgroundColor: AppTheme.darkCard,
+                            backgroundColor: AppTheme.card(context),
                           ))
                       .toList(),
                 ),
@@ -1375,9 +1375,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: AppTheme.darkSurface,
+            color: AppTheme.surface(context),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.darkBorder),
+            border: Border.all(color: AppTheme.border(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1418,7 +1418,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                     style: TextStyle(
                       fontSize: 14,
                       decoration: done ? TextDecoration.lineThrough : null,
-                      color: done ? AppTheme.darkTextMuted : AppTheme.darkText,
+                      color: done ? AppTheme.textMuted(context) : AppTheme.textPrimary(context),
                     ),
                   ),
                 );
@@ -1436,9 +1436,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: AppTheme.darkSurface,
+            color: AppTheme.surface(context),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.darkBorder),
+            border: Border.all(color: AppTheme.border(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1498,10 +1498,10 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
         width: 245,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppTheme.darkSurface,
+          color: AppTheme.surface(context),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-              color: alert ? Colors.red.shade300 : AppTheme.darkBorder),
+              color: alert ? Colors.red.shade300 : AppTheme.border(context)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1522,15 +1522,15 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: AppTheme.darkTextSecondary,
+                        color: AppTheme.textSecondary(context),
                       )),
                   const SizedBox(height: 3),
                   Text(
                     value,
-                    style: const TextStyle(
-                        color: AppTheme.darkText,
+                    style: TextStyle(
+                        color: AppTheme.textPrimary(context),
                         fontSize: 15,
                         fontWeight: FontWeight.bold),
                     maxLines: 1,
@@ -1542,7 +1542,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                       subtitle,
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: alert ? Colors.red : AppTheme.darkTextSecondary,
+                        color: alert ? Colors.red : AppTheme.textSecondary(context),
                         fontWeight: alert ? FontWeight.bold : FontWeight.normal,
                       ),
                       maxLines: 1,
@@ -1570,11 +1570,11 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                       Icon(Icons.forum_outlined,
                           size: 54, color: Colors.grey.shade400),
                       const SizedBox(height: 12),
-                      const Text('No comments yet',
+                      Text('No comments yet',
                           style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 15,
-                              color: AppTheme.darkText)),
+                              color: AppTheme.textPrimary(context))),
                     ],
                   ),
                 )
@@ -1635,9 +1635,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                                   ),
                                   const SizedBox(height: 6),
                                   Text(text,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 14.5,
-                                          color: AppTheme.darkTextSecondary,
+                                          color: AppTheme.textSecondary(context),
                                           height: 1.4)),
                                 ],
                               ),
@@ -1651,9 +1651,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
         ),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: AppTheme.darkSurface,
-            border: Border(top: BorderSide(color: AppTheme.darkBorder)),
+          decoration: BoxDecoration(
+            color: AppTheme.surface(context),
+            border: Border(top: BorderSide(color: AppTheme.border(context))),
           ),
           child: Row(
             children: [
@@ -1703,9 +1703,9 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
             Icon(Icons.history_toggle_off,
                 size: 54, color: Colors.grey.shade400),
             const SizedBox(height: 12),
-            const Text('No activity log recorded yet',
+            Text('No activity log recorded yet',
                 style: TextStyle(
-                    fontWeight: FontWeight.w600, color: AppTheme.darkText)),
+                    fontWeight: FontWeight.w600, color: AppTheme.textPrimary(context))),
           ],
         ),
       );
@@ -1731,7 +1731,7 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: const BorderSide(color: AppTheme.darkBorder),
+            side: BorderSide(color: AppTheme.border(context)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -1751,8 +1751,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                         const SizedBox(height: 3),
                         Text(
                           '${oldValue != null ? "$oldValue → " : ""}$newValue',
-                          style: const TextStyle(
-                              fontSize: 13.5, color: AppTheme.darkTextSecondary),
+                          style: TextStyle(
+                              fontSize: 13.5, color: AppTheme.textSecondary(context)),
                         ),
                       ],
                     ],
@@ -1761,8 +1761,8 @@ class _TaskDetailPageState extends ConsumerState<TaskDetailPage>
                 if (time != null)
                   Text(
                     DateFormat('dd MMM, hh:mm a').format(time),
-                    style: const TextStyle(
-                        fontSize: 12.5, color: AppTheme.darkTextSecondary),
+                    style: TextStyle(
+                        fontSize: 12.5, color: AppTheme.textSecondary(context)),
                   ),
               ],
             ),

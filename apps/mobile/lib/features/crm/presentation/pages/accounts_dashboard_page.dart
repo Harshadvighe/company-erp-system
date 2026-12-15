@@ -222,9 +222,9 @@ class _AccountsDashboardPageState extends ConsumerState<AccountsDashboardPage>
           // ─── Tabs: Customer Receivables Ledger vs Recent Receipts ────────
           Container(
             decoration: BoxDecoration(
-              color: AppTheme.darkCard,
+              color: AppTheme.card(context),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.darkBorder),
+              border: Border.all(color: AppTheme.border(context)),
             ),
             child: TabBar(
               controller: _tabController,
@@ -337,9 +337,9 @@ class _AccountsDashboardPageState extends ConsumerState<AccountsDashboardPage>
       return Container(
         padding: const EdgeInsets.all(32),
         decoration: BoxDecoration(
-          color: AppTheme.darkCard,
+          color: AppTheme.card(context),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppTheme.darkBorder),
+          border: Border.all(color: AppTheme.border(context)),
         ),
         child: const Center(
           child: Text('No customers with outstanding receivables! All dues cleared.', style: TextStyle(color: Colors.grey)),
@@ -444,9 +444,9 @@ class _AccountsDashboardPageState extends ConsumerState<AccountsDashboardPage>
       return Container(
         padding: const EdgeInsets.all(32),
         decoration: BoxDecoration(
-          color: AppTheme.darkCard,
+          color: AppTheme.card(context),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppTheme.darkBorder),
+          border: Border.all(color: AppTheme.border(context)),
         ),
         child: const Center(
           child: Text('No payment receipts recorded yet.', style: TextStyle(color: Colors.grey)),

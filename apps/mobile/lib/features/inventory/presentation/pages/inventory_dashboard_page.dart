@@ -204,9 +204,9 @@ class _InventoryDashboardPageState extends ConsumerState<InventoryDashboardPage>
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Container(
             decoration: BoxDecoration(
-              color: AppTheme.darkCard,
+              color: AppTheme.card(context),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.darkBorder),
+              border: Border.all(color: AppTheme.border(context)),
             ),
             child: TabBar(
               controller: _tabController,

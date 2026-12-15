@@ -55,10 +55,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final customerState = ref.watch(customerListProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.bg(context),
       body: RefreshIndicator(
         color: AppTheme.primary,
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         onRefresh: _refreshAll,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -79,14 +79,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   height: 120,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppTheme.darkSurface,
+                    color: AppTheme.surface(context),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppTheme.primary.withValues(alpha: 0.2)),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(
+                      const SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary),
@@ -95,7 +95,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       Text(
                         'Updating Industrial Metrics...',
                         style: TextStyle(
-                          color: AppTypography.darkTextSecondary,
+                          color: AppTheme.textSecondary(context),
                           fontSize: AppTypography.scaleBodySmall,
                         ),
                       ),
@@ -165,7 +165,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF161922),
+        color: AppTheme.surface(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: const Color(0xFFF15A24).withValues(alpha: 0.3),
@@ -173,7 +173,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
+            color: AppTheme.isDark(context)
+                ? Colors.black.withValues(alpha: 0.35)
+                : Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -223,10 +225,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   children: [
                     Text(
                       'Welcome back, $name',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: AppTypography.scaleHeadlineMedium,
                         fontWeight: AppTypography.bold,
-                        color: AppTypography.darkTextPrimary,
+                        color: AppTheme.textPrimary(context),
                         letterSpacing: -0.2,
                         height: AppTypography.leadingHeading,
                       ),
@@ -280,9 +282,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 7),
                   decoration: BoxDecoration(
-                    color: AppTheme.darkBackground,
+                    color: AppTheme.bg(context),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppTheme.darkBorder),
+                    border: Border.all(color: AppTheme.border(context)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -291,8 +293,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       AppSpacing.gapW8,
                       Text(
                         '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]} ${now.year}  •  F.Y. 2026-27',
-                        style: const TextStyle(
-                          color: AppTypography.darkTextSecondary,
+                        style: TextStyle(
+                          color: AppTheme.textSecondary(context),
                           fontSize: AppTypography.scaleLabelSmall,
                           fontWeight: AppTypography.semiBold,
                         ),
@@ -600,9 +602,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     return Container(
       padding: AppSpacing.allLg,
       decoration: BoxDecoration(
-        color: const Color(0xFF161922),
+        color: AppTheme.surface(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -618,20 +620,20 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ),
               ),
               AppSpacing.gapW8,
-              const Text(
+              Text(
                 'Industrial Operations Console',
                 style: TextStyle(
                   fontSize: AppTypography.scaleTitleLarge,
                   fontWeight: AppTypography.bold,
-                  color: AppTypography.darkTextPrimary,
+                  color: AppTheme.textPrimary(context),
                   letterSpacing: 0.2,
                 ),
               ),
               const Spacer(),
-              const Text(
+              Text(
                 'Quick Launch',
                 style: TextStyle(
-                  color: AppTypography.darkTextMuted,
+                  color: AppTheme.textMuted(context),
                   fontSize: AppTypography.scaleLabelSmall,
                   fontWeight: AppTypography.semiBold,
                 ),
@@ -683,12 +685,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         label: const Icon(Icons.arrow_forward_rounded, size: 13),
       ),
       child: state.customers.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: Center(
                 child: Text(
                   'No client accounts registered',
-                  style: TextStyle(color: AppTypography.darkTextMuted, fontSize: AppTypography.scaleLabelMedium),
+                  style: TextStyle(color: AppTheme.textMuted(context), fontSize: AppTypography.scaleLabelMedium),
                 ),
               ),
             )
@@ -698,8 +700,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   onTap: () => context.go('/customers/${c.id}'),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
-                    decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: Color(0x15FFFFFF))),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: AppTheme.border(context))),
                     ),
                     child: Row(
                       children: [
@@ -728,19 +730,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             children: [
                               Text(
                                 c.companyName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: AppTypography.scaleBodySmall,
                                   fontWeight: AppTypography.semiBold,
-                                  color: AppTypography.darkTextPrimary,
+                                  color: AppTheme.textPrimary(context),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
                                 c.city.isNotEmpty ? c.city : 'India',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: AppTypography.scaleLabelSmall,
-                                  color: AppTypography.darkTextSecondary,
+                                  color: AppTheme.textSecondary(context),
                                 ),
                               ),
                             ],
@@ -799,12 +801,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           padding: EdgeInsets.all(AppSpacing.xl),
           child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary)),
         ),
-        error: (_, __) => const Padding(
-          padding: EdgeInsets.all(AppSpacing.lg),
+        error: (_, __) => Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Center(
             child: Text(
               'Schedule unavailable',
-              style: TextStyle(color: AppTypography.darkTextMuted, fontSize: AppTypography.scaleLabelMedium),
+              style: TextStyle(color: AppTheme.textMuted(context), fontSize: AppTypography.scaleLabelMedium),
             ),
           ),
         ),
@@ -830,8 +832,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 onTap: () => context.go('/crm/leads'),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Color(0x15FFFFFF))),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppTheme.border(context))),
                   ),
                   child: Row(
                     children: [
@@ -855,10 +857,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                           children: [
                             Text(
                               lead['companyName'] as String? ?? 'Lead Contact',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: AppTypography.scaleBodySmall,
                                 fontWeight: AppTypography.semiBold,
-                                color: AppTypography.darkTextPrimary,
+                                color: AppTheme.textPrimary(context),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -868,7 +870,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                 '${followUp.day}/${followUp.month}/${followUp.year}',
                                 style: TextStyle(
                                   fontSize: AppTypography.scaleLabelSmall,
-                                  color: isOverdue ? AppTheme.error : AppTypography.darkTextSecondary,
+                                  color: isOverdue ? AppTheme.error : AppTheme.textSecondary(context),
                                 ),
                               ),
                           ],
@@ -914,7 +916,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         children: [
           const Icon(Icons.error_outline_rounded, color: AppTheme.error, size: 20),
           const SizedBox(width: 10),
-          Expanded(child: Text(message, style: const TextStyle(color: Colors.white70, fontSize: 12.5))),
+          Expanded(child: Text(message, style: TextStyle(color: AppTheme.textSecondary(context), fontSize: 12.5))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFF15A24),
@@ -1083,10 +1085,10 @@ class _IndustrialMetricCardState extends State<_IndustrialMetricCard> {
         duration: const Duration(milliseconds: 180),
         transform: Matrix4.translationValues(0, _isHovered ? -3 : 0, 0),
         decoration: BoxDecoration(
-          color: _isHovered ? const Color(0xFF1B1E28) : const Color(0xFF161922),
+          color: _isHovered ? AppTheme.cardElevated(context) : AppTheme.surface(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: _isHovered ? const Color(0xFFF15A24) : Colors.white10,
+            color: _isHovered ? const Color(0xFFF15A24) : AppTheme.border(context),
             width: _isHovered ? 1.3 : 1.0,
           ),
           boxShadow: [
@@ -1098,7 +1100,7 @@ class _IndustrialMetricCardState extends State<_IndustrialMetricCard> {
               )
             else
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
+                color: Colors.black.withValues(alpha: AppTheme.isDark(context) ? 0.2 : 0.04),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -1142,7 +1144,7 @@ class _IndustrialMetricCardState extends State<_IndustrialMetricCard> {
                           Icon(
                             Icons.arrow_outward_rounded,
                             size: 14,
-                            color: _isHovered ? AppTheme.primary : AppTypography.darkTextMuted,
+                            color: _isHovered ? AppTheme.primary : AppTheme.textMuted(context),
                           ),
                         ],
                       ),
@@ -1153,10 +1155,10 @@ class _IndustrialMetricCardState extends State<_IndustrialMetricCard> {
                     children: [
                       Text(
                         m.value,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: AppTypography.scaleDisplaySmall,
                           fontWeight: AppTypography.bold,
-                          color: AppTypography.darkTextPrimary,
+                          color: AppTheme.textPrimary(context),
                           letterSpacing: 0.3,
                           height: AppTypography.leadingDisplay,
                         ),
@@ -1167,7 +1169,7 @@ class _IndustrialMetricCardState extends State<_IndustrialMetricCard> {
                       Text(
                         m.title,
                         style: TextStyle(
-                          color: _isHovered ? AppTheme.primary : AppTypography.darkTextPrimary,
+                          color: _isHovered ? AppTheme.primary : AppTheme.textPrimary(context),
                           fontSize: AppTypography.scaleBodySmall,
                           fontWeight: AppTypography.semiBold,
                           height: AppTypography.leadingTitle,
@@ -1177,8 +1179,8 @@ class _IndustrialMetricCardState extends State<_IndustrialMetricCard> {
                       ),
                       Text(
                         m.tag,
-                        style: const TextStyle(
-                          color: AppTypography.darkTextSecondary,
+                        style: TextStyle(
+                          color: AppTheme.textSecondary(context),
                           fontSize: AppTypography.scaleMicro,
                           fontWeight: AppTypography.medium,
                           height: AppTypography.leadingCaption,
@@ -1235,10 +1237,10 @@ class _ConsoleTileState extends State<_ConsoleTile> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         decoration: BoxDecoration(
-          color: _isHovered ? const Color(0xFF1E222D) : const Color(0xFF12141C),
+          color: _isHovered ? AppTheme.cardElevated(context) : AppTheme.card(context),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: _isHovered ? AppTheme.primary : AppTheme.darkBorder,
+            color: _isHovered ? AppTheme.primary : AppTheme.border(context),
             width: _isHovered ? 1.2 : 0.8,
           ),
         ),
@@ -1273,7 +1275,7 @@ class _ConsoleTileState extends State<_ConsoleTile> {
                               d.title.contains('R&D');
                           final titleColor = isDevOrProd
                               ? const Color(0xFFF15A24)
-                              : (_isHovered ? AppTheme.primary : AppTypography.darkTextPrimary);
+                              : (_isHovered ? AppTheme.primary : AppTheme.textPrimary(context));
                           return Text(
                             d.title,
                             style: TextStyle(
@@ -1288,9 +1290,9 @@ class _ConsoleTileState extends State<_ConsoleTile> {
                         AppSpacing.gapH2,
                         Text(
                           d.subtitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: AppTypography.scaleLabelSmall,
-                            color: AppTypography.darkTextSecondary,
+                            color: AppTheme.textSecondary(context),
                             height: AppTypography.leadingBody,
                           ),
                           maxLines: 1,
@@ -1302,7 +1304,7 @@ class _ConsoleTileState extends State<_ConsoleTile> {
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
-                    color: _isHovered ? AppTheme.primary : AppTypography.darkTextMuted,
+                    color: _isHovered ? AppTheme.primary : AppTheme.textMuted(context),
                   ),
                 ],
               ),
@@ -1331,9 +1333,9 @@ class _IndustrialSectionBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF161922),
+        color: AppTheme.surface(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1346,10 +1348,10 @@ class _IndustrialSectionBox extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: AppTheme.textPrimary(context),
                     letterSpacing: 0.2,
                   ),
                 ),
@@ -1358,7 +1360,7 @@ class _IndustrialSectionBox extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0x15FFFFFF)),
+          Divider(height: 1, color: AppTheme.border(context)),
           child,
         ],
       ),

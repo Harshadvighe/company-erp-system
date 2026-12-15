@@ -61,7 +61,7 @@ class _LeadsListPageState extends ConsumerState<LeadsListPage>
           },
         ),
         title: const Text('Leads Management'),
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -84,7 +84,7 @@ class _LeadsListPageState extends ConsumerState<LeadsListPage>
           // Search
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.darkBorder))),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.border(context)))),
             child: Row(
               children: [
                 Expanded(
@@ -98,7 +98,7 @@ class _LeadsListPageState extends ConsumerState<LeadsListPage>
                       hintText: 'Search leads…',
                       prefixIcon: const Icon(Icons.search, size: 18),
                       isDense: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppTheme.darkBorder)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppTheme.border(context))),
                       contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),
@@ -119,7 +119,7 @@ class _LeadsListPageState extends ConsumerState<LeadsListPage>
           ),
           // Status Tabs
           Container(
-            color: AppTheme.darkSurface,
+            color: AppTheme.surface(context),
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
@@ -313,7 +313,7 @@ class _LeadsListPageState extends ConsumerState<LeadsListPage>
   Widget _buildStatsRow(Map<String, dynamic> d) {
     return Container(
       padding: const EdgeInsets.all(12),
-      color: AppTheme.darkBackground,
+      color: AppTheme.bg(context),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -462,7 +462,7 @@ class _LeadCard extends StatelessWidget {
               ]),
             ],
             const SizedBox(height: 8),
-            const Divider(height: 1, color: AppTheme.darkBorder),
+            Divider(height: 1, color: AppTheme.border(context)),
             const SizedBox(height: 6),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

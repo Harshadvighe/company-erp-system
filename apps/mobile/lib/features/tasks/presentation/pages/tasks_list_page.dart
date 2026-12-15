@@ -58,13 +58,13 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
-  // Enterprise palette shared with the rest of SAARK ERP
-  static const Color _bgPage = AppTheme.darkBackground;
-  static const Color _bgCard = AppTheme.darkSurface;
-  static const Color _border = AppTheme.darkBorder;
-  static const Color _inkPrimary = AppTheme.darkText;
-  static const Color _inkSecondary = AppTheme.darkTextSecondary;
-  static const Color _inkMuted = AppTheme.darkTextMuted;
+  // Adaptive enterprise palette shared with the rest of SAARK ERP
+  Color get _bgPage => AppTheme.bg(context);
+  Color get _bgCard => AppTheme.surface(context);
+  Color get _border => AppTheme.border(context);
+  Color get _inkPrimary => AppTheme.textPrimary(context);
+  Color get _inkSecondary => AppTheme.textSecondary(context);
+  Color get _inkMuted => AppTheme.textMuted(context);
 
   @override
   void initState() {
@@ -308,7 +308,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     color: accent,
                   ),
                   const SizedBox(width: 6),
-                  const Text(
+                  Text(
                     'Drag & Drop User Roster',
                     style: TextStyle(
                       fontSize: 13.5,
@@ -321,7 +321,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               Container(
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
-                  color: AppTheme.darkCard,
+                  color: AppTheme.card(context),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: _border),
                 ),
@@ -352,24 +352,24 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                 height: 32,
                 child: TextField(
                   controller: _rosterSearchController,
-                  style: const TextStyle(fontSize: 12.5, color: _inkPrimary),
+                  style: TextStyle(fontSize: 12.5, color: _inkPrimary),
                   decoration: InputDecoration(
                     hintText: 'Filter employees...',
-                    hintStyle: const TextStyle(fontSize: 12, color: _inkMuted),
+                    hintStyle: TextStyle(fontSize: 12, color: _inkMuted),
                     prefixIcon:
-                        const Icon(LucideIcons.search, size: 13, color: _inkMuted),
+                        Icon(LucideIcons.search, size: 13, color: _inkMuted),
                     isDense: true,
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     filled: true,
-                    fillColor: AppTheme.darkCard,
+                    fillColor: AppTheme.card(context),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(7),
-                      borderSide: const BorderSide(color: _border),
+                      borderSide: BorderSide(color: _border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(7),
-                      borderSide: const BorderSide(color: _border),
+                      borderSide: BorderSide(color: _border),
                     ),
                   ),
                 ),
@@ -378,7 +378,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                 isBlockerMode
                     ? 'Drag a user onto any task to mark them as Blocker & notify'
                     : 'Drag a user onto any task to assign & notify',
-                style: const TextStyle(fontSize: 11.5, color: _inkSecondary),
+                style: TextStyle(fontSize: 11.5, color: _inkSecondary),
               ),
             ],
           ),
@@ -411,7 +411,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               }).toList();
 
               if (filtered.isEmpty) {
-                return const Text(
+                return Text(
                   'No verified company users match your filter.',
                   style: TextStyle(fontSize: 12, color: _inkMuted),
                 );
@@ -440,7 +440,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.darkCardElevated,
+                        color: AppTheme.cardElevated(context),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: accent.withValues(alpha: 0.35),
@@ -449,7 +449,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(LucideIcons.gripVertical,
+                          Icon(LucideIcons.gripVertical,
                               size: 13, color: _inkMuted),
                           const SizedBox(width: 5),
                           CircleAvatar(
@@ -471,7 +471,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                             children: [
                               Text(
                                 fullName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: _inkPrimary,
@@ -479,7 +479,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                               ),
                               Text(
                                 subtitle,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10.5,
                                   color: _inkMuted,
                                 ),
@@ -681,7 +681,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
     final viewModeSwitcher = Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: AppTheme.darkCard,
+        color: AppTheme.card(context),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: _border,
@@ -739,7 +739,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: _bgCard,
                     border: Border(bottom: BorderSide(color: _border)),
                   ),
@@ -762,7 +762,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
             const SizedBox(width: 8),
           ],
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               LucideIcons.refreshCw,
               size: 18,
               color: _inkSecondary,
@@ -859,7 +859,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
     required VoidCallback onTap,
     bool compact = false,
   }) {
-    const unselectedFg = _inkSecondary;
+    final unselectedFg = _inkSecondary;
 
     return InkWell(
       onTap: onTap,
@@ -942,7 +942,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _bgCard,
         border: Border(bottom: BorderSide(color: _border)),
       ),
@@ -962,7 +962,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               title: 'Pending Tasks',
               value: '${stats['pending']}',
               icon: LucideIcons.hourglass,
-              color: AppTheme.darkTextSecondary,
+              color: AppTheme.textSecondary(context),
               isActive: _pendingOnly,
               onTap: () => setState(() {
                 _pendingOnly = !_pendingOnly;
@@ -1003,7 +1003,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               icon: LucideIcons.triangleAlert,
               color: overdueCount > 0
                   ? const Color(0xFFDC2626)
-                  : AppTheme.darkTextMuted,
+                  : AppTheme.textMuted(context),
               isAlert: overdueCount > 0,
               isActive: _scopeFilter == TaskScopeFilter.overdue,
               onTap: () => setState(() {
@@ -1019,7 +1019,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               icon: LucideIcons.shieldAlert,
               color: criticalCount > 0
                   ? const Color(0xFFDC2626)
-                  : AppTheme.darkTextMuted,
+                  : AppTheme.textMuted(context),
               isAlert: criticalCount > 0,
               isActive: _criticalOnly || _selectedPriority == 'CRITICAL',
               onTap: () => setState(() {
@@ -1071,7 +1071,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
         constraints: const BoxConstraints(minWidth: 148),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
         decoration: BoxDecoration(
-          color: isActive ? color.withValues(alpha: 0.06) : AppTheme.darkCard,
+          color: isActive ? color.withValues(alpha: 0.06) : AppTheme.card(context),
           borderRadius: BorderRadius.circular(9),
           border: Border.all(
             color: isActive
@@ -1154,27 +1154,27 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
       height: 40,
       child: TextField(
         controller: _searchController,
-        style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+        style: TextStyle(fontSize: 13.5, color: _inkPrimary),
         decoration: InputDecoration(
           hintText: 'Search Task ID, title, customer, machine/panel ref...',
-          hintStyle: const TextStyle(fontSize: 13, color: _inkMuted),
+          hintStyle: TextStyle(fontSize: 13, color: _inkMuted),
           prefixIcon:
-              const Icon(LucideIcons.search, size: 17, color: _inkMuted),
+              Icon(LucideIcons.search, size: 17, color: _inkMuted),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
-                  icon: const Icon(LucideIcons.x, size: 15, color: _inkMuted),
+                  icon: Icon(LucideIcons.x, size: 15, color: _inkMuted),
                   onPressed: () => _searchController.clear(),
                 )
               : null,
           filled: true,
-          fillColor: AppTheme.darkCard,
+          fillColor: AppTheme.card(context),
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: _border)),
+              borderSide: BorderSide(color: _border)),
           enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: _border)),
+              borderSide: BorderSide(color: _border)),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
             borderSide: const BorderSide(color: AppTheme.primary),
@@ -1390,7 +1390,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
         ),
         Text(
           '$filteredCount tasks shown',
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 12, color: _inkMuted, fontWeight: FontWeight.w500),
         ),
       ],
@@ -1398,7 +1398,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _bgCard,
         border: Border(bottom: BorderSide(color: _border)),
       ),
@@ -1448,7 +1448,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
   }) {
     return PopupMenuButton<T>(
       tooltip: tooltip,
-      color: AppTheme.darkCard,
+      color: AppTheme.card(context),
       onSelected: onSelected,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       itemBuilder: (_) => items,
@@ -1471,7 +1471,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 11),
       decoration: BoxDecoration(
-        color: highlighted ? accent.withValues(alpha: 0.08) : AppTheme.darkCard,
+        color: highlighted ? accent.withValues(alpha: 0.08) : AppTheme.card(context),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: highlighted ? accent : _border),
       ),
@@ -1659,8 +1659,8 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: const BoxDecoration(
-                    color: AppTheme.darkCard,
+                  decoration: BoxDecoration(
+                    color: AppTheme.card(context),
                     borderRadius:
                         BorderRadius.vertical(top: Radius.circular(9)),
                     border: Border(bottom: BorderSide(color: _border)),
@@ -1711,7 +1711,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             border:
-                isLast ? null : const Border(bottom: BorderSide(color: _border)),
+                isLast ? null : Border(bottom: BorderSide(color: _border)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -1753,7 +1753,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                         task.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             color: _inkPrimary),
@@ -1771,7 +1771,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                         ].take(2).join(' • '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, color: _inkMuted),
+                        style: TextStyle(fontSize: 11.5, color: _inkMuted),
                       ),
                       _buildBlockerBadgeRow(task, compact: true),
                     ],
@@ -1802,7 +1802,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                         task.assigneeDesignation!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: _inkMuted),
+                        style: TextStyle(fontSize: 11, color: _inkMuted),
                       ),
                   ],
                 ),
@@ -1817,7 +1817,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                   task.departmentName ?? task.assigneeDepartment ?? '—',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12.5,
                       color: _inkSecondary,
                       fontWeight: FontWeight.w500),
@@ -1881,7 +1881,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
                             value: task.progress.clamp(0, 100) / 100.0,
-                            backgroundColor: AppTheme.darkBorderSubtle,
+                            backgroundColor: AppTheme.borderSubtle(context),
                             valueColor: AlwaysStoppedAnimation<Color>(
                               task.progress == 100
                                   ? AppTheme.success
@@ -1894,7 +1894,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                       const SizedBox(width: 6),
                       Text(
                         '${task.progress}%',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: _inkPrimary),
@@ -1931,7 +1931,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     )
                   else
                     IconButton(
-                      icon: const Icon(LucideIcons.eye,
+                      icon: Icon(LucideIcons.eye,
                           size: 16, color: _inkSecondary),
                       tooltip: 'View Task Detail',
                       onPressed: () => context.go('/tasks/${task.id}'),
@@ -2059,13 +2059,13 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: AppTheme.darkCardElevated,
+                              color: AppTheme.cardElevated(context),
                               borderRadius: BorderRadius.circular(5),
                             ),
                             child: Text(
                               task.taskCategory!,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 11.5,
                                   color: _inkSecondary,
                                   fontWeight: FontWeight.w500),
@@ -2083,7 +2083,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               const SizedBox(height: 10),
               Text(
                 task.title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: _inkPrimary,
@@ -2095,7 +2095,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                   task.description!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, color: _inkSecondary),
+                  style: TextStyle(fontSize: 13.5, color: _inkSecondary),
                 ),
               ],
               const SizedBox(height: 10),
@@ -2112,7 +2112,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                       const SizedBox(width: 5),
                       Text(
                         task.assigneeName ?? 'Unassigned',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 13,
                             color: _inkPrimary,
                             fontWeight: FontWeight.w600),
@@ -2123,11 +2123,11 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.building2,
+                        Icon(LucideIcons.building2,
                             size: 14, color: _inkMuted),
                         const SizedBox(width: 4),
                         Text(task.departmentName!,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12.5, color: _inkSecondary)),
                       ],
                     ),
@@ -2160,7 +2160,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                       decoration: BoxDecoration(
                         color: isOverdue
                             ? AppTheme.error.withValues(alpha: 0.12)
-                            : AppTheme.darkCardElevated,
+                            : AppTheme.cardElevated(context),
                         borderRadius: BorderRadius.circular(5),
                       ),
                       child: Row(
@@ -2208,7 +2208,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                               borderRadius: BorderRadius.circular(4),
                               child: LinearProgressIndicator(
                                 value: task.progress.clamp(0, 100) / 100.0,
-                                backgroundColor: AppTheme.darkBorderSubtle,
+                                backgroundColor: AppTheme.borderSubtle(context),
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   task.progress == 100
                                       ? AppTheme.success
@@ -2221,7 +2221,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                           const SizedBox(width: 10),
                           Text(
                             '${task.progress}%',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 13,
                                 color: _inkPrimary,
                                 fontWeight: FontWeight.w700),
@@ -2233,12 +2233,12 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
 
                   final hoursBtn = TextButton.icon(
                     onPressed: () => _showLogHoursDialog(task),
-                    icon: const Icon(LucideIcons.clock,
+                    icon: Icon(LucideIcons.clock,
                         size: 15, color: _inkSecondary),
                     label: Text(
                       '${task.actualHours}/${task.estimatedHours}h',
                       style:
-                          const TextStyle(fontSize: 12.5, color: _inkSecondary),
+                          TextStyle(fontSize: 12.5, color: _inkSecondary),
                     ),
                   );
 
@@ -2453,8 +2453,8 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: const BoxDecoration(
-              color: AppTheme.darkCard,
+            decoration: BoxDecoration(
+              color: AppTheme.card(context),
               borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
               border: Border(bottom: BorderSide(color: _border)),
             ),
@@ -2465,7 +2465,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: _inkPrimary),
@@ -2497,7 +2497,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     alignment: Alignment.center,
                     child: Text('No tasks in $title',
                         style:
-                            const TextStyle(color: _inkMuted, fontSize: 12.5)),
+                            TextStyle(color: _inkMuted, fontSize: 12.5)),
                   )
                 : ListView.builder(
                     shrinkWrap: true,
@@ -2520,7 +2520,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
       task: task,
       canManage: canManage,
       child: Card(
-      color: AppTheme.darkCard,
+      color: AppTheme.card(context),
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -2605,7 +2605,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                 task.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: _inkPrimary,
@@ -2619,7 +2619,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                       borderRadius: BorderRadius.circular(3),
                       child: LinearProgressIndicator(
                         value: task.progress.clamp(0, 100) / 100.0,
-                        backgroundColor: AppTheme.darkBorderSubtle,
+                        backgroundColor: AppTheme.borderSubtle(context),
                         valueColor: AlwaysStoppedAnimation<Color>(
                           task.progress == 100
                               ? AppTheme.success
@@ -2631,7 +2631,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                   ),
                   const SizedBox(width: 8),
                   Text('${task.progress}%',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           color: _inkSecondary)),
@@ -2644,7 +2644,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     child: Text(
                       task.assigneeName ?? 'Unassigned',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
                           color: _inkSecondary,
                           fontWeight: FontWeight.w500),
@@ -2679,9 +2679,9 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
         task.assignedByStaffId == user?.staffId;
 
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert, size: 18, color: _inkMuted),
+      icon: Icon(Icons.more_vert, size: 18, color: _inkMuted),
       tooltip: 'Task options',
-      color: AppTheme.darkCard,
+      color: AppTheme.card(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       onSelected: (action) {
         if (action == 'VIEW') context.go('/tasks/${task.id}');
@@ -2702,7 +2702,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               ],
             ),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'VIEW',
           child: Row(
             children: [
@@ -2759,7 +2759,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text('Update Progress: ${task.taskNumber}',
-              style: const TextStyle(
+              style: TextStyle(
                   color: _inkPrimary, fontWeight: FontWeight.w700)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2793,7 +2793,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                       decoration: BoxDecoration(
                         color: newProgress.round() == preset
                             ? AppTheme.primary
-                            : AppTheme.darkCard,
+                            : AppTheme.card(context),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -2864,7 +2864,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
         backgroundColor: _bgCard,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Text('Log Work Hours (${task.taskNumber})',
-            style: const TextStyle(
+            style: TextStyle(
                 color: _inkPrimary, fontWeight: FontWeight.w700)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2872,14 +2872,14 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
           children: [
             Text(
               'Current: ${task.actualHours} hrs logged (Est: ${task.estimatedHours} hrs)',
-              style: const TextStyle(fontSize: 13, color: _inkSecondary),
+              style: TextStyle(fontSize: 13, color: _inkSecondary),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: hoursController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: _inkPrimary),
+              style: TextStyle(color: _inkPrimary),
               decoration:
                   const InputDecoration(labelText: 'Hours spent (e.g. 2.5) *'),
             ),
@@ -2887,7 +2887,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
             TextField(
               controller: notesController,
               maxLines: 2,
-              style: const TextStyle(color: _inkPrimary),
+              style: TextStyle(color: _inkPrimary),
               decoration: const InputDecoration(
                 labelText: 'Activity notes (optional)',
                 hintText: 'e.g. Completed wiring and panel load tests',
@@ -2952,12 +2952,12 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
             const Icon(LucideIcons.trash2, color: Color(0xFFDC2626), size: 20),
             const SizedBox(width: 8),
             Text('Delete ${task.taskNumber}?',
-                style: const TextStyle(color: _inkPrimary)),
+                style: TextStyle(color: _inkPrimary)),
           ],
         ),
         content: Text(
           'Permanently delete task "${task.title}"? Comments and activity history will also be removed.',
-          style: const TextStyle(color: _inkSecondary),
+          style: TextStyle(color: _inkSecondary),
         ),
         actions: [
           TextButton(
@@ -3033,19 +3033,19 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
         children: [
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: const BoxDecoration(
-                color: AppTheme.darkBorderSubtle, shape: BoxShape.circle),
-            child: const Icon(LucideIcons.clipboardCheck,
+            decoration: BoxDecoration(
+                color: AppTheme.borderSubtle(context), shape: BoxShape.circle),
+            child: Icon(LucideIcons.clipboardCheck,
                 size: 42, color: _inkMuted),
           ),
           const SizedBox(height: 14),
-          const Text('No matching tasks found',
+          Text('No matching tasks found',
               style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: _inkPrimary)),
           const SizedBox(height: 6),
-          const Text(
+          Text(
               'Adjust search or filters, or create a new industrial task.',
               style: TextStyle(fontSize: 13.5, color: _inkMuted)),
           const SizedBox(height: 16),

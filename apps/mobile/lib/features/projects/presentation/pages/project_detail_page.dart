@@ -131,7 +131,7 @@ class _ProjectDetailContentState extends State<_ProjectDetailContent> with Singl
         // Header card
         Container(
           padding: const EdgeInsets.all(16),
-          color: AppTheme.darkSurface,
+          color: AppTheme.surface(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -233,7 +233,7 @@ class _ProjectDetailContentState extends State<_ProjectDetailContent> with Singl
       itemBuilder: (context, i) {
         final t = tasks[i];
         return Card(
-          color: AppTheme.darkSurface,
+          color: AppTheme.surface(context),
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             title: Text(t['title'] ?? ''),
@@ -264,7 +264,7 @@ class _ProjectDetailContentState extends State<_ProjectDetailContent> with Singl
       itemBuilder: (context, i) {
         final m = milestones[i];
         return Card(
-          color: AppTheme.darkSurface,
+          color: AppTheme.surface(context),
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             leading: const Icon(Icons.flag_circle, color: AppTheme.primary),
@@ -289,7 +289,7 @@ class _ProjectDetailContentState extends State<_ProjectDetailContent> with Singl
         final mem = members[i];
         final staff = mem['staff'];
         return Card(
-          color: AppTheme.darkSurface,
+          color: AppTheme.surface(context),
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             leading: CircleAvatar(
@@ -345,7 +345,7 @@ class _ProjectDetailContentState extends State<_ProjectDetailContent> with Singl
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppTheme.darkSurface,
+              color: AppTheme.surface(context),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: Colors.white10),
             ),
@@ -371,7 +371,7 @@ class _ProjectDetailContentState extends State<_ProjectDetailContent> with Singl
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.darkSurface,
+        color: AppTheme.surface(context),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
@@ -432,7 +432,7 @@ class _ProjectDetailContentState extends State<_ProjectDetailContent> with Singl
       itemBuilder: (context, i) {
         final d = docs[i];
         return Card(
-          color: AppTheme.darkSurface,
+          color: AppTheme.surface(context),
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             leading: Container(
@@ -461,7 +461,7 @@ class _ProjectDetailContentState extends State<_ProjectDetailContent> with Singl
 
   Widget _infoTile(String label, String value) {
     return Card(
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         title: Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),

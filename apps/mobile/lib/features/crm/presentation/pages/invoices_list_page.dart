@@ -541,7 +541,7 @@ class _InvoicesListPageState extends ConsumerState<InvoicesListPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.bg(context),
       appBar: AppBar(
         title: const Text('Commercial Invoices & Accounts'),
         actions: [
@@ -583,9 +583,9 @@ class _InvoicesListPageState extends ConsumerState<InvoicesListPage>
   Widget _buildMetricsHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: const BoxDecoration(
-        color: AppTheme.darkSurface,
-        border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        border: Border(bottom: BorderSide(color: AppTheme.border(context))),
       ),
       child: Row(
         children: [
@@ -603,9 +603,9 @@ class _InvoicesListPageState extends ConsumerState<InvoicesListPage>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: AppTheme.darkCard,
+        color: AppTheme.card(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -615,7 +615,7 @@ class _InvoicesListPageState extends ConsumerState<InvoicesListPage>
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.darkTextSecondary)),
+              Text(label, style: TextStyle(fontSize: 11, color: AppTheme.textSecondary(context))),
               Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color)),
             ],
           ),
@@ -627,15 +627,15 @@ class _InvoicesListPageState extends ConsumerState<InvoicesListPage>
   Widget _buildSearchBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       child: TextField(
         controller: _searchController,
         decoration: InputDecoration(
           hintText: 'Search invoices by INV #, customer, PO #, or E-Way Bill #...',
-          prefixIcon: const Icon(Icons.search, size: 20, color: AppTheme.darkTextSecondary),
+          prefixIcon: Icon(Icons.search, size: 20, color: AppTheme.textSecondary(context)),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
-                  icon: const Icon(Icons.clear, size: 18, color: AppTheme.darkTextSecondary),
+                  icon: Icon(Icons.clear, size: 18, color: AppTheme.textSecondary(context)),
                   onPressed: () {
                     _searchController.clear();
                     _loadInvoices();

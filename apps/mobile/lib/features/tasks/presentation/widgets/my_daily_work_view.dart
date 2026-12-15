@@ -395,10 +395,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.darkSurface,
+          backgroundColor: AppTheme.surface(context),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: const BorderSide(color: AppTheme.darkBorder),
+            side: BorderSide(color: AppTheme.border(context)),
           ),
           title: const Row(
             children: [
@@ -421,7 +421,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
             child: ListView.separated(
               itemCount: tasks.length,
               separatorBuilder: (_, __) =>
-                  const Divider(height: 1, color: AppTheme.darkBorder),
+                  Divider(height: 1, color: AppTheme.border(context)),
               itemBuilder: (_, index) {
                 final task = tasks[index];
                 final line = '• ${task.taskNumber}: ${task.title}';
@@ -445,9 +445,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                             ),
                             Text(
                               '${task.taskNumber} • ${task.status}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: AppTypography.scaleLabelMedium,
-                                color: AppTheme.darkTextMuted,
+                                color: AppTheme.textMuted(context),
                               ),
                             ),
                           ],
@@ -554,7 +554,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.45)),
@@ -623,10 +623,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.darkSurface,
+          backgroundColor: AppTheme.surface(context),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: const BorderSide(color: AppTheme.darkBorder),
+            side: BorderSide(color: AppTheme.border(context)),
           ),
           title: Text(
             'Flag Entry (${row['employeeName'] ?? ''})',
@@ -696,10 +696,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: AppTheme.darkBorder),
+          side: BorderSide(color: AppTheme.border(context)),
         ),
         title: Row(
           children: [
@@ -765,12 +765,12 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                 ],
                 if (attachments.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     'Attachments',
                     style: TextStyle(
                       fontSize: AppTypography.scaleLabelMedium,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.darkTextMuted,
+                      color: AppTheme.textMuted(context),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -790,9 +790,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                           width: 140,
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: AppTheme.darkBackground,
+                            color: AppTheme.bg(context),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppTheme.darkBorder),
+                            border: Border.all(color: AppTheme.border(context)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -837,9 +837,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                                 name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: AppTypography.scaleLabelSmall,
-                                  color: AppTheme.darkTextSecondary,
+                                  color: AppTheme.textSecondary(context),
                                 ),
                               ),
                             ],
@@ -892,10 +892,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: AppTheme.darkBorder),
+          side: BorderSide(color: AppTheme.border(context)),
         ),
         title: const Text(
           'Delete Daily Work Log?',
@@ -907,8 +907,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
         ),
         content: Text(
           'Remove daily work entry for ${row['workDate'] ?? ''}?',
-          style: const TextStyle(
-            color: AppTheme.darkTextSecondary,
+          style: TextStyle(
+            color: AppTheme.textSecondary(context),
             fontSize: AppTypography.scaleBodyMedium,
           ),
         ),
@@ -1077,7 +1077,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
             ),
       builder: (context, child) {
         return Theme(
-          data: AppTheme.darkTheme,
+          data: Theme.of(context),
           child: child ?? const SizedBox.shrink(),
         );
       },
@@ -1102,11 +1102,11 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
             constraints: const BoxConstraints(maxWidth: 420),
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppTheme.darkSurface,
+              color: AppTheme.surface(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.darkBorder),
+              border: Border.all(color: AppTheme.border(context)),
             ),
-            child: const Column(
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.lock_outline_rounded,
@@ -1115,7 +1115,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                 Text(
                   'Sign in required',
                   style: TextStyle(
-                    color: AppTheme.darkText,
+                    color: AppTheme.textPrimary(context),
                     fontSize: AppTypography.scaleTitleLarge,
                     fontWeight: AppTypography.semiBold,
                   ),
@@ -1125,7 +1125,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                   'Sign in to your SAARK ERP account to access Daily Work updates and reports.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: AppTheme.darkTextSecondary,
+                    color: AppTheme.textSecondary(context),
                     fontSize: AppTypography.scaleBodyMedium,
                   ),
                 ),
@@ -1264,9 +1264,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: const BoxDecoration(
-        color: AppTheme.darkSurface,
-        border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        border: Border(bottom: BorderSide(color: AppTheme.border(context))),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -1394,7 +1394,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                 ? color
                 : (isAlert
                     ? color.withValues(alpha: 0.45)
-                    : AppTheme.darkBorder),
+                    : AppTheme.border(context)),
           ),
         ),
         child: Row(
@@ -1543,24 +1543,24 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       statusColor = AppTheme.error;
     } else {
       statusLabel = 'Cutoff 6:00 PM';
-      statusColor = AppTheme.darkTextSecondary;
+      statusColor = AppTheme.textSecondary(context);
     }
 
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.darkSurface,
+        color: AppTheme.surface(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: AppTheme.darkCard,
+            decoration: BoxDecoration(
+              color: AppTheme.card(context),
               borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-              border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+              border: Border(bottom: BorderSide(color: AppTheme.border(context))),
             ),
             child: Wrap(
               spacing: 10,
@@ -1777,17 +1777,17 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
 
                 Row(
                   children: [
-                    const Text(
+                    Text(
                       'Attachments',
                       style: TextStyle(
                         fontSize: AppTypography.scaleBodySmall,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.darkTextSecondary,
+                        color: AppTheme.textSecondary(context),
                       ),
                     ),
                     const Spacer(),
                     if (_uploadingMedia)
-                      const Row(
+                      Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           SizedBox(
@@ -1800,7 +1800,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                             'Uploading...',
                             style: TextStyle(
                               fontSize: AppTypography.scaleLabelMedium,
-                              color: AppTheme.darkTextSecondary,
+                              color: AppTheme.textSecondary(context),
                             ),
                           ),
                         ],
@@ -1906,10 +1906,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: AppTypography.scaleLabelSmall,
             fontWeight: FontWeight.w600,
-            color: AppTheme.darkTextMuted,
+            color: AppTheme.textMuted(context),
           ),
         ),
         const SizedBox(height: 4),
@@ -1920,24 +1920,24 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           items: items,
           onChanged: onChanged,
           isDense: true,
-          dropdownColor: AppTheme.darkSurface,
+          dropdownColor: AppTheme.surface(context),
           style: const TextStyle(
             fontSize: AppTypography.scaleBodySmall,
             color: Colors.white,
           ),
           decoration: InputDecoration(
             filled: true,
-            fillColor: AppTheme.darkBackground,
+            fillColor: AppTheme.bg(context),
             isDense: true,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(6),
-              borderSide: const BorderSide(color: AppTheme.darkBorder),
+              borderSide: BorderSide(color: AppTheme.border(context)),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(6),
-              borderSide: const BorderSide(color: AppTheme.darkBorder),
+              borderSide: BorderSide(color: AppTheme.border(context)),
             ),
           ),
         ),
@@ -1982,10 +1982,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
   Widget _buildFieldLabel(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: AppTypography.scaleBodySmall,
         fontWeight: FontWeight.w600,
-        color: AppTheme.darkTextSecondary,
+        color: AppTheme.textSecondary(context),
       ),
     );
   }
@@ -1993,20 +1993,20 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
   InputDecoration _inputDecoration({required String hintText}) {
     return InputDecoration(
       hintText: hintText,
-      hintStyle: const TextStyle(
-        color: AppTheme.darkTextMuted,
+      hintStyle: TextStyle(
+        color: AppTheme.textMuted(context),
         fontSize: AppTypography.scaleBodySmall,
       ),
       filled: true,
-      fillColor: AppTheme.darkBackground,
+      fillColor: AppTheme.bg(context),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: AppTheme.darkBorder),
+        borderSide: BorderSide(color: AppTheme.border(context)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: AppTheme.darkBorder),
+        borderSide: BorderSide(color: AppTheme.border(context)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(6),
@@ -2029,9 +2029,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: AppTheme.darkBackground,
+        color: AppTheme.bg(context),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Row(
         children: [
@@ -2078,9 +2078,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                 ),
                 Text(
                   '${isVideo ? 'VIDEO' : 'PHOTO'} • $sizeLabel',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: AppTypography.scaleLabelSmall,
-                    color: AppTheme.darkTextMuted,
+                    color: AppTheme.textMuted(context),
                   ),
                 ),
               ],
@@ -2088,14 +2088,14 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           ),
           IconButton(
             tooltip: 'Open media',
-            icon: const Icon(Icons.open_in_new_rounded,
-                size: 16, color: AppTheme.darkTextSecondary),
+            icon: Icon(Icons.open_in_new_rounded,
+                size: 16, color: AppTheme.textSecondary(context)),
             onPressed: rawUrl.isEmpty ? null : () => _openAttachment(item),
           ),
           IconButton(
             tooltip: 'Remove attachment',
-            icon: const Icon(Icons.close_rounded,
-                size: 16, color: AppTheme.darkTextSecondary),
+            icon: Icon(Icons.close_rounded,
+                size: 16, color: AppTheme.textSecondary(context)),
             onPressed: () {
               setState(() {
                 final copy = [..._attachments];
@@ -2117,19 +2117,19 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.darkSurface,
+        color: AppTheme.surface(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: AppTheme.darkCard,
+            decoration: BoxDecoration(
+              color: AppTheme.card(context),
               borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-              border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+              border: Border(bottom: BorderSide(color: AppTheme.border(context))),
             ),
             child: Wrap(
               spacing: 10,
@@ -2207,8 +2207,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppTheme.border(context))),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2327,8 +2327,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                     hintText: _reportScope == 'all'
                         ? 'Search employee, shift, category, blocker, or date...'
                         : 'Search work, shift, category, blocker, or date...',
-                    hintStyle: const TextStyle(
-                      color: AppTheme.darkTextMuted,
+                    hintStyle: TextStyle(
+                      color: AppTheme.textMuted(context),
                       fontSize: AppTypography.scaleBodySmall,
                     ),
                     prefixIcon: const Icon(
@@ -2347,17 +2347,17 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                           )
                         : null,
                     filled: true,
-                    fillColor: AppTheme.darkBackground,
+                    fillColor: AppTheme.bg(context),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: const BorderSide(color: AppTheme.darkBorder),
+                      borderSide: BorderSide(color: AppTheme.border(context)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: const BorderSide(color: AppTheme.darkBorder),
+                      borderSide: BorderSide(color: AppTheme.border(context)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
@@ -2371,11 +2371,11 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           if (!_reportLoading && _reportRows.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: const BoxDecoration(
-                color: AppTheme.darkCard,
-                border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+              decoration: BoxDecoration(
+                color: AppTheme.card(context),
+                border: Border(bottom: BorderSide(color: AppTheme.border(context))),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Expanded(
                     child: Text(
@@ -2384,7 +2384,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                         fontSize: AppTypography.scaleLabelSmall,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.6,
-                        color: AppTheme.darkTextMuted,
+                        color: AppTheme.textMuted(context),
                       ),
                     ),
                   ),
@@ -2394,7 +2394,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                       fontSize: AppTypography.scaleLabelSmall,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.6,
-                      color: AppTheme.darkTextMuted,
+                      color: AppTheme.textMuted(context),
                     ),
                   ),
                 ],
@@ -2410,10 +2410,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
               child: Column(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.fact_check_outlined,
                     size: 34,
-                    color: AppTheme.darkTextMuted,
+                    color: AppTheme.textMuted(context),
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -2421,8 +2421,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                         ? 'No alerts in selected range'
                         : 'No daily work updates found',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppTheme.darkTextSecondary,
+                    style: TextStyle(
+                      color: AppTheme.textSecondary(context),
                       fontSize: AppTypography.scaleBodyMedium,
                       fontWeight: FontWeight.w500,
                     ),
@@ -2456,10 +2456,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: AppTheme.darkBackground,
+        color: AppTheme.bg(context),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: value == 'ALL' ? AppTheme.darkBorder : AppTheme.primary,
+          color: value == 'ALL' ? AppTheme.border(context) : AppTheme.primary,
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -2467,7 +2467,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           value: value,
           items: items,
           onChanged: onChanged,
-          dropdownColor: AppTheme.darkSurface,
+          dropdownColor: AppTheme.surface(context),
           isDense: true,
           style: TextStyle(
             fontSize: AppTypography.scaleLabelMedium,
@@ -2559,7 +2559,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           left: BorderSide(color: badgeColor, width: 3),
           bottom: isLast
               ? BorderSide.none
-              : const BorderSide(color: AppTheme.darkBorder),
+              : BorderSide(color: AppTheme.border(context)),
         ),
       ),
       child: Column(
@@ -2591,9 +2591,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                         if (employeeId.isNotEmpty) employeeId,
                         if (department.isNotEmpty) department,
                       ].join(' • '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: AppTypography.scaleLabelMedium,
-                        color: AppTheme.darkTextSecondary,
+                        color: AppTheme.textSecondary(context),
                       ),
                     ),
                   if (hasSubmittedRecord) ...[
@@ -2619,10 +2619,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                       tooltip: 'View full shift log',
                       padding: const EdgeInsets.only(left: 2),
                       constraints: const BoxConstraints(),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.visibility_outlined,
                         size: 17,
-                        color: AppTheme.darkTextSecondary,
+                        color: AppTheme.textSecondary(context),
                       ),
                       onPressed: () => _openEntryDetailModal(row),
                     ),
@@ -2656,10 +2656,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                       tooltip: 'Delete entry',
                       padding: const EdgeInsets.only(left: 2),
                       constraints: const BoxConstraints(),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline_rounded,
                         size: 17,
-                        color: AppTheme.darkTextSecondary,
+                        color: AppTheme.textSecondary(context),
                       ),
                       onPressed: () => _confirmDeleteLog(row),
                     ),
@@ -2737,9 +2737,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppTheme.darkBackground,
+                      color: AppTheme.bg(context),
                       borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppTheme.darkBorder),
+                      border: Border.all(color: AppTheme.border(context)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -2758,9 +2758,9 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: AppTypography.scaleLabelMedium,
-                              color: AppTheme.darkTextSecondary,
+                              color: AppTheme.textSecondary(context),
                             ),
                           ),
                         ),
@@ -2782,13 +2782,13 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: AppTypography.scaleLabelSmall,
-          color: AppTheme.darkTextSecondary,
+          color: AppTheme.textSecondary(context),
         ),
       ),
     );
@@ -2804,7 +2804,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       default:
         return _buildStatusBadge(
           label: 'REVIEW PENDING',
-          color: AppTheme.darkTextSecondary,
+          color: AppTheme.textSecondary(context),
         );
     }
   }
@@ -2815,10 +2815,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: AppTypography.scaleLabelMedium,
             fontWeight: FontWeight.w600,
-            color: AppTheme.darkTextMuted,
+            color: AppTheme.textMuted(context),
           ),
         ),
         const SizedBox(height: 2),
@@ -2860,7 +2860,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -2912,8 +2912,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
       ),
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.white70,
-        backgroundColor: AppTheme.darkBackground,
-        side: const BorderSide(color: AppTheme.darkBorder),
+        backgroundColor: AppTheme.bg(context),
+        side: BorderSide(color: AppTheme.border(context)),
         minimumSize: Size(0, compact ? 34 : 38),
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 10 : 12,
@@ -2941,10 +2941,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
         decoration: BoxDecoration(
           color: selected
               ? accent.withValues(alpha: 0.15)
-              : AppTheme.darkBackground,
+              : AppTheme.bg(context),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: selected ? accent : AppTheme.darkBorder,
+            color: selected ? accent : AppTheme.border(context),
           ),
         ),
         child: Row(

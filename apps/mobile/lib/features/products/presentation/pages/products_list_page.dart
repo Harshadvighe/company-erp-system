@@ -62,7 +62,7 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage>
           },
         ),
         title: const Text('Products & Items'),
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -101,7 +101,7 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage>
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.darkBorder))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.border(context)))),
       child: TextField(
         controller: _searchController,
         onChanged: (v) {
@@ -112,7 +112,7 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage>
           hintText: 'Search by name, SKU, HSN…',
           prefixIcon: const Icon(Icons.search, size: 18),
           isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppTheme.darkBorder)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppTheme.border(context))),
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
       ),
@@ -121,7 +121,7 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage>
 
   Widget _buildTypeTabs() {
     return Container(
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       child: TabBar(
         controller: _tabController,
         isScrollable: true,
@@ -139,7 +139,7 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage>
       padding: const EdgeInsets.all(16),
       child: Card(
         child: DataTable(
-          headingRowColor: WidgetStateProperty.all(AppTheme.darkBackground),
+          headingRowColor: WidgetStateProperty.all(AppTheme.bg(context)),
           columns: const [
             DataColumn(label: Text('SKU', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
             DataColumn(label: Text('Product Name', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),

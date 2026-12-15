@@ -41,11 +41,11 @@ class NotificationsDialog extends ConsumerWidget {
     final unread = notifState.unreadCount;
 
     return Dialog(
-      backgroundColor: AppTheme.darkSurface,
+      backgroundColor: AppTheme.surface(context),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppTheme.darkBorder),
+        side: BorderSide(color: AppTheme.border(context)),
       ),
       child: SizedBox(
         width: 460,
@@ -79,10 +79,10 @@ class NotificationsDialog extends ConsumerWidget {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text(
+                        Text(
                           'Notifications',
                           style: TextStyle(
-                            color: AppTypography.darkTextPrimary,
+                            color: AppTheme.textPrimary(context),
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
@@ -115,26 +115,26 @@ class NotificationsDialog extends ConsumerWidget {
                     onPressed: () => ref
                         .read(notificationsProvider.notifier)
                         .fetchNotifications(),
-                    icon: const Icon(
+                    icon: Icon(
                       LucideIcons.refreshCw,
                       size: 16,
-                      color: AppTypography.darkTextSecondary,
+                      color: AppTheme.textSecondary(context),
                     ),
                   ),
                   IconButton(
                     tooltip: 'Close',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
+                    icon: Icon(
                       LucideIcons.x,
                       size: 18,
-                      color: AppTypography.darkTextSecondary,
+                      color: AppTheme.textSecondary(context),
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppTheme.darkBorder),
+            Divider(height: 1, color: AppTheme.border(context)),
 
             if (unread > 0)
               Padding(
@@ -149,8 +149,8 @@ class NotificationsDialog extends ConsumerWidget {
                     children: [
                       Text(
                         '$unread unread alert${unread == 1 ? '' : 's'}',
-                        style: const TextStyle(
-                          color: AppTypography.darkTextSecondary,
+                        style: TextStyle(
+                          color: AppTheme.textSecondary(context),
                           fontSize: 12,
                         ),
                       ),
@@ -201,25 +201,25 @@ class NotificationsDialog extends ConsumerWidget {
                         color: AppTheme.primary.withValues(alpha: 0.35),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.cake_outlined,
                           size: 18,
                           color: AppTheme.primary,
                         ),
-                        SizedBox(width: 10),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Birthday Celebrations Today — View details',
                             style: TextStyle(
-                              color: AppTypography.darkTextPrimary,
+                              color: AppTheme.textPrimary(context),
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
-                        Icon(
+                        const Icon(
                           LucideIcons.chevronRight,
                           size: 16,
                           color: AppTheme.primary,
@@ -243,8 +243,8 @@ class NotificationsDialog extends ConsumerWidget {
                       ),
                     )
                   : items.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 24,
                         vertical: 42,
                       ),
@@ -254,23 +254,23 @@ class NotificationsDialog extends ConsumerWidget {
                           Icon(
                             LucideIcons.bellOff,
                             size: 36,
-                            color: AppTypography.darkTextMuted,
+                            color: AppTheme.textMuted(context),
                           ),
-                          SizedBox(height: 12),
+                          const SizedBox(height: 12),
                           Text(
                             'All caught up',
                             style: TextStyle(
-                              color: AppTypography.darkTextPrimary,
+                              color: AppTheme.textPrimary(context),
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text(
                             'Assigned tasks and system alerts will appear here.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: AppTypography.darkTextSecondary,
+                              color: AppTheme.textSecondary(context),
                               fontSize: 13,
                             ),
                           ),
@@ -310,12 +310,12 @@ class NotificationsDialog extends ConsumerWidget {
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: item.isRead
-                                  ? AppTheme.darkCard
-                                  : AppTheme.darkCardElevated,
+                                  ? AppTheme.card(context)
+                                  : AppTheme.surface(context),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: item.isRead
-                                    ? AppTheme.darkBorder
+                                    ? AppTheme.border(context)
                                     : accent.withValues(alpha: 0.55),
                               ),
                             ),
@@ -366,7 +366,7 @@ class NotificationsDialog extends ConsumerWidget {
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 color:
-                                                    AppTypography.darkTextPrimary,
+                                                    AppTheme.textPrimary(context),
                                                 fontSize: 13.5,
                                                 fontWeight: item.isRead
                                                     ? FontWeight.w500
@@ -377,9 +377,8 @@ class NotificationsDialog extends ConsumerWidget {
                                           const SizedBox(width: 8),
                                           Text(
                                             _formatRelativeTime(item.createdAt),
-                                            style: const TextStyle(
-                                              color:
-                                                  AppTypography.darkTextMuted,
+                                            style: TextStyle(
+                                              color: AppTheme.textMuted(context),
                                               fontSize: 11,
                                             ),
                                           ),
@@ -402,7 +401,8 @@ class NotificationsDialog extends ConsumerWidget {
                                           child: Text(
                                             item.roleLabel,
                                             style: TextStyle(
-                                              color: isBlocker
+                                              color: isBlocker &&
+                                                      AppTheme.isDark(context)
                                                   ? const Color(0xFFFCA5A5)
                                                   : accent,
                                               fontSize: 10,
@@ -417,9 +417,8 @@ class NotificationsDialog extends ConsumerWidget {
                                         item.message,
                                         maxLines: 3,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color:
-                                              AppTypography.darkTextSecondary,
+                                        style: TextStyle(
+                                          color: AppTheme.textSecondary(context),
                                           fontSize: 12.5,
                                           height: 1.35,
                                         ),
@@ -453,11 +452,12 @@ class NotificationsDialog extends ConsumerWidget {
                                                             .notifier,
                                                       )
                                                       .markAsRead(item.id),
-                                                  child: const Text(
+                                                  child: Text(
                                                     'Mark read',
                                                     style: TextStyle(
-                                                      color: AppTypography
-                                                          .darkTextMuted,
+                                                      color: AppTheme.textMuted(
+                                                        context,
+                                                      ),
                                                       fontSize: 11.5,
                                                       fontWeight:
                                                           FontWeight.w500,

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
+import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+import 'package:saark_erp_mobile/core/theme/theme_toggle_button.dart';
 import 'package:saark_erp_mobile/features/crm/presentation/widgets/customer_vendor_crm_view.dart';
 import 'package:saark_erp_mobile/features/crm/presentation/widgets/sales_invoice_workspace_view.dart';
 import 'package:saark_erp_mobile/features/products/presentation/widgets/products_services_workspace_view.dart';
@@ -88,7 +90,7 @@ class _SalesMarketingPortalPageState extends ConsumerState<SalesMarketingPortalP
     final isCompact = size.width < 768;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF191A1E),
+      backgroundColor: AppTheme.bg(context),
       body: SafeArea(
         top: false,
         child: Column(
@@ -159,11 +161,11 @@ class _SalesMarketingPortalPageState extends ConsumerState<SalesMarketingPortalP
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              const Text(
+                              Text(
                                 'Select Product Category',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: AppTheme.textPrimary(context),
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 0.3,
@@ -259,6 +261,8 @@ class _SalesMarketingPortalPageState extends ConsumerState<SalesMarketingPortalP
             ),
           ),
           const SizedBox(width: 6),
+          const ThemeModeToggleButton(compact: true),
+          const SizedBox(width: 4),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -350,7 +350,7 @@ class _SiteVisitsListPageState extends ConsumerState<SiteVisitsListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.bg(context),
       appBar: AppBar(
         title: const Text('Engineering Site Visits & Inspections'),
         elevation: 0,
@@ -395,9 +395,9 @@ class _SiteVisitsListPageState extends ConsumerState<SiteVisitsListPage> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: const BoxDecoration(
-        color: AppTheme.darkSurface,
-        border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        border: Border(bottom: BorderSide(color: AppTheme.border(context))),
       ),
       child: Row(
         children: [
@@ -415,16 +415,16 @@ class _SiteVisitsListPageState extends ConsumerState<SiteVisitsListPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.darkCard,
+        color: AppTheme.card(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 6),
-          Text('$label: ', style: const TextStyle(fontSize: 12, color: AppTheme.darkTextSecondary)),
+          Text('$label: ', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(context))),
           Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
         ],
       ),
@@ -434,12 +434,12 @@ class _SiteVisitsListPageState extends ConsumerState<SiteVisitsListPage> {
   Widget _buildSearchBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       child: TextField(
         controller: _searchController,
         decoration: InputDecoration(
           hintText: 'Search site visits by customer, location, or notes...',
-          prefixIcon: const Icon(Icons.search, size: 20, color: AppTheme.darkTextSecondary),
+          prefixIcon: Icon(Icons.search, size: 20, color: AppTheme.textSecondary(context)),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear, size: 18),

@@ -302,13 +302,39 @@ class AppTheme {
   static const Color darkBorderSubtle = Color(0xFF232731);
 
   // Light Theme Colors
-  static const Color lightBackground = Color(0xFFF7F8FA);
+  static const Color lightBackground = Color(0xFFF8FAFC);
   static const Color lightSurface = Colors.white;
-  static const Color lightCard = Colors.white;
+  static const Color lightCard = Color(0xFFF1F5F9);
+  static const Color lightCardElevated = Color(0xFFE2E8F0);
   static const Color lightText = AppTypography.lightTextPrimary;
   static const Color lightTextSecondary = AppTypography.lightTextSecondary;
   static const Color lightTextMuted = AppTypography.lightTextMuted;
-  static const Color lightBorder = Color(0xFFE5E7EB);
+  static const Color lightBorder = Color(0xFFE2E8F0);
+  static const Color lightBorderSubtle = Color(0xFFF1F5F9);
+
+  // Adaptive context helpers (Dark / White Mode)
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+  static Color bg(BuildContext context) =>
+      isDark(context) ? darkBackground : lightBackground;
+  static Color surface(BuildContext context) =>
+      isDark(context) ? darkSurface : lightSurface;
+  static Color card(BuildContext context) =>
+      isDark(context) ? darkCard : lightCard;
+  static Color cardElevated(BuildContext context) =>
+      isDark(context) ? darkCardElevated : lightCardElevated;
+  static Color border(BuildContext context) =>
+      isDark(context) ? darkBorder : lightBorder;
+  static Color borderSubtle(BuildContext context) =>
+      isDark(context) ? darkBorderSubtle : lightBorderSubtle;
+  static Color textPrimary(BuildContext context) =>
+      isDark(context) ? darkText : lightText;
+  static Color textSecondary(BuildContext context) =>
+      isDark(context) ? darkTextSecondary : lightTextSecondary;
+  static Color textMuted(BuildContext context) =>
+      isDark(context) ? darkTextMuted : lightTextMuted;
+  static Color inputFill(BuildContext context) =>
+      isDark(context) ? darkCard : lightBackground;
 
   // Semantic Status Colors
   static const Color success = Color(0xFF10B981); // Emerald
@@ -627,6 +653,51 @@ class AppTheme {
           }
           return textTheme.labelSmall?.copyWith(color: lightTextSecondary);
         }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: primary);
+          }
+          return const IconThemeData(color: lightTextSecondary);
+        }),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: lightSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: lightBorder),
+        ),
+        textStyle: textTheme.bodySmall?.copyWith(color: lightText),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: lightTextSecondary,
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStateProperty.all(lightSurface),
+          shape: WidgetStateProperty.all(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: const BorderSide(color: lightBorder),
+            ),
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        alignment: Alignment.center,
+        backgroundColor: lightSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: lightBorder),
+        ),
+        titleTextStyle: textTheme.headlineSmall?.copyWith(
+          color: lightText,
+          fontWeight: AppTypography.bold,
+        ),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: lightTextSecondary,
+          height: AppTypography.leadingBody,
+        ),
       ),
     );
   }

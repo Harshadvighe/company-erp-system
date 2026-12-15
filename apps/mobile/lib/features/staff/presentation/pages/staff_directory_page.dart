@@ -58,7 +58,7 @@ class _StaffDirectoryPageState extends ConsumerState<StaffDirectoryPage> {
                       )
                     : null,
                 filled: true,
-                fillColor: AppTheme.darkSurface,
+                fillColor: AppTheme.surface(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide.none,
@@ -88,7 +88,7 @@ class _StaffDirectoryPageState extends ConsumerState<StaffDirectoryPage> {
                   itemBuilder: (context, index) {
                     final staff = staffList[index];
                     return Card(
-                      color: AppTheme.darkSurface,
+                      color: AppTheme.surface(context),
                       margin: const EdgeInsets.only(bottom: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       child: ListTile(
@@ -180,7 +180,7 @@ class _StaffDirectoryPageState extends ConsumerState<StaffDirectoryPage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         title: const Text('Add Staff Member'),
         content: SingleChildScrollView(
           child: Column(

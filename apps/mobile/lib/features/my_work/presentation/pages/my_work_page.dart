@@ -55,11 +55,11 @@ class MyWorkPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Greeting & Profile Header
-                  _buildProfileHeader(user),
+                  _buildProfileHeader(context, user),
                   const SizedBox(height: 20),
 
                   // Stat Counters
-                  _buildStatCounters(taskStats),
+                  _buildStatCounters(context, taskStats),
                   const SizedBox(height: 24),
 
                   // Pending Approvals (For PM / Admin)
@@ -81,8 +81,8 @@ class MyWorkPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   if (myTasks.isEmpty)
-                    const Card(
-                      color: AppTheme.darkSurface,
+                    Card(
+                      color: AppTheme.surface(context),
                       child: Padding(
                         padding: EdgeInsets.all(20.0),
                         child: Center(
@@ -105,8 +105,8 @@ class MyWorkPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   if (myProjects.isEmpty)
-                    const Card(
-                      color: AppTheme.darkSurface,
+                    Card(
+                      color: AppTheme.surface(context),
                       child: Padding(
                         padding: EdgeInsets.all(20.0),
                         child: Center(
@@ -126,9 +126,9 @@ class MyWorkPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildProfileHeader(AuthUser? user) {
+  Widget _buildProfileHeader(BuildContext context, AuthUser? user) {
     return Card(
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -179,26 +179,26 @@ class MyWorkPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatCounters(Map<String, dynamic> stats) {
+  Widget _buildStatCounters(BuildContext context, Map<String, dynamic> stats) {
     return Row(
       children: [
-        _statBox('Assigned', stats['assigned'] ?? 0, Colors.blue),
+        _statBox(context, 'Assigned', stats['assigned'] ?? 0, Colors.blue),
         const SizedBox(width: 8),
-        _statBox('In Progress', stats['inProgress'] ?? 0, AppTheme.primary),
+        _statBox(context, 'In Progress', stats['inProgress'] ?? 0, AppTheme.primary),
         const SizedBox(width: 8),
-        _statBox('Review', stats['pendingReview'] ?? 0, AppTheme.warning),
+        _statBox(context, 'Review', stats['pendingReview'] ?? 0, AppTheme.warning),
         const SizedBox(width: 8),
-        _statBox('Done', stats['completed'] ?? 0, AppTheme.success),
+        _statBox(context, 'Done', stats['completed'] ?? 0, AppTheme.success),
       ],
     );
   }
 
-  Widget _statBox(String label, dynamic count, Color color) {
+  Widget _statBox(BuildContext context, String label, dynamic count, Color color) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: AppTheme.darkSurface,
+          color: AppTheme.surface(context),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
@@ -254,7 +254,7 @@ class MyWorkPage extends ConsumerWidget {
 
   Widget _buildApprovalCard(BuildContext context, WidgetRef ref, dynamic item) {
     return Card(
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         title: Text(item['title'] ?? '',
@@ -301,7 +301,7 @@ class MyWorkPage extends ConsumerWidget {
       _ => 'Directly assigned',
     };
     return Card(
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -428,7 +428,7 @@ class MyWorkPage extends ConsumerWidget {
 
   Widget _buildProjectItem(BuildContext context, dynamic p) {
     return Card(
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: () => context.go('/projects/${p['id']}'),

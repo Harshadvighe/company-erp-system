@@ -238,10 +238,12 @@ class _SaarkBrandHeaderState extends State<SaarkBrandHeader> {
                             width: 0.8,
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'INDUSTRIAL',
                           style: TextStyle(
-                            color: Color(0xFFFF9E77),
+                            color: AppTheme.isDark(context)
+                                ? const Color(0xFFFF9E77)
+                                : const Color(0xFFC2410C),
                             fontSize: 8.5,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,
@@ -251,10 +253,10 @@ class _SaarkBrandHeaderState extends State<SaarkBrandHeader> {
                     ],
                   ),
                   if (!widget.isCompact)
-                    const Text(
+                    Text(
                       'Saark Exploration Pvt. Ltd.',
                       style: TextStyle(
-                        color: AppTypography.darkTextSecondary,
+                        color: AppTheme.textSecondary(context),
                         fontSize: 9.5,
                         fontWeight: FontWeight.w500,
                         letterSpacing: 0.3,

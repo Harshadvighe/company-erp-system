@@ -69,7 +69,7 @@ class _ProjectsListPageState extends ConsumerState<ProjectsListPage> {
                       )
                     : null,
                 filled: true,
-                fillColor: AppTheme.darkSurface,
+                fillColor: AppTheme.surface(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide.none,
@@ -113,7 +113,7 @@ class _ProjectsListPageState extends ConsumerState<ProjectsListPage> {
     if (project.health == 'CRITICAL') healthColor = Colors.red;
 
     return Card(
-      color: AppTheme.darkSurface,
+      color: AppTheme.surface(context),
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
@@ -250,7 +250,7 @@ class _ProjectsListPageState extends ConsumerState<ProjectsListPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: AppTheme.darkSurface,
+          backgroundColor: AppTheme.surface(context),
           title: const Text('Create New Project'),
           content: SingleChildScrollView(
             child: Column(

@@ -97,14 +97,14 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   List<Map<String, dynamic>> _dbDepartments = [];
   List<Map<String, dynamic>> _teams = [];
 
-  // Enterprise dark palette shared by SAARK ERP modules
-  static const Color _bgPage = AppTheme.darkBackground;
-  static const Color _bgCard = AppTheme.darkSurface;
-  static const Color _border = AppTheme.darkBorder;
-  static const Color _inkPrimary = AppTheme.darkText;
-  static const Color _inkSecondary = AppTheme.darkTextSecondary;
-  static const Color _inkMuted = AppTheme.darkTextMuted;
-  static const Color _inputFill = AppTheme.darkCard;
+  // Adaptive enterprise palette shared by SAARK ERP modules
+  Color get _bgPage => AppTheme.bg(context);
+  Color get _bgCard => AppTheme.surface(context);
+  Color get _border => AppTheme.border(context);
+  Color get _inkPrimary => AppTheme.textPrimary(context);
+  Color get _inkSecondary => AppTheme.textSecondary(context);
+  Color get _inkMuted => AppTheme.textMuted(context);
+  Color get _inputFill => AppTheme.inputFill(context);
 
   @override
   void initState() {
@@ -346,7 +346,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                       Expanded(
                         child: Text(
                           title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: _inkPrimary,
@@ -354,7 +354,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(LucideIcons.x,
+                        icon: Icon(LucideIcons.x,
                             size: 18, color: _inkMuted),
                         onPressed: () => Navigator.of(ctx).pop(),
                       ),
@@ -365,22 +365,22 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                     controller: searchCtrl,
                     autofocus: true,
                     onChanged: (_) => setModalState(() {}),
-                    style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+                    style: TextStyle(fontSize: 13.5, color: _inkPrimary),
                     decoration: InputDecoration(
                       hintText:
                           'Search by name, username, department, or designation',
                       hintStyle:
-                          const TextStyle(color: _inkMuted, fontSize: 13),
+                          TextStyle(color: _inkMuted, fontSize: 13),
                       filled: true,
                       fillColor: _inputFill,
                       isDense: true,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: _border),
+                        borderSide: BorderSide(color: _border),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: _border),
+                        borderSide: BorderSide(color: _border),
                       ),
                     ),
                   ),
@@ -390,7 +390,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                       dense: true,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
-                      title: const Text(
+                      title: Text(
                         'Unassigned (Open Queue)',
                         style: TextStyle(
                             fontSize: 13.5,
@@ -406,10 +406,10 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                         onSelected(null);
                       },
                     ),
-                  const Divider(height: 12, color: _border),
+                  Divider(height: 12, color: _border),
                   Expanded(
                     child: filtered.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text(
                               'No verified company employees match your search.',
                               style: TextStyle(fontSize: 13, color: _inkMuted),
@@ -418,7 +418,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                         : ListView.separated(
                             itemCount: filtered.length,
                             separatorBuilder: (_, __) =>
-                                const Divider(height: 1, color: _border),
+                                Divider(height: 1, color: _border),
                             itemBuilder: (_, idx) {
                               final s = filtered[idx];
                               final sid = s['id']?.toString();
@@ -457,7 +457,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                                 ),
                                 title: Text(
                                   (s['fullName'] ?? '').toString(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                     color: _inkPrimary,
@@ -472,7 +472,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                                   ].join(' • '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 12, color: _inkMuted),
                                 ),
                                 trailing: isSel
@@ -586,7 +586,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           backgroundColor: _bgCard,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          title: const Text('Confirm Task Creation',
+          title: Text('Confirm Task Creation',
               style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
@@ -597,7 +597,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
             children: [
               Text(
                 _titleController.text.trim(),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     color: _inkPrimary),
@@ -738,14 +738,14 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           SizedBox(
             width: 96,
             child: Text('$k:',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5,
                     color: _inkMuted,
                     fontWeight: FontWeight.w500)),
           ),
           Expanded(
             child: Text(v,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5,
                     color: _inkPrimary,
                     fontWeight: FontWeight.w600)),
@@ -854,7 +854,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   Widget _buildSubHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _bgCard,
         border: Border(bottom: BorderSide(color: _border)),
       ),
@@ -867,7 +867,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                 onPressed: widget.onCancel,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _inkSecondary,
-                  side: const BorderSide(color: _border),
+                  side: BorderSide(color: _border),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   shape: RoundedRectangleBorder(
@@ -886,7 +886,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                           : 'Create Industrial Task',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w700,
                         color: _inkPrimary,
@@ -948,7 +948,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: _inkPrimary,
@@ -960,7 +960,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
               if (trailing != null) trailing,
             ],
           ),
-          const Divider(height: 22, color: _border),
+          Divider(height: 22, color: _border),
           child,
         ],
       ),
@@ -975,7 +975,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           Flexible(
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: _inkPrimary),
@@ -1002,10 +1002,10 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: _border)),
+          borderSide: BorderSide(color: _border)),
       enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: _border)),
+          borderSide: BorderSide(color: _border)),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
@@ -1026,7 +1026,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           _fieldLabel('Task Title', required: true),
           TextFormField(
             controller: _titleController,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 14, color: _inkPrimary, fontWeight: FontWeight.w500),
             decoration: _inputDec(hint: 'Enter a concise task title'),
             validator: (v) {
@@ -1043,7 +1043,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
             initialValue: _taskCategory,
             isExpanded: true,
             dropdownColor: _bgCard,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 13.5,
                 color: _inkPrimary,
                 fontWeight: FontWeight.w500),
@@ -1061,7 +1061,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           TextFormField(
             controller: _descController,
             maxLines: 4,
-            style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+            style: TextStyle(fontSize: 13.5, color: _inkPrimary),
             decoration: _inputDec(hint: 'Enter work instructions'),
             validator: (v) => (v != null && v.trim().length > 3000)
                 ? 'Maximum 3000 characters allowed'
@@ -1134,14 +1134,14 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                         name,
                         overflow: TextOverflow.ellipsis,
                         style:
-                            const TextStyle(fontSize: 12, color: _inkPrimary),
+                            TextStyle(fontSize: 12, color: _inkPrimary),
                       ),
                     ),
                     const SizedBox(width: 6),
                     InkWell(
                       onTap: () => setState(() => _attachments.removeAt(idx)),
                       child:
-                          const Icon(LucideIcons.x, size: 14, color: _inkMuted),
+                          Icon(LucideIcons.x, size: 14, color: _inkMuted),
                     ),
                   ],
                 ),
@@ -1181,7 +1181,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Drag & drop verified users to Assign To or Blockers:',
           style: TextStyle(fontSize: 11.5, color: _inkMuted),
         ),
@@ -1196,19 +1196,19 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                 margin: const EdgeInsets.only(right: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppTheme.darkCardElevated,
+                  color: AppTheme.cardElevated(context),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: _border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.gripVertical,
+                    Icon(LucideIcons.gripVertical,
                         size: 12, color: _inkMuted),
                     const SizedBox(width: 4),
                     Text(
                       fullName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: _inkPrimary,
@@ -1313,7 +1313,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                     : null,
             isExpanded: true,
             dropdownColor: _bgCard,
-            style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+            style: TextStyle(fontSize: 13.5, color: _inkPrimary),
             decoration: _inputDec(hint: 'Select department'),
             items: [
               const DropdownMenuItem<String?>(
@@ -1346,7 +1346,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                       : null,
               isExpanded: true,
               dropdownColor: _bgCard,
-              style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+              style: TextStyle(fontSize: 13.5, color: _inkPrimary),
               decoration: _inputDec(hint: 'Select operational team'),
               items: [
                 const DropdownMenuItem<String?>(
@@ -1394,7 +1394,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                 ),
               ),
             ),
-            const Icon(LucideIcons.chevronDown, size: 16, color: _inkMuted),
+            Icon(LucideIcons.chevronDown, size: 16, color: _inkMuted),
           ],
         ),
       ),
@@ -1537,7 +1537,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                     controller: _estHoursController,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: _inkPrimary),
@@ -1632,7 +1632,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
         decoration: BoxDecoration(
           color: active
               ? AppTheme.primary.withValues(alpha: 0.14)
-              : AppTheme.darkCardElevated,
+              : AppTheme.cardElevated(context),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: active ? AppTheme.primary : _border),
         ),
@@ -1661,7 +1661,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                 child: TextField(
                   controller: _checklistInputController,
                   onSubmitted: (_) => _addChecklistItem(),
-                  style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+                  style: TextStyle(fontSize: 13.5, color: _inkPrimary),
                   decoration: _inputDec(hint: 'Add a checklist item'),
                 ),
               ),
@@ -1693,7 +1693,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: _checklist.length,
                 separatorBuilder: (_, __) =>
-                    const Divider(height: 1, color: _border),
+                    Divider(height: 1, color: _border),
                 itemBuilder: (_, idx) {
                   final item = _checklist[idx];
                   final done = item['done'] == true;
@@ -1714,7 +1714,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                       ),
                     ),
                     trailing: IconButton(
-                      icon: const Icon(LucideIcons.trash2,
+                      icon: Icon(LucideIcons.trash2,
                           size: 15, color: _inkMuted),
                       onPressed: () => setState(() => _checklist.removeAt(idx)),
                     ),
@@ -1732,7 +1732,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                 TextFormField(
                   controller: _deliverablesController,
                   maxLines: 2,
-                  style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+                  style: TextStyle(fontSize: 13.5, color: _inkPrimary),
                   decoration: _inputDec(hint: 'List expected deliverables'),
                 ),
               ],
@@ -1744,7 +1744,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                 TextFormField(
                   controller: _dependenciesController,
                   maxLines: 2,
-                  style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+                  style: TextStyle(fontSize: 13.5, color: _inkPrimary),
                   decoration: _inputDec(hint: 'List dependencies or blockers'),
                 ),
               ],
@@ -1753,7 +1753,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           const SizedBox(height: 12),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Blocker Users (Notify tagged user as Blocker)',
                   style: TextStyle(
@@ -1857,7 +1857,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           TextFormField(
             controller: _remarksController,
             maxLines: 2,
-            style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
+            style: TextStyle(fontSize: 13.5, color: _inkPrimary),
             decoration: _inputDec(hint: 'Add handoff remarks'),
           ),
         ],
@@ -1889,7 +1889,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   Widget _buildActionFooter() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _bgCard,
         border: Border(top: BorderSide(color: _border)),
       ),
@@ -1906,7 +1906,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
               children: [
                 TextButton(
                   onPressed: _isSubmitting ? null : _resetForm,
-                  child: const Text('Clear Form',
+                  child: Text('Clear Form',
                       style: TextStyle(
                           color: _inkSecondary, fontWeight: FontWeight.w600)),
                 ),
@@ -1919,7 +1919,7 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                       onPressed: _isSubmitting ? null : widget.onCancel,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _inkSecondary,
-                        side: const BorderSide(color: _border),
+                        side: BorderSide(color: _border),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 18, vertical: 12),
                         shape: RoundedRectangleBorder(

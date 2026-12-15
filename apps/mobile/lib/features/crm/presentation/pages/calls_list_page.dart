@@ -241,7 +241,7 @@ class _CallsListPageState extends ConsumerState<CallsListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.bg(context),
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -263,7 +263,7 @@ class _CallsListPageState extends ConsumerState<CallsListPage> {
           // Filter Chips & Search
           Container(
             padding: const EdgeInsets.all(16),
-            color: AppTheme.darkSurface,
+            color: AppTheme.surface(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -271,10 +271,10 @@ class _CallsListPageState extends ConsumerState<CallsListPage> {
                   controller: _searchController,
                   decoration: InputDecoration(
                     hintText: 'Search calls by notes, customer, outcome...',
-                    prefixIcon: const Icon(Icons.search, color: AppTheme.darkTextSecondary),
+                    prefixIcon: Icon(Icons.search, color: AppTheme.textSecondary(context)),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear, color: AppTheme.darkTextSecondary),
+                            icon: Icon(Icons.clear, color: AppTheme.textSecondary(context)),
                             onPressed: () {
                               _searchController.clear();
                               _loadCalls();
@@ -282,10 +282,10 @@ class _CallsListPageState extends ConsumerState<CallsListPage> {
                           )
                         : null,
                     filled: true,
-                    fillColor: AppTheme.darkCard,
+                    fillColor: AppTheme.card(context),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppTheme.darkBorder)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppTheme.darkBorder)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppTheme.border(context))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppTheme.border(context))),
                   ),
                   onSubmitted: (_) => _loadCalls(),
                 ),

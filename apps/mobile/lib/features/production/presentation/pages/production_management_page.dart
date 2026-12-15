@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+import 'package:saark_erp_mobile/core/theme/theme_toggle_button.dart';
 import 'package:saark_erp_mobile/core/utils/web_utils.dart';
 import 'package:saark_erp_mobile/features/production/data/panel_manufacturing_repository.dart';
 import 'package:saark_erp_mobile/features/products/data/products_repository.dart';
@@ -7604,6 +7606,7 @@ class _ProductionManagementPageState extends ConsumerState<ProductionManagementP
                     ),
                     const SizedBox(width: 8),
                   ],
+                  const ThemeModeToggleButton(compact: true),
                   IconButton(
                     tooltip: 'Help',
                     icon: const Icon(Icons.help_outline, color: Colors.white70),

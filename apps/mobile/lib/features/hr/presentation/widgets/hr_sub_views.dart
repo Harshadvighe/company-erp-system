@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:saark_erp_mobile/core/theme/app_theme.dart';
 import 'package:saark_erp_mobile/features/hr/data/hr_repository.dart';
 import 'package:saark_erp_mobile/features/hr/models/hr_models.dart';
 
@@ -13,33 +14,43 @@ Widget buildHrSubHeader({
   required IconData icon,
   List<Widget>? actions,
 }) {
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-    decoration: const BoxDecoration(
-      color: Color(0xFF1E2024),
-      border: Border(bottom: BorderSide(color: Color(0xFF2E3238))),
-    ),
-    child: Row(
-      children: [
-        Icon(icon, color: const Color(0xFFF26522), size: 22),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+  return Builder(
+    builder: (context) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        border: Border(bottom: BorderSide(color: AppTheme.border(context))),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: const Color(0xFFF26522), size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textSecondary(context),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: const TextStyle(fontSize: 12, color: Colors.white54),
-            ),
-          ],
-        ),
-        const Spacer(),
-        if (actions != null) ...actions,
-      ],
+          ),
+          if (actions != null) ...actions,
+        ],
+      ),
     ),
   );
 }

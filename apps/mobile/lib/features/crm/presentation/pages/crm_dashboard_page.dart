@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+import 'package:saark_erp_mobile/core/theme/theme_toggle_button.dart';
 import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 import 'package:saark_erp_mobile/features/crm/data/crm_repository.dart';
 import 'package:saark_erp_mobile/core/widgets/bulk_import_modal.dart';
@@ -81,9 +82,9 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
     final user = ref.watch(currentUserProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.bg(context),
       appBar: AppBar(
-        backgroundColor: AppTheme.darkSurface,
+        backgroundColor: AppTheme.surface(context),
         elevation: 0,
         titleSpacing: 16,
         leadingWidth: 175,
@@ -102,16 +103,21 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
               child: const Icon(Icons.hub_rounded, color: AppTheme.primary, size: 20),
             ),
             const SizedBox(width: 10),
-            const Column(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Sales & Marketing Workspace',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.3),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.3,
+                    color: AppTheme.textPrimary(context),
+                  ),
                 ),
                 Text(
                   'Unified Pipeline, Company 360 & Activity Management',
-                  style: TextStyle(fontSize: 10, color: Colors.grey),
+                  style: TextStyle(fontSize: 10, color: AppTheme.textSecondary(context)),
                 ),
               ],
             ),
@@ -120,8 +126,8 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
         actions: [
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: AppTheme.darkBorder),
+              foregroundColor: AppTheme.textPrimary(context),
+              side: BorderSide(color: AppTheme.border(context)),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -478,9 +484,9 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
   Widget _buildSearchBar(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.darkCard,
+        color: AppTheme.card(context),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: TextField(
         controller: _searchController,
@@ -512,10 +518,10 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
       child: Material(
         elevation: 8,
         borderRadius: BorderRadius.circular(10),
-        color: AppTheme.darkSurface,
+        color: AppTheme.surface(context),
         child: Container(
           decoration: BoxDecoration(
-            color: AppTheme.darkSurface,
+            color: AppTheme.surface(context),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: AppTheme.primary.withValues(alpha: 0.5)),
           ),
@@ -524,8 +530,8 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppTheme.border(context))),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -604,7 +610,7 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
                   context.go('/customers/${c['id']}');
                 },
               )),
-          const Divider(color: AppTheme.darkBorder),
+          Divider(color: AppTheme.border(context)),
         ],
         if (leads.isNotEmpty) ...[
           _searchSectionHeader('LEADS (${leads.length})', Icons.person_search, Colors.blue),
@@ -619,7 +625,7 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
                   context.go('/crm/leads');
                 },
               )),
-          const Divider(color: AppTheme.darkBorder),
+          Divider(color: AppTheme.border(context)),
         ],
         if (opportunities.isNotEmpty) ...[
           _searchSectionHeader('OPPORTUNITIES (${opportunities.length})', Icons.monetization_on, Colors.amber),
@@ -634,7 +640,7 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
                   context.go('/crm/pipeline');
                 },
               )),
-          const Divider(color: AppTheme.darkBorder),
+          Divider(color: AppTheme.border(context)),
         ],
         if (enquiries.isNotEmpty) ...[
           _searchSectionHeader('ENQUIRIES (${enquiries.length})', Icons.help_outline, Colors.orange),
@@ -649,7 +655,7 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
                   context.go('/crm/enquiries');
                 },
               )),
-          const Divider(color: AppTheme.darkBorder),
+          Divider(color: AppTheme.border(context)),
         ],
         if (quotations.isNotEmpty) ...[
           _searchSectionHeader('QUOTATIONS (${quotations.length})', Icons.request_quote, Colors.teal),
@@ -697,9 +703,9 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
         width: width,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppTheme.darkCard,
+          color: AppTheme.card(context),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppTheme.darkBorder),
+          border: Border.all(color: AppTheme.border(context)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -748,9 +754,9 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.darkCard,
+        color: AppTheme.card(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -764,7 +770,7 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
                 topLeft: Radius.circular(12),
                 topRight: Radius.circular(12),
               ),
-              border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+              border: Border(bottom: BorderSide(color: AppTheme.border(context))),
             ),
             child: Row(
               children: [
@@ -928,9 +934,9 @@ class _CrmDashboardPageState extends ConsumerState<CrmDashboardPage> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.darkCard,
+        color: AppTheme.card(context),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: AppTheme.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+import 'package:saark_erp_mobile/core/theme/theme_toggle_button.dart';
 import 'package:saark_erp_mobile/core/biometrics/face_camera_modal.dart';
 import 'package:saark_erp_mobile/core/biometrics/live_camera_stream_viewport.dart';
 import 'package:saark_erp_mobile/core/widgets/saark_logo.dart';
@@ -343,9 +344,20 @@ class _LoginPageState extends ConsumerState<LoginPage>
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width > 860;
     return Scaffold(
-      body: FadeTransition(
-        opacity: _fadeAnimation,
-        child: isWide ? _buildDesktopLayout() : _buildMobileLayout(),
+      body: Stack(
+        children: [
+          FadeTransition(
+            opacity: _fadeAnimation,
+            child: isWide ? _buildDesktopLayout() : _buildMobileLayout(),
+          ),
+          const Positioned(
+            top: 12,
+            right: 14,
+            child: SafeArea(
+              child: ThemeModeToggleButton(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -550,15 +562,17 @@ class _LoginPageState extends ConsumerState<LoginPage>
         ),
 
         // Divider between brand and login panels
-        Container(width: 1, color: Colors.white.withValues(alpha: 0.06)),
+        Container(width: 1, color: AppTheme.border(context)),
         Expanded(
           flex: 4,
           child: Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
-                colors: [Color(0xFF1C1F26), Color(0xFF0E1014)],
+                colors: AppTheme.isDark(context)
+                    ? const [Color(0xFF1C1F26), Color(0xFF0E1014)]
+                    : const [Color(0xFFFFFFFF), Color(0xFFF1F5F9)],
               ),
             ),
             child: Center(
@@ -583,7 +597,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   // ─── Mobile ─────────────────────────────────────────────────────────────────
   Widget _buildMobileLayout() {
     return Container(
-      color: const Color(0xFF0E1014),
+      color: AppTheme.bg(context),
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -667,17 +681,20 @@ class _LoginPageState extends ConsumerState<LoginPage>
               offset: const Offset(0, 12),
             ),
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.45),
+              color: AppTheme.isDark(context)
+                  ? Colors.black.withValues(alpha: 0.45)
+                  : Colors.black.withValues(alpha: 0.08),
               blurRadius: 24,
               offset: const Offset(0, 8),
             ),
           ],
         ),
         child: Card(
+          color: AppTheme.surface(context),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+            side: BorderSide(color: AppTheme.border(context)),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(18),
@@ -714,21 +731,21 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           color: AppTheme.primary, size: 22),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Sign in',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: AppTypography.scaleHeadlineLarge,
                         fontWeight: AppTypography.bold,
-                        color: AppTypography.darkTextPrimary,
+                        color: AppTheme.textPrimary(context),
                       ),
                     ),
-                    const Text(
+                    Text(
                       'Dual-Factor Secured Access',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11,
-                        color: AppTypography.darkTextSecondary,
+                        color: AppTheme.textSecondary(context),
                       ),
                     ),
                   ],
@@ -1020,8 +1037,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
                                         _isRahulYeole
                                             ? 'Rahul Yeole (Direct Password Login)'
                                             : 'Laptop Camera Bypassed',
-                                        style: const TextStyle(
-                                          color: Colors.white,
+                                        style: TextStyle(
+                                          color: AppTheme.textPrimary(context),
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -1032,8 +1049,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
                                             ? 'No camera or face scan required.\nDirect access with username & password.'
                                             : 'No camera required for this device.\nSign in directly with your password.',
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: Colors.white54,
+                                        style: TextStyle(
+                                          color: AppTheme.textSecondary(context),
                                           fontSize: 10,
                                         ),
                                       ),
@@ -1141,10 +1158,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   padding:
                       const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.03),
+                    color: AppTheme.card(context),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.06)),
+                    border: Border.all(color: AppTheme.border(context)),
                   ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -1165,20 +1181,20 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 // Debug: Clear Server URL button
                 TextButton(
                   onPressed: _clearServerUrl,
-                  child: const Text(
+                  child: Text(
                     'Clear Server URL',
                     style: TextStyle(
                       fontSize: 11,
-                      color: AppTypography.darkTextMuted,
+                      color: AppTheme.textMuted(context),
                     ),
                   ),
                 ),
                 AppSpacing.gapH4,
-                const Center(
+                Center(
                   child: Text(
                     '© 2026 Saark Exploration Private Limited',
                     style: TextStyle(
-                      color: AppTypography.darkTextMuted,
+                      color: AppTheme.textMuted(context),
                       fontSize: AppTypography.scaleLabelSmall,
                     ),
                   ),
@@ -1199,17 +1215,17 @@ class _LoginPageState extends ConsumerState<LoginPage>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 12, color: AppTypography.darkTextMuted),
+        Icon(icon, size: 12, color: AppTheme.textMuted(context)),
         const SizedBox(width: 4),
         Text(label,
-            style: const TextStyle(
-                fontSize: 10.5, color: AppTypography.darkTextMuted)),
+            style: TextStyle(
+                fontSize: 10.5, color: AppTheme.textMuted(context))),
       ],
     );
   }
 
   Widget _buildFooterDivider() {
     return Container(
-        width: 1, height: 12, color: Colors.white.withValues(alpha: 0.1));
+        width: 1, height: 12, color: AppTheme.border(context));
   }
 }

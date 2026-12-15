@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+import 'package:saark_erp_mobile/core/theme/theme_provider.dart';
+import 'package:saark_erp_mobile/core/theme/theme_toggle_button.dart';
 import 'package:saark_erp_mobile/core/widgets/back_to_dashboard_button.dart';
 import 'package:saark_erp_mobile/core/widgets/saark_logo.dart';
 import 'package:saark_erp_mobile/core/biometrics/session_presence_dialog.dart';
@@ -87,7 +89,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     messenger.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppTheme.darkCardElevated,
+        backgroundColor: AppTheme.surface(context),
         duration: const Duration(seconds: 6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
@@ -112,8 +114,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                     isTask ? '${alert.title} • ${alert.roleLabel}' : alert.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: AppTheme.textPrimary(context),
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                     ),
@@ -123,8 +125,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                       alert.message,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTypography.darkTextSecondary,
+                      style: TextStyle(
+                        color: AppTheme.textSecondary(context),
                         fontSize: 12,
                       ),
                     ),
@@ -802,7 +804,10 @@ class _DesktopShell extends ConsumerWidget {
           // Sidebar
           Container(
             width: 220,
-            color: AppTheme.darkSurface,
+            decoration: BoxDecoration(
+              color: AppTheme.surface(context),
+              border: Border(right: BorderSide(color: AppTheme.border(context))),
+            ),
             child: Column(
               children: [
                 // Logo
@@ -843,15 +848,15 @@ class _DesktopShell extends ConsumerWidget {
                       : ListView(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           children: [
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: AppSpacing.base, vertical: AppSpacing.xs),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base, vertical: AppSpacing.xs),
                               child: Text(
                                 'ACTIVE MODULE',
                                 style: TextStyle(
                                   fontSize: AppTypography.scaleMicro,
                                   fontWeight: AppTypography.bold,
                                   letterSpacing: 1.2,
-                                  color: AppTypography.darkTextMuted,
+                                  color: AppTheme.textMuted(context),
                                 ),
                               ),
                             ),
@@ -866,23 +871,23 @@ class _DesktopShell extends ConsumerWidget {
                               margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
                               padding: AppSpacing.pMd,
                               decoration: BoxDecoration(
-                                color: AppTheme.darkBackground.withValues(alpha: 0.7),
+                                color: AppTheme.card(context),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppTheme.darkBorder),
+                                border: Border.all(color: AppTheme.border(context)),
                               ),
-                              child: const Column(
+                              child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(Icons.lock_outline, size: 14, color: AppTheme.warning),
+                                      const Icon(Icons.lock_outline, size: 14, color: AppTheme.warning),
                                       AppSpacing.gapW6,
                                       Text(
                                         'Modules Locked',
                                         style: TextStyle(
                                           fontSize: AppTypography.scaleLabelMedium,
                                           fontWeight: AppTypography.semiBold,
-                                          color: AppTypography.darkTextPrimary,
+                                          color: AppTheme.textPrimary(context),
                                         ),
                                       ),
                                     ],
@@ -892,7 +897,7 @@ class _DesktopShell extends ConsumerWidget {
                                     'Other modules (HR, Admin, etc.) are disabled while inside this module.\n\nClick "Back to Dashboard" above to switch modules.',
                                     style: TextStyle(
                                       fontSize: AppTypography.scaleLabelSmall,
-                                      color: AppTypography.darkTextSecondary,
+                                      color: AppTheme.textSecondary(context),
                                       height: AppTypography.leadingBody,
                                     ),
                                   ),
@@ -905,7 +910,10 @@ class _DesktopShell extends ConsumerWidget {
                 // User profile at bottom
                 Container(
                   padding: AppSpacing.pMd,
-                  color: AppTheme.darkBackground,
+                  decoration: BoxDecoration(
+                    color: AppTheme.bg(context),
+                    border: Border(top: BorderSide(color: AppTheme.border(context))),
+                  ),
                   child: Row(
                     children: [
                       CircleAvatar(
@@ -925,18 +933,18 @@ class _DesktopShell extends ConsumerWidget {
                           children: [
                             Text(
                               user?.fullName ?? 'User',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: AppTypography.semiBold,
-                                color: AppTypography.darkTextPrimary,
+                                color: AppTheme.textPrimary(context),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
                               user?.designation ?? user?.roles.firstOrNull ?? '',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10.5,
-                                color: AppTypography.darkTextSecondary,
+                                color: AppTheme.textSecondary(context),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -944,7 +952,7 @@ class _DesktopShell extends ConsumerWidget {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.logout, size: 16, color: AppTypography.darkTextSecondary),
+                        icon: Icon(Icons.logout, size: 16, color: AppTheme.textSecondary(context)),
                         onPressed: () async {
                           await ref.read(authProvider.notifier).logout();
                           if (context.mounted) context.go('/login');
@@ -1031,7 +1039,7 @@ class _TabletShell extends ConsumerWidget {
       body: Row(
         children: [
           NavigationRail(
-            backgroundColor: AppTheme.darkSurface,
+            backgroundColor: AppTheme.surface(context),
             selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
             onDestinationSelected: (i) => context.go(navItems[i].route),
             labelType: NavigationRailLabelType.all,
@@ -1236,8 +1244,10 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                   ),
                   const SizedBox(width: 4),
                 ],
+                const ThemeModeToggleButton(compact: true),
                 _NotificationBellButton(
                   birthdayData: birthdayData,
+                  iconColor: AppTheme.textSecondary(context),
                   iconSize: 21,
                 ),
                 PopupMenuButton(
@@ -1279,7 +1289,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                   context.go(mobileTabs[i].route);
                 }
               },
-              backgroundColor: AppTheme.darkSurface,
+              backgroundColor: AppTheme.surface(context),
               indicatorColor: AppTheme.primary.withValues(alpha: 0.2),
               destinations: mobileTabs.map((item) => NavigationDestination(
                 icon: Icon(item.icon),
@@ -1296,13 +1306,13 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     final selectedIdx = _getNavIndex(navItems, widget.currentRoute);
 
     return Drawer(
-      backgroundColor: AppTheme.darkSurface,
+      backgroundColor: AppTheme.surface(context),
       child: SafeArea(
         child: Column(
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              color: AppTheme.darkBackground,
+              color: AppTheme.bg(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1325,16 +1335,16 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                           children: [
                             Text(
                               user?.fullName ?? 'User',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: AppTypography.bold,
                                 fontSize: AppTypography.scaleTitleMedium,
-                                color: AppTypography.darkTextPrimary,
+                                color: AppTheme.textPrimary(context),
                               ),
                             ),
                             Text(
                               user?.designation ?? '',
-                              style: const TextStyle(
-                                color: AppTypography.darkTextSecondary,
+                              style: TextStyle(
+                                color: AppTheme.textSecondary(context),
                                 fontSize: AppTypography.scaleLabelMedium,
                               ),
                             ),
@@ -1355,13 +1365,13 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                         return ListTile(
                           leading: Icon(
                             isActive ? item.activeIcon : item.icon,
-                            color: isActive ? AppTheme.primary : AppTypography.darkTextMuted,
+                            color: isActive ? AppTheme.primary : AppTheme.textMuted(context),
                             size: 20,
                           ),
                           title: Text(
                             item.label,
                             style: TextStyle(
-                              color: isActive ? AppTheme.primary : AppTypography.darkTextPrimary,
+                              color: isActive ? AppTheme.primary : AppTheme.textPrimary(context),
                               fontWeight: isActive ? AppTypography.semiBold : AppTypography.regular,
                               fontSize: AppTypography.scaleTitleSmall,
                             ),
@@ -1391,7 +1401,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                             context.go('/dashboard');
                           },
                         ),
-                        const Divider(color: AppTheme.darkBorder),
+                        Divider(color: AppTheme.border(context)),
                         if (selectedIdx >= 0 && selectedIdx < navItems.length)
                           ListTile(
                             leading: Icon(
@@ -1407,9 +1417,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                                 fontSize: AppTypography.scaleTitleSmall,
                               ),
                             ),
-                            subtitle: const Text(
+                            subtitle: Text(
                               'Active Module',
-                              style: TextStyle(color: AppTypography.darkTextSecondary, fontSize: 11),
+                              style: TextStyle(color: AppTheme.textSecondary(context), fontSize: 11),
                             ),
                             onTap: () => Navigator.pop(context),
                           ),
@@ -1417,20 +1427,20 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                           margin: AppSpacing.allMd,
                           padding: AppSpacing.allMd,
                           decoration: BoxDecoration(
-                            color: AppTheme.darkBackground.withValues(alpha: 0.7),
+                            color: AppTheme.card(context),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppTheme.darkBorder),
+                            border: Border.all(color: AppTheme.border(context)),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              Icon(Icons.lock_outline, size: 16, color: AppTheme.warning),
+                              const Icon(Icons.lock_outline, size: 16, color: AppTheme.warning),
                               AppSpacing.gapW8,
                               Expanded(
                                 child: Text(
                                   'Other modules (HR, Admin, etc.) are locked. Return to Dashboard to switch modules.',
                                   style: TextStyle(
                                     fontSize: AppTypography.scaleLabelSmall,
-                                    color: AppTypography.darkTextSecondary,
+                                    color: AppTheme.textSecondary(context),
                                     height: AppTypography.leadingBody,
                                   ),
                                 ),
@@ -1441,11 +1451,34 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                       ],
                     ),
             ),
+            Divider(height: 1, color: AppTheme.border(context)),
+            SwitchListTile.adaptive(
+              secondary: Icon(
+                AppTheme.isDark(context) ? Icons.dark_mode : Icons.light_mode,
+                size: 20,
+                color: AppTheme.primary,
+              ),
+              title: Text(
+                AppTheme.isDark(context) ? 'White Screen Mode' : 'Dark Screen Mode',
+                style: TextStyle(
+                  color: AppTheme.textPrimary(context),
+                  fontSize: AppTypography.scaleTitleSmall,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              value: !AppTheme.isDark(context),
+              activeTrackColor: AppTheme.primary,
+              onChanged: (isLight) {
+                ref
+                    .read(themeModeProvider.notifier)
+                    .setThemeMode(isLight ? ThemeMode.light : ThemeMode.dark);
+              },
+            ),
             ListTile(
-              leading: const Icon(Icons.logout, size: 20, color: AppTypography.darkTextSecondary),
-              title: const Text(
+              leading: Icon(Icons.logout, size: 20, color: AppTheme.textSecondary(context)),
+              title: Text(
                 'Logout',
-                style: TextStyle(color: AppTypography.darkTextSecondary, fontSize: AppTypography.scaleTitleSmall),
+                style: TextStyle(color: AppTheme.textSecondary(context), fontSize: AppTypography.scaleTitleSmall),
               ),
               onTap: () async {
                 await ref.read(authProvider.notifier).logout();
@@ -1486,7 +1519,7 @@ class _SidebarItem extends StatelessWidget {
             Icon(
               isActive ? item.activeIcon : item.icon,
               size: 18,
-              color: isActive ? AppTheme.primary : AppTypography.darkTextMuted,
+              color: isActive ? AppTheme.primary : AppTheme.textMuted(context),
             ),
             AppSpacing.gapW10,
             Expanded(
@@ -1496,7 +1529,7 @@ class _SidebarItem extends StatelessWidget {
                   fontSize: AppTypography.scaleBodySmall,
                   height: AppTypography.leadingLabel,
                   fontWeight: isActive ? AppTypography.semiBold : AppTypography.regular,
-                  color: isActive ? AppTheme.primary : AppTypography.darkTextSecondary,
+                  color: isActive ? AppTheme.primary : AppTheme.textSecondary(context),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1554,7 +1587,7 @@ class _NotificationBellButton extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: const Color(0xFFF26522),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppTheme.darkSurface, width: 1.5),
+                  border: Border.all(color: AppTheme.surface(context), width: 1.5),
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -1602,28 +1635,28 @@ class _TopHeader extends StatelessWidget {
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-      decoration: const BoxDecoration(
-        color: AppTheme.darkSurface,
-        border: Border(bottom: BorderSide(color: AppTheme.darkBorder)),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        border: Border(bottom: BorderSide(color: AppTheme.border(context))),
       ),
       child: Row(
         children: [
           if (currentRoute != '/dashboard' && currentRoute != '/') ...[
             const BackToDashboardButton(),
             AppSpacing.gapW12,
-            Container(width: 1, height: 24, color: AppTheme.darkBorder),
+            Container(width: 1, height: 24, color: AppTheme.border(context)),
             AppSpacing.gapW12,
           ],
           // Breadcrumb
-          const Icon(Icons.chevron_right, size: 16, color: AppTypography.darkTextMuted),
+          Icon(Icons.chevron_right, size: 16, color: AppTheme.textMuted(context)),
           AppSpacing.gapW4,
           Text(
             _getPageTitle(currentRoute),
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: AppTypography.semiBold,
               fontSize: AppTypography.scaleTitleMedium,
               height: AppTypography.leadingTitle,
-              color: AppTypography.darkTextPrimary,
+              color: AppTheme.textPrimary(context),
             ),
           ),
           const Spacer(),
@@ -1632,28 +1665,30 @@ class _TopHeader extends StatelessWidget {
             width: 240,
             height: 38,
             decoration: BoxDecoration(
-              color: AppTheme.darkBackground,
+              color: AppTheme.bg(context),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.darkBorder),
+              border: Border.all(color: AppTheme.border(context)),
             ),
-            child: const TextField(
+            child: TextField(
               decoration: InputDecoration(
                 hintText: 'Search modules & records...',
-                prefixIcon: Icon(Icons.search, size: 16, color: AppTypography.darkTextMuted),
+                prefixIcon: Icon(Icons.search, size: 16, color: AppTheme.textMuted(context)),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+                contentPadding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
                 hintStyle: TextStyle(
                   fontSize: AppTypography.scaleBodySmall,
-                  color: AppTypography.darkTextMuted,
+                  color: AppTheme.textMuted(context),
                 ),
               ),
               style: TextStyle(
                 fontSize: AppTypography.scaleBodySmall,
-                color: AppTypography.darkTextPrimary,
+                color: AppTheme.textPrimary(context),
               ),
             ),
           ),
-          AppSpacing.gapW16,
+          AppSpacing.gapW12,
+          const ThemeModeToggleButton(),
+          AppSpacing.gapW12,
           // Today's Birthday Celebration Pill
           if (birthdayData != null && birthdayData['hasCelebrantsToday'] == true) ...[
             InkWell(
@@ -1700,7 +1735,7 @@ class _TopHeader extends StatelessWidget {
           // Notifications
           _NotificationBellButton(
             birthdayData: birthdayData,
-            iconColor: AppTypography.darkTextSecondary,
+            iconColor: AppTheme.textSecondary(context),
           ),
           const SizedBox(width: 8),
           // User Avatar + dropdown

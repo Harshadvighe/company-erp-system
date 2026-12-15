@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+import 'package:saark_erp_mobile/core/theme/theme_toggle_button.dart';
 import 'package:saark_erp_mobile/features/hr/presentation/widgets/employee_profile_view.dart';
 import 'package:saark_erp_mobile/features/hr/presentation/widgets/hr_sub_views.dart';
 import 'package:saark_erp_mobile/features/hr/presentation/widgets/office_expenses_view.dart';
@@ -65,7 +67,7 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
     final isDesktop = size.width >= 900;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF141517),
+      backgroundColor: AppTheme.bg(context),
       drawer: isDesktop ? null : Drawer(child: _buildSidebar(isDrawer: true)),
       body: Column(
         children: [
@@ -77,7 +79,7 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
                 if (isDesktop) _buildSidebar(isDrawer: false),
                 Expanded(
                   child: Container(
-                    color: const Color(0xFF141517),
+                    color: AppTheme.bg(context),
                     child: _buildActiveWorkspace(),
                   ),
                 ),
@@ -95,9 +97,9 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
   Widget _buildSidebar({required bool isDrawer}) {
     return Container(
       width: 250,
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E2024),
-        border: Border(right: BorderSide(color: Color(0xFF26282E))),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        border: Border(right: BorderSide(color: AppTheme.border(context))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,11 +108,11 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-            decoration: const BoxDecoration(
-              color: Color(0xFF1E2024),
-              border: Border(bottom: BorderSide(color: Color(0xFF26282E))),
+            decoration: BoxDecoration(
+              color: AppTheme.surface(context),
+              border: Border(bottom: BorderSide(color: AppTheme.border(context))),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -118,16 +120,16 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: AppTheme.textPrimary(context),
                     letterSpacing: 0.2,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   'Employee records, recruitment, attendance, payroll, performance, training, and separation.',
                   style: TextStyle(
                     fontSize: 11,
-                    color: Colors.white60,
+                    color: AppTheme.textSecondary(context),
                     height: 1.3,
                   ),
                   maxLines: 2,
@@ -163,8 +165,8 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
                     ),
                     decoration: BoxDecoration(
                       color: isSelected ? const Color(0xFFF26522) : Colors.transparent,
-                      border: const Border(
-                        bottom: BorderSide(color: Color(0xFF26282E), width: 1.0),
+                      border: Border(
+                        bottom: BorderSide(color: AppTheme.borderSubtle(context), width: 1.0),
                       ),
                     ),
                     child: Row(
@@ -172,7 +174,7 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
                         Icon(
                           item.icon,
                           size: 16,
-                          color: isSelected ? Colors.white : const Color(0xFFAEB2BD),
+                          color: isSelected ? Colors.white : AppTheme.textSecondary(context),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -181,7 +183,7 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected ? Colors.white : const Color(0xFFD0D4DD),
+                              color: isSelected ? Colors.white : AppTheme.textPrimary(context),
                             ),
                           ),
                         ),
@@ -371,16 +373,16 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
   Widget _buildHeader({required bool showMenuButton}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E2024),
-        border: Border(bottom: BorderSide(color: Color(0xFF2E3238))),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        border: Border(bottom: BorderSide(color: AppTheme.border(context))),
       ),
       child: Row(
         children: [
           if (showMenuButton)
             Builder(
               builder: (ctx) => IconButton(
-                icon: const Icon(Icons.menu, color: Colors.white, size: 20),
+                icon: Icon(Icons.menu, color: AppTheme.textPrimary(context), size: 20),
                 onPressed: () => Scaffold.of(ctx).openDrawer(),
                 tooltip: 'Open HR Navigation Menu',
               ),
@@ -392,23 +394,26 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
             icon: const Icon(Icons.help_outline, size: 14),
             label: const Text('Help'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Colors.white24),
+              foregroundColor: AppTheme.textPrimary(context),
+              side: BorderSide(color: AppTheme.border(context)),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
               textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
             ),
           ),
           const SizedBox(width: 14),
-          const Text(
-            'Human Resources',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+          Expanded(
+            child: Text(
+              'Human Resources',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary(context),
+              ),
             ),
           ),
-          const Spacer(),
+          ThemeModeToggleButton(compact: showMenuButton),
         ],
       ),
     );
@@ -418,21 +423,21 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E2024),
-        title: const Row(
+        backgroundColor: AppTheme.surface(ctx),
+        title: Row(
           children: [
-            Icon(Icons.help_outline, color: Color(0xFFF26522), size: 20),
-            SizedBox(width: 8),
-            Text('Human Resources Help', style: TextStyle(color: Colors.white, fontSize: 16)),
+            const Icon(Icons.help_outline, color: Color(0xFFF26522), size: 20),
+            const SizedBox(width: 8),
+            Text('Human Resources Help', style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 16)),
           ],
         ),
-        content: const Text(
+        content: Text(
           'Human Resources Navigation:\n\n'
           '• Employee Profile: Enter or edit personal, contact, and employment information.\n'
           '• Shift Setup: Indian Factories Act shift timings, grace minutes, and allowances.\n'
           '• Attendance & Leave: Biometric punches and Form 25 muster roll records.\n'
           '• Payroll & Compensation: Salary calculations, Overtime (Sec 59), EPF 12%, and ESI.',
-          style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+          style: TextStyle(color: AppTheme.textSecondary(ctx), fontSize: 13, height: 1.4),
         ),
         actions: [
           ElevatedButton(
