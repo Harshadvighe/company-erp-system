@@ -7,7 +7,6 @@ import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
 import 'package:saark_erp_mobile/core/utils/web_utils.dart';
 import 'package:saark_erp_mobile/features/admin/data/admin_repository.dart';
-import 'package:saark_erp_mobile/features/projects/data/projects_repository.dart';
 import 'package:saark_erp_mobile/features/tasks/data/tasks_repository.dart';
 
 const List<String> kIndustrialTaskCategories = [
@@ -58,24 +57,14 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   final _formKey = GlobalKey<FormState>();
   final _scrollController = ScrollController();
 
-  // Section A Controllers
+  // Task information
   final _titleController = TextEditingController();
   final _descController = TextEditingController();
 
-  // Section C Controllers
+  // Priority and scheduling
   final _estHoursController = TextEditingController(text: '4.0');
 
-  // Section D Controllers (Industrial Details)
-  final _customerProjectController = TextEditingController();
-  final _machineRefController = TextEditingController();
-  final _productCategoryController = TextEditingController();
-  final _equipmentTypeController = TextEditingController();
-  final _workLocationController = TextEditingController();
-  final _batchNoController = TextEditingController();
-  final _safetyController = TextEditingController();
-  final _techDocsController = TextEditingController();
-
-  // Section E Controllers (Execution & Tracking)
+  // Execution and tracking
   final _checklistInputController = TextEditingController();
   final _deliverablesController = TextEditingController();
   final _dependenciesController = TextEditingController();
@@ -85,7 +74,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   bool _isLoadingOptions = true;
   bool _isSubmitting = false;
   bool _isUploadingAttachment = false;
-  bool _showPlantFieldsForGeneral = false;
   String? _validationBanner;
 
   String _previewTaskNumber = 'TSK-2026-NEW';
@@ -94,21 +82,16 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   String? _selectedAssigneeStaffId;
   String? _selectedDepartmentKey; // Stores DB id when matched, or "name:<Dept>"
   String? _selectedDepartmentName;
-  String? _selectedProjectId;
-  String? _selectedMilestoneId;
   String? _selectedTeamId;
 
   DateTime? _startDate;
   DateTime? _dueDate;
   DateTime? _expectedCompletionDate;
-  bool _testingRequired = false;
-  bool _qualityInspectionRequired = false;
   final List<Map<String, dynamic>> _checklist = [];
   final List<Map<String, dynamic>> _attachments = [];
 
   // Metadata from backend
   List<Map<String, dynamic>> _staffList = [];
-  List<Map<String, dynamic>> _projectsList = [];
   List<Map<String, dynamic>> _dbDepartments = [];
   List<Map<String, dynamic>> _teams = [];
 
@@ -139,8 +122,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           (draft.departmentName != null
               ? 'name:${draft.departmentName}'
               : null);
-      _selectedProjectId = draft.projectId;
-      _selectedMilestoneId = draft.milestoneId;
       _selectedTeamId = draft.teamId;
       _startDate = draft.startDate;
       _dueDate = draft.dueDate;
@@ -148,16 +129,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
       _estHoursController.text = draft.estimatedHours > 0
           ? draft.estimatedHours.toStringAsFixed(1)
           : '4.0';
-      _customerProjectController.text = draft.customerOrProjectName ?? '';
-      _machineRefController.text = draft.machineOrPanelRef ?? '';
-      _productCategoryController.text = draft.productCategory ?? '';
-      _equipmentTypeController.text = draft.equipmentType ?? '';
-      _workLocationController.text = draft.workLocation ?? '';
-      _batchNoController.text = draft.productionBatchNo ?? '';
-      _testingRequired = draft.testingRequired;
-      _qualityInspectionRequired = draft.qualityInspectionRequired;
-      _safetyController.text = draft.safetyInstructions ?? '';
-      _techDocsController.text = draft.technicalDocumentsNote ?? '';
       _deliverablesController.text = draft.expectedDeliverables ?? '';
       _dependenciesController.text = draft.dependenciesBlockers ?? '';
       _remarksController.text = draft.remarks ?? '';
@@ -180,14 +151,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
     _titleController.dispose();
     _descController.dispose();
     _estHoursController.dispose();
-    _customerProjectController.dispose();
-    _machineRefController.dispose();
-    _productCategoryController.dispose();
-    _equipmentTypeController.dispose();
-    _workLocationController.dispose();
-    _batchNoController.dispose();
-    _safetyController.dispose();
-    _techDocsController.dispose();
     _checklistInputController.dispose();
     _deliverablesController.dispose();
     _dependenciesController.dispose();
@@ -209,10 +172,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
             .whereType<Map>()
             .map((m) => Map<String, dynamic>.from(m))
             .toList();
-        _projectsList = (opts['projects'] as List? ?? [])
-            .whereType<Map>()
-            .map((m) => Map<String, dynamic>.from(m))
-            .toList();
         _dbDepartments = (opts['departments'] as List? ?? [])
             .whereType<Map>()
             .map((m) => Map<String, dynamic>.from(m))
@@ -226,15 +185,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
         _staffList =
             await ref.read(tasksRepositoryProvider).getAssignableStaff();
         if (user?.canCreate('TASKS') == true) {
-          final p = await ref.read(projectsRepositoryProvider).getProjects();
-          _projectsList = p
-              .map((e) => {
-                    'id': e.id,
-                    'name': e.name,
-                    'projectNumber': e.projectNumber,
-                    'milestones': [],
-                  })
-              .toList();
           _dbDepartments = await ref
               .read(adminRepositoryProvider)
               .getOrganizationStructure();
@@ -244,38 +194,8 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
     if (mounted) setState(() => _isLoadingOptions = false);
   }
 
-  bool get _isManufacturingOrTechCategory => const [
-        'Electrical Panel Design',
-        'Panel Manufacturing',
-        'Electrical Wiring',
-        'PLC / HMI Development',
-        'BMS Development',
-        'IoT & Automation',
-        'Testing & Quality Inspection',
-        'Installation & Commissioning',
-        'Maintenance & Service',
-      ].contains(_taskCategory);
-
-  bool get _isTestingCategory => const [
-        'Panel Manufacturing',
-        'Electrical Wiring',
-        'PLC / HMI Development',
-        'BMS Development',
-        'IoT & Automation',
-        'Testing & Quality Inspection',
-        'Installation & Commissioning',
-        'Maintenance & Service',
-      ].contains(_taskCategory);
-
   void _onCategoryChanged(String nextCat) {
-    setState(() {
-      _taskCategory = nextCat;
-      if (nextCat == 'Testing & Quality Inspection' &&
-          widget.initialDraft == null) {
-        _testingRequired = true;
-        _qualityInspectionRequired = true;
-      }
-    });
+    setState(() => _taskCategory = nextCat);
   }
 
   List<Map<String, dynamic>> _getDepartmentChoices() {
@@ -319,22 +239,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
       });
     }
     return result;
-  }
-
-  List<Map<String, dynamic>> _getAvailableMilestones() {
-    if (_selectedProjectId == null) return [];
-    for (final p in _projectsList) {
-      if (p['id']?.toString() == _selectedProjectId) {
-        final ms = p['milestones'];
-        if (ms is List) {
-          return ms
-              .whereType<Map>()
-              .map((m) => Map<String, dynamic>.from(m))
-              .toList();
-        }
-      }
-    }
-    return [];
   }
 
   Map<String, dynamic>? _findStaffById(String? id) {
@@ -590,144 +494,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
     searchCtrl.dispose();
   }
 
-  Future<void> _showSearchableProjectPicker() async {
-    final searchCtrl = TextEditingController();
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final q = searchCtrl.text.trim().toLowerCase();
-          final filtered = _projectsList.where((p) {
-            if (q.isEmpty) return true;
-            final name = (p['name'] ?? '').toString().toLowerCase();
-            final num = (p['projectNumber'] ?? '').toString().toLowerCase();
-            return name.contains(q) || num.contains(q);
-          }).toList();
-
-          return Dialog(
-            backgroundColor: _bgCard,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: Container(
-              width: 520,
-              constraints: const BoxConstraints(maxHeight: 520),
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Select Project',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: _inkPrimary),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(LucideIcons.x,
-                            size: 18, color: _inkMuted),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: searchCtrl,
-                    autofocus: true,
-                    onChanged: (_) => setModalState(() {}),
-                    style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'Search project code or name',
-                      filled: true,
-                      fillColor: _inputFill,
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: _border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: _border),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ListTile(
-                    dense: true,
-                    title: const Text(
-                      'None (Stand-alone Task)',
-                      style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: _inkPrimary),
-                    ),
-                    trailing: _selectedProjectId == null
-                        ? const Icon(LucideIcons.check,
-                            size: 16, color: AppTheme.primary)
-                        : null,
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      setState(() {
-                        _selectedProjectId = null;
-                        _selectedMilestoneId = null;
-                      });
-                    },
-                  ),
-                  const Divider(height: 8, color: _border),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? const Center(
-                            child: Text('No projects found',
-                                style: TextStyle(color: _inkMuted)),
-                          )
-                        : ListView.builder(
-                            itemCount: filtered.length,
-                            itemBuilder: (_, idx) {
-                              final p = filtered[idx];
-                              final pid = p['id']?.toString();
-                              final isSel = pid == _selectedProjectId;
-                              return ListTile(
-                                dense: true,
-                                selected: isSel,
-                                selectedTileColor:
-                                    AppTheme.info.withValues(alpha: 0.14),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8)),
-                                title: Text(
-                                  '${p['projectNumber'] ?? ''} • ${p['name'] ?? ''}',
-                                  style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: _inkPrimary),
-                                ),
-                                trailing: isSel
-                                    ? const Icon(LucideIcons.check,
-                                        size: 16, color: AppTheme.info)
-                                    : null,
-                                onTap: () {
-                                  Navigator.of(ctx).pop();
-                                  setState(() {
-                                    _selectedProjectId = pid;
-                                    _selectedMilestoneId = null;
-                                  });
-                                },
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    searchCtrl.dispose();
-  }
-
   Future<void> _selectDate({
     required DateTime? current,
     required bool allowPast,
@@ -764,14 +530,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
       _titleController.clear();
       _descController.clear();
       _estHoursController.text = '4.0';
-      _customerProjectController.clear();
-      _machineRefController.clear();
-      _productCategoryController.clear();
-      _equipmentTypeController.clear();
-      _workLocationController.clear();
-      _batchNoController.clear();
-      _safetyController.clear();
-      _techDocsController.clear();
       _checklistInputController.clear();
       _deliverablesController.clear();
       _dependenciesController.clear();
@@ -781,16 +539,12 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
       _selectedAssigneeStaffId = null;
       _selectedDepartmentKey = null;
       _selectedDepartmentName = null;
-      _selectedProjectId = null;
-      _selectedMilestoneId = null;
       _selectedTeamId = null;
       final today = DateTime.now();
       _startDate = DateTime(today.year, today.month, today.day);
       _dueDate = DateTime(today.year, today.month, today.day)
           .add(const Duration(days: 3));
       _expectedCompletionDate = null;
-      _testingRequired = false;
-      _qualityInspectionRequired = false;
       _checklist.clear();
       _attachments.clear();
     });
@@ -896,8 +650,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
         'priority': _priority,
         'estimatedHours':
             double.tryParse(_estHoursController.text.trim()) ?? 4.0,
-        if (_selectedProjectId != null) 'projectId': _selectedProjectId,
-        if (_selectedMilestoneId != null) 'milestoneId': _selectedMilestoneId,
         if (resolvedDeptId != null) 'departmentId': resolvedDeptId,
         if (_selectedDepartmentName != null)
           'departmentName': _selectedDepartmentName,
@@ -918,24 +670,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
             _expectedCompletionDate!.month,
             _expectedCompletionDate!.day,
           ).toIso8601String(),
-        if (_customerProjectController.text.trim().isNotEmpty)
-          'customerOrProjectName': _customerProjectController.text.trim(),
-        if (_machineRefController.text.trim().isNotEmpty)
-          'machineOrPanelRef': _machineRefController.text.trim(),
-        if (_productCategoryController.text.trim().isNotEmpty)
-          'productCategory': _productCategoryController.text.trim(),
-        if (_equipmentTypeController.text.trim().isNotEmpty)
-          'equipmentType': _equipmentTypeController.text.trim(),
-        if (_workLocationController.text.trim().isNotEmpty)
-          'workLocation': _workLocationController.text.trim(),
-        if (_batchNoController.text.trim().isNotEmpty)
-          'productionBatchNo': _batchNoController.text.trim(),
-        'testingRequired': _testingRequired,
-        'qualityInspectionRequired': _qualityInspectionRequired,
-        if (_safetyController.text.trim().isNotEmpty)
-          'safetyInstructions': _safetyController.text.trim(),
-        if (_techDocsController.text.trim().isNotEmpty)
-          'technicalDocumentsNote': _techDocsController.text.trim(),
         'checklist': _checklist,
         if (_deliverablesController.text.trim().isNotEmpty)
           'expectedDeliverables': _deliverablesController.text.trim(),
@@ -1067,8 +801,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   _buildSectionATaskInfo(),
-                                  const SizedBox(height: 16),
-                                  _buildSectionDIndustrialDetails(),
                                   const SizedBox(height: 16),
                                   _buildSectionEExecutionTracking(),
                                 ],
@@ -1418,11 +1150,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
   Widget _buildSectionBAssignment() {
     final assignee = _findStaffById(_selectedAssigneeStaffId);
     final deptChoices = _getDepartmentChoices();
-    final milestones = _getAvailableMilestones();
-    Map<String, dynamic>? selectedProject;
-    for (final p in _projectsList) {
-      if (p['id']?.toString() == _selectedProjectId) selectedProject = p;
-    }
 
     return _sectionCard(
       title: 'Assignment Details',
@@ -1512,35 +1239,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
                     )),
               ],
               onChanged: (val) => setState(() => _selectedTeamId = val),
-            ),
-          ],
-          const SizedBox(height: 14),
-          _fieldLabel('Project / Milestone'),
-          _pickerTile(
-            text: selectedProject != null
-                ? '${selectedProject['projectNumber'] ?? ''} • ${selectedProject['name']}'
-                : 'None (Stand-alone industrial task)',
-            hasValue: selectedProject != null,
-            onTap: _showSearchableProjectPicker,
-          ),
-          if (selectedProject != null && milestones.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String?>(
-              initialValue: _selectedMilestoneId,
-              isExpanded: true,
-              dropdownColor: _bgCard,
-              style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-              decoration: _inputDec(hint: 'Select project milestone'),
-              items: [
-                const DropdownMenuItem<String?>(
-                    value: null, child: Text('No specific milestone')),
-                ...milestones.map((m) => DropdownMenuItem<String?>(
-                      value: m['id']?.toString(),
-                      child: Text(m['title']?.toString() ?? '',
-                          overflow: TextOverflow.ellipsis),
-                    )),
-              ],
-              onChanged: (v) => setState(() => _selectedMilestoneId = v),
             ),
           ],
         ],
@@ -1828,206 +1526,6 @@ class _IndustrialNewTaskViewState extends ConsumerState<IndustrialNewTaskView> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildSectionDIndustrialDetails() {
-    final showTechnicalBlock =
-        _isManufacturingOrTechCategory || _showPlantFieldsForGeneral;
-
-    return _sectionCard(
-      title: 'Project & Industrial Details',
-      trailing: !_isManufacturingOrTechCategory
-          ? TextButton(
-              onPressed: () => setState(() =>
-                  _showPlantFieldsForGeneral = !_showPlantFieldsForGeneral),
-              child: Text(showTechnicalBlock
-                  ? 'Hide Plant Fields'
-                  : 'Show Plant Fields'),
-            )
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _twoCol(
-            left: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _fieldLabel('Project / Customer Name'),
-                TextFormField(
-                  controller: _customerProjectController,
-                  style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-                  decoration: _inputDec(hint: 'Enter customer or project name'),
-                ),
-              ],
-            ),
-            right: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _fieldLabel('Work Location'),
-                TextFormField(
-                  controller: _workLocationController,
-                  style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-                  decoration: _inputDec(hint: 'Enter work location'),
-                ),
-              ],
-            ),
-          ),
-          if (showTechnicalBlock) ...[
-            const SizedBox(height: 12),
-            _twoCol(
-              left: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _fieldLabel('Machine / Panel Reference Number'),
-                  TextFormField(
-                    controller: _machineRefController,
-                    style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-                    decoration:
-                        _inputDec(hint: 'Enter machine or panel reference'),
-                  ),
-                ],
-              ),
-              right: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _fieldLabel('Production Batch Number'),
-                  TextFormField(
-                    controller: _batchNoController,
-                    style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-                    decoration:
-                        _inputDec(hint: 'Enter production batch number'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            _twoCol(
-              left: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _fieldLabel('Product Category'),
-                  TextFormField(
-                    controller: _productCategoryController,
-                    style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-                    decoration: _inputDec(hint: 'Enter product category'),
-                  ),
-                ],
-              ),
-              right: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _fieldLabel('Equipment Type'),
-                  TextFormField(
-                    controller: _equipmentTypeController,
-                    style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-                    decoration: _inputDec(hint: 'Enter equipment type'),
-                  ),
-                ],
-              ),
-            ),
-            if (_isTestingCategory) ...[
-              const SizedBox(height: 12),
-              _twoCol(
-                left: _yesNoControl(
-                  label: 'Testing Required',
-                  value: _testingRequired,
-                  onChanged: (v) => setState(() => _testingRequired = v),
-                ),
-                right: _yesNoControl(
-                  label: 'Quality Inspection Required',
-                  value: _qualityInspectionRequired,
-                  onChanged: (v) =>
-                      setState(() => _qualityInspectionRequired = v),
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            _fieldLabel('Safety Instructions'),
-            TextFormField(
-              controller: _safetyController,
-              maxLines: 2,
-              style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-              decoration: _inputDec(hint: 'Enter safety instructions'),
-            ),
-          ],
-          const SizedBox(height: 12),
-          _fieldLabel('Required Technical Documents'),
-          TextFormField(
-            controller: _techDocsController,
-            style: const TextStyle(fontSize: 13.5, color: _inkPrimary),
-            decoration: _inputDec(hint: 'List required technical documents'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _yesNoControl({
-    required String label,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _fieldLabel(label),
-        Container(
-          decoration: BoxDecoration(
-            color: _inputFill,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () => onChanged(true),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      color: value ? AppTheme.success : Colors.transparent,
-                      borderRadius: const BorderRadius.horizontal(
-                          left: Radius.circular(7)),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'Yes',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: value ? Colors.white : _inkSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: () => onChanged(false),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      color: !value ? _inkSecondary : Colors.transparent,
-                      borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(7)),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'No',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: !value ? Colors.white : _inkSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 

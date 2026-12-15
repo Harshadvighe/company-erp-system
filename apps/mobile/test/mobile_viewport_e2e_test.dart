@@ -292,7 +292,10 @@ void main() {
       expect(find.text('Create Task'), findsOneWidget);
       await tester.ensureVisible(find.text('Assign To'));
       expect(find.text('Department'), findsOneWidget);
-      expect(find.text('Project / Milestone'), findsOneWidget);
+      expect(find.text('Project / Milestone'), findsNothing);
+      expect(find.text('Project & Industrial Details'), findsNothing);
+      expect(find.text('Work Location'), findsNothing);
+      expect(find.text('Task Category'), findsOneWidget);
       expect(find.text('Task Owner'), findsNothing);
       expect(find.text('Supporting Team Members (Optional)'), findsNothing);
 
