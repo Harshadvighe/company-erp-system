@@ -570,13 +570,7 @@ class _BoosterPumpCalculatorWorkspaceViewState
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E2024),
-        title: const Row(
-          children: [
-            Icon(Icons.analytics_rounded, color: Color(0xFFF15A24)),
-            SizedBox(width: 8),
-            Text('Coster Data Sheet & Sizing Formulas', style: TextStyle(color: Colors.white, fontSize: 16)),
-          ],
-        ),
+        title: const Text('Coster Data Sheet & Sizing Formulas', style: TextStyle(color: Colors.white, fontSize: 16)),
         content: SizedBox(
           width: 550,
           child: SingleChildScrollView(
@@ -671,19 +665,13 @@ class _BoosterPumpCalculatorWorkspaceViewState
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.person_add_alt_1_rounded, color: Color(0xFFF15A24), size: 18),
-                          SizedBox(width: 8),
-                          Text(
-                            'Add Customer',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
+                      const Text(
+                        'Add Customer',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       InkWell(
                         onTap: () => Navigator.pop(ctx),
@@ -977,16 +965,9 @@ class _BoosterPumpCalculatorWorkspaceViewState
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: const Color(0xFF424652)),
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.dashboard_outlined, color: Colors.white, size: 14),
-                      SizedBox(width: 6),
-                      Text(
-                        'Back to Dashboard',
-                        style: TextStyle(color: Colors.white, fontSize: 13.0, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                  child: const Text(
+                    'Back to Dashboard',
+                    style: TextStyle(color: Colors.white, fontSize: 13.0, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
@@ -2038,18 +2019,9 @@ class _BoosterPumpCalculatorWorkspaceViewState
               height: 14,
               child: CircularProgressIndicator(color: Colors.white, strokeWidth: 1.5),
             )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 16),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 13.0, fontWeight: FontWeight.bold),
-                ),
-              ],
+          : Text(
+              label,
+              style: const TextStyle(fontSize: 13.0, fontWeight: FontWeight.bold),
             ),
     );
   }

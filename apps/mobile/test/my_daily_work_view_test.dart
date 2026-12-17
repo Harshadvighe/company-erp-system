@@ -12,9 +12,24 @@ class _FakeTasksRepository extends TasksRepository {
 
   final bool canViewAll;
   int submitCallCount = 0;
+  int exportExcelCallCount = 0;
   String? lastSubmittedWorkDate;
   String? lastTodayWork;
   String? lastNextDayPlan;
+
+  @override
+  Future<String> exportDailyWorkExcel({
+    String? from,
+    String? to,
+    String scope = 'mine',
+    bool alertOnly = false,
+    String? search,
+    String? department,
+    String? statusFilter,
+  }) async {
+    exportExcelCallCount++;
+    return '<html><body><table><tr><th>Date</th><th>Day</th><th>Work Update</th></tr><tr><td>2026-12-13</td><td>Sunday (Official Holiday)</td><td>Official Holiday (Sunday)</td></tr></table></body></html>';
+  }
 
   @override
   Future<Map<String, dynamic>> getDailyWorkStatus() async {
@@ -66,6 +81,8 @@ class _FakeTasksRepository extends TasksRepository {
         {
           'id': 'log-1',
           'workDate': '2026-12-14',
+          'dayName': 'Monday',
+          'isSunday': false,
           'userId': 'user-other',
           'employeeName': 'Saark Admin',
           'employeeCode': 'EMP000',
@@ -86,21 +103,24 @@ class _FakeTasksRepository extends TasksRepository {
         {
           'id': null,
           'workDate': '2026-12-13',
+          'dayName': 'Sunday',
+          'isSunday': true,
+          'isHoliday': true,
           'userId': 'user-1',
           'employeeName': 'Sneha More',
           'employeeCode': 'EMP004',
           'departmentName': 'R&D / Engineering',
-          'shiftName': '-',
-          'workCategory': '-',
+          'shiftName': 'Official Holiday',
+          'workCategory': 'Sunday Off',
           'hoursWorked': 0,
-          'todayWork': '',
-          'nextDayPlan': '',
+          'todayWork': 'Official Holiday (Sunday)',
+          'nextDayPlan': 'Official Holiday',
           'blockers': null,
           'attachments': [],
           'attachmentCount': 0,
-          'status': 'MISSED',
-          'hasAlert': true,
-          'alertMessage': 'ALERT: Work update missed before 6:00 PM',
+          'status': 'HOLIDAY',
+          'hasAlert': false,
+          'alertMessage': 'Official Holiday (Sunday)',
           'supervisorStatus': 'NONE',
         },
       ],
@@ -272,6 +292,10 @@ void main() {
     );
     expect(repo.submitCallCount, 1);
     expect(repo.lastTodayWork, 'Wired control relays');
+
+    await tester.tap(find.text('Export Excel'));
+    await tester.pumpAndSettle();
+    expect(repo.exportExcelCallCount, 1);
   });
 
   testWidgets(
@@ -302,6 +326,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expect(find.text('SUNDAY HOLIDAY'), findsOneWidget);
+    expect(find.text('Official Holiday (Sunday)'), findsOneWidget);
+    expect(find.text('Export Excel'), findsOneWidget);
     // Standard employee must NOT see All Employees toggle, Delete, or Admin review buttons
     expect(find.text('All Employees'), findsNothing);
     expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);

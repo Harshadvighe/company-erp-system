@@ -27,6 +27,7 @@ import { AttendanceModule } from './modules/attendance/attendance-sync.module';
 import { NpdModule } from './modules/npd/npd.module';
 import { GovernanceModule } from './modules/governance/governance.module';
 import { MaterialsModule } from './modules/materials/materials.module';
+import { AssistantModule } from './modules/assistant/assistant.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { MaterialsModule } from './modules/materials/materials.module';
     AttendanceModule,
     NpdModule,
     GovernanceModule,
+    AssistantModule,
   ],
 })
 export class AppModule {}

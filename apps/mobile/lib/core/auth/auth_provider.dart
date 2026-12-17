@@ -169,8 +169,12 @@ class AuthUser {
   }
 
   String getPrimaryModuleRoute() {
+    if (!isAdmin &&
+        assignedModules.where((m) => m != 'TASKS').isEmpty) {
+      return '/tasks';
+    }
     if (targetRoute != null && targetRoute!.isNotEmpty) return targetRoute!;
-    if (assignedModules.isEmpty) return '/dashboard';
+    if (assignedModules.isEmpty) return '/tasks';
     final primary = assignedModules.first;
     switch (primary) {
       case 'SALES_MARKETING':

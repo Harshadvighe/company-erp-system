@@ -433,7 +433,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       tiles.add(const _ConsoleTileData(
         title: 'Production Process',
         subtitle: 'Shop floor batches & workflow',
-        icon: Icons.precision_manufacturing_rounded,
+        icon: null,
         route: '/production',
         accentColor: Color(0xFFF15A24),
       ));
@@ -1203,7 +1203,7 @@ class _IndustrialMetricCardState extends State<_IndustrialMetricCard> {
 class _ConsoleTileData {
   final String title;
   final String subtitle;
-  final IconData icon;
+  final IconData? icon;
   final String route;
   final Color accentColor;
 
@@ -1230,6 +1230,7 @@ class _ConsoleTileState extends State<_ConsoleTile> {
   @override
   Widget build(BuildContext context) {
     final d = widget.data;
+    final icon = d.icon;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -1253,16 +1254,18 @@ class _ConsoleTileState extends State<_ConsoleTile> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
               child: Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: d.accentColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
+                  if (icon != null) ...[
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: d.accentColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(icon, color: d.accentColor, size: 18),
                     ),
-                    child: Icon(d.icon, color: d.accentColor, size: 18),
-                  ),
-                  AppSpacing.gapW12,
+                    AppSpacing.gapW12,
+                  ],
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

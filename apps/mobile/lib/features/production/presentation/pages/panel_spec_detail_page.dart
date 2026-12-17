@@ -24,10 +24,9 @@ class PanelSpecDetailPage extends ConsumerWidget {
           onPressed: () => context.pop(),
         ),
         actions: [
-          TextButton.icon(
+          TextButton(
             onPressed: () => context.go('/dashboard'),
-            icon: const Icon(Icons.dashboard_outlined, size: 16, color: Colors.white),
-            label: const Text('Dashboard', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+            child: const Text('Dashboard', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 8),
           IconButton(
@@ -144,34 +143,23 @@ class PanelSpecDetailPage extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(code, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
+                    const SizedBox(width: 10),
+                    _buildStatusBadge(status),
+                  ],
                 ),
-                child: const Icon(Icons.speed, color: AppTheme.primary, size: 28),
-              ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(code, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
-                      const SizedBox(width: 10),
-                      _buildStatusBadge(status),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text('$type • Customer: $customer', style: const TextStyle(fontSize: 13, color: AppTheme.darkTextSecondary)),
-                ],
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text('$type • Customer: $customer', style: const TextStyle(fontSize: 13, color: AppTheme.darkTextSecondary)),
+              ],
+            ),
           ),
-          ElevatedButton.icon(
+          ElevatedButton(
             onPressed: () async {
               try {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -195,12 +183,11 @@ class PanelSpecDetailPage extends ConsumerWidget {
                 }
               }
             },
-            icon: const Icon(Icons.receipt_long, size: 16),
-            label: const Text('Generate Quotation'),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.primary,
               foregroundColor: Colors.white,
             ),
+            child: const Text('Generate Quotation'),
           ),
         ],
       ),
@@ -218,13 +205,7 @@ class PanelSpecDetailPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.tune, color: AppTheme.primary, size: 20),
-              SizedBox(width: 8),
-              Text('Technical Parameters & Specifications', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
-            ],
-          ),
+          const Text('Technical Parameters & Specifications', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
           const Divider(height: 24),
           Wrap(
             spacing: 20,
@@ -247,21 +228,12 @@ class PanelSpecDetailPage extends ConsumerWidget {
   Widget _buildParamTile(String label, String value, IconData icon) {
     return SizedBox(
       width: 220,
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: AppTheme.primary.withValues(alpha: 0.8)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: const TextStyle(fontSize: 13.0, color: AppTheme.darkTextSecondary)),
-                const SizedBox(height: 2),
-                Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.darkText)),
-              ],
-            ),
-          ),
+          Text(label, style: const TextStyle(fontSize: 13.0, color: AppTheme.darkTextSecondary)),
+          const SizedBox(height: 2),
+          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.darkText)),
         ],
       ),
     );
@@ -284,8 +256,6 @@ class PanelSpecDetailPage extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.table_chart_outlined, color: AppTheme.primary, size: 20),
-                    const SizedBox(width: 8),
                     const Text('Bill of Materials (BOM)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
                     const SizedBox(width: 10),
                     Container(
@@ -362,13 +332,7 @@ class PanelSpecDetailPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.calculate_outlined, color: AppTheme.primary, size: 20),
-              SizedBox(width: 8),
-              Text('Costing & Margin Analysis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
-            ],
-          ),
+          const Text('Costing & Margin Analysis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
           const Divider(height: 24),
           _buildCostRow('BOM Raw Material Cost', currency.format(materialCost)),
           const SizedBox(height: 10),
@@ -430,36 +394,18 @@ class PanelSpecDetailPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.business_outlined, color: AppTheme.primary, size: 20),
-              SizedBox(width: 8),
-              Text('Client Master Link', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
-            ],
-          ),
+          const Text('Client Master Link', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
           const Divider(height: 20),
           Text(customer['companyName'] ?? '—', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
           const SizedBox(height: 4),
           Text('Code: ${customer['customerCode'] ?? '—'}', style: const TextStyle(fontSize: 12, color: AppTheme.darkTextSecondary)),
           if (customer['email'] != null) ...[
             const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.email_outlined, size: 14, color: AppTheme.darkTextSecondary),
-                const SizedBox(width: 6),
-                Text(customer['email'], style: const TextStyle(fontSize: 12, color: AppTheme.darkTextSecondary)),
-              ],
-            ),
+            Text('Email: ${customer['email']}', style: const TextStyle(fontSize: 12, color: AppTheme.darkTextSecondary)),
           ],
           if (customer['phone'] != null) ...[
             const SizedBox(height: 6),
-            Row(
-              children: [
-                const Icon(Icons.phone_outlined, size: 14, color: AppTheme.darkTextSecondary),
-                const SizedBox(width: 6),
-                Text(customer['phone'], style: const TextStyle(fontSize: 12, color: AppTheme.darkTextSecondary)),
-              ],
-            ),
+            Text('Phone: ${customer['phone']}', style: const TextStyle(fontSize: 12, color: AppTheme.darkTextSecondary)),
           ],
         ],
       ),

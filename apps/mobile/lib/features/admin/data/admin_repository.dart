@@ -487,6 +487,25 @@ class AdminRepository {
     return response.data['data'] ?? response.data;
   }
 
+  Future<Map<String, dynamic>> sendTestEmail(String to) async {
+    final response = await _dio.post('/admin/send-test-email', data: {'to': to});
+    return Map<String, dynamic>.from(response.data['data'] ?? response.data);
+  }
+
+  Future<Map<String, dynamic>> sendAllEmployeesCredentials({
+    bool resetPasswords = false,
+    List<String>? userIds,
+  }) async {
+    final response = await _dio.post(
+      '/admin/users/send-credentials-all',
+      data: {
+        'resetPasswords': resetPasswords,
+        if (userIds != null && userIds.isNotEmpty) 'userIds': userIds,
+      },
+    );
+    return Map<String, dynamic>.from(response.data['data'] ?? response.data);
+  }
+
   Future<Map<String, dynamic>> updateEmployeeDetails(
     String employeeId, {
     String? firstName,

@@ -137,6 +137,60 @@ export class DailyWorkService implements OnModuleInit {
     );
   }
 
+  private getDateDayInfo(dateStr: string): { dayName: string; isSunday: boolean } {
+    const dayNames = [
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ];
+    const [y, m, d] = String(dateStr || '')
+      .split('-')
+      .map((n) => Number(n));
+    if (!y || !m || !d) {
+      return { dayName: '', isSunday: false };
+    }
+    const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    return {
+      dayName: dayNames[weekday] || '',
+      isSunday: weekday === 0,
+    };
+  }
+
+  private formatStatusLabel(status: string): string {
+    switch (status) {
+      case 'HOLIDAY':
+        return 'Official Holiday (Sunday)';
+      case 'ON_TIME':
+        return 'On Time';
+      case 'LATE_AFTER_6PM':
+        return 'Late (>6:00 PM)';
+      case 'PREVIOUS_DAY_BACKFILL':
+        return 'Backfill Entry';
+      case 'DUE_SOON':
+        return 'Due Before 6:00 PM';
+      case 'PENDING':
+        return 'Pending';
+      case 'MISSED':
+        return 'Missed';
+      default:
+        return status || '-';
+    }
+  }
+
+  private formatSubmittedTime(raw: any, tzOffsetMinutes?: number): string {
+    if (!raw) return '-';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return '-';
+    const parts = this.getLocalDateParts(d, tzOffsetMinutes);
+    const hh = String(parts.hour).padStart(2, '0');
+    const mm = String(parts.minute).padStart(2, '0');
+    return `${parts.dateStr} ${hh}:${mm}`;
+  }
+
   private validateDateString(dateStr?: string): string {
     const trimmed = (dateStr || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
@@ -154,7 +208,7 @@ export class DailyWorkService implements OnModuleInit {
     const dates: string[] = [];
     const cur = new Date(start);
     let guard = 0;
-    while (cur <= end && guard < 45) {
+    while (cur <= end && guard < 95) {
       const y = cur.getUTCFullYear();
       const m = String(cur.getUTCMonth() + 1).padStart(2, '0');
       const d = String(cur.getUTCDate()).padStart(2, '0');
@@ -224,10 +278,16 @@ export class DailyWorkService implements OnModuleInit {
     const isAfterSixPm = localNow.hour >= 18;
     const minutesUntilCutoff =
       localNow.hour < 18 ? (17 - localNow.hour) * 60 + (60 - localNow.minute) : 0;
+    const todayInfo = this.getDateDayInfo(localNow.dateStr);
+    const yesterdayInfo = this.getDateDayInfo(localYesterday.dateStr);
 
     return {
       todayDate: localNow.dateStr,
+      todayDayName: todayInfo.dayName,
+      isSundayHoliday: todayInfo.isSunday,
       yesterdayDate: localYesterday.dateStr,
+      yesterdayDayName: yesterdayInfo.dayName,
+      yesterdayIsSundayHoliday: yesterdayInfo.isSunday,
       localHour: localNow.hour,
       localMinute: localNow.minute,
       isAlarmWindow,
@@ -235,8 +295,8 @@ export class DailyWorkService implements OnModuleInit {
       minutesUntilCutoff,
       todaySubmitted: Boolean(todayLog),
       yesterdaySubmitted: Boolean(yesterdayLog),
-      needsReminder: isAlarmWindow && !todayLog,
-      yesterdayNeedsBackfill: !yesterdayLog,
+      needsReminder: isAlarmWindow && !todayLog && !todayInfo.isSunday,
+      yesterdayNeedsBackfill: !yesterdayLog && !yesterdayInfo.isSunday,
       todayLog: todayLog ? this.formatLog(todayLog) : null,
       yesterdayLog: yesterdayLog ? this.formatLog(yesterdayLog) : null,
     };
@@ -585,11 +645,13 @@ export class DailyWorkService implements OnModuleInit {
     let onTimeCount = 0;
     let missedCount = 0;
     let lateCount = 0;
+    let holidayCount = 0;
     let totalSubmitted = 0;
     let totalHours = 0;
     let approvedCount = 0;
 
     for (const d of [...dates].reverse()) {
+      const dateInfo = this.getDateDayInfo(d);
       const cutoffPassedForDate =
         d < localNow.dateStr || (d === localNow.dateStr && localNow.hour >= 18);
       const isAlarmWindowNow =
@@ -622,6 +684,9 @@ export class DailyWorkService implements OnModuleInit {
           row = {
             id: existing.id,
             workDate: d,
+            dayName: dateInfo.dayName,
+            isSunday: dateInfo.isSunday,
+            isHoliday: false,
             userId: emp.id,
             employeeName: existing.employeeName,
             employeeCode: existing.employeeCode || emp.staff?.employeeId || '',
@@ -644,6 +709,40 @@ export class DailyWorkService implements OnModuleInit {
             reviewedByName: existing.reviewedByName || null,
             reviewedAt: existing.reviewedAt || null,
             submittedAt: existing.submittedAt,
+          };
+        } else if (dateInfo.isSunday) {
+          holidayCount++;
+          const deptName = emp.department?.name || '';
+          if (deptName) departmentSet.add(deptName);
+
+          row = {
+            id: null,
+            workDate: d,
+            dayName: dateInfo.dayName,
+            isSunday: true,
+            isHoliday: true,
+            userId: emp.id,
+            employeeName: emp.fullName || emp.username,
+            employeeCode: emp.staff?.employeeId || '',
+            departmentName: deptName,
+            shiftName: 'Official Holiday',
+            workCategory: 'Sunday Off',
+            hoursWorked: 0,
+            todayWork: 'Official Holiday (Sunday)',
+            nextDayPlan: 'Official Holiday',
+            blockers: null,
+            attachments: [],
+            attachmentCount: 0,
+            status: 'HOLIDAY',
+            isLate: false,
+            isBackfill: false,
+            hasAlert: false,
+            alertMessage: 'Official Holiday (Sunday)',
+            supervisorStatus: 'NONE',
+            supervisorRemarks: null,
+            reviewedByName: null,
+            reviewedAt: null,
+            submittedAt: null,
           };
         } else if (d === localNow.dateStr || shouldTrackMissed) {
           const hasAlert =
@@ -670,6 +769,9 @@ export class DailyWorkService implements OnModuleInit {
           row = {
             id: null,
             workDate: d,
+            dayName: dateInfo.dayName,
+            isSunday: false,
+            isHoliday: false,
             userId: emp.id,
             employeeName: emp.fullName || emp.username,
             employeeCode: emp.staff?.employeeId || '',
@@ -728,6 +830,8 @@ export class DailyWorkService implements OnModuleInit {
             row.nextDayPlan,
             row.blockers || '',
             row.workDate,
+            row.dayName || '',
+            row.status || '',
           ]
             .join(' ')
             .toLowerCase();
@@ -753,6 +857,7 @@ export class DailyWorkService implements OnModuleInit {
         onTimeCount,
         lateCount,
         missedCount,
+        holidayCount,
         alertCount,
         totalHours: Math.round(totalHours * 10) / 10,
         approvedCount,
@@ -777,22 +882,25 @@ export class DailyWorkService implements OnModuleInit {
   ): Promise<{ filename: string; csv: string }> {
     const report = await this.getReport(query, actorUser);
     const escape = (val: any) => {
-      const str = val == null ? '' : String(val);
+      let str = val == null ? '' : String(val);
+      if (/^[=+@]/.test(str)) {
+        str = `'${str}`;
+      }
       return `"${str.replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
     };
 
     const headers = [
       'Date',
+      'Day',
       'Employee',
       'Employee Code',
       'Department',
+      'Work Update',
+      'Next Day Plan',
+      'Blockers / Risks',
       'Shift',
       'Category',
       'Hours',
-      "Today's Work",
-      'Next Day Plan',
-      'Blockers / Risks',
-      'Attachments',
       'Compliance Status',
       'Alert',
       'Alert Details',
@@ -803,25 +911,34 @@ export class DailyWorkService implements OnModuleInit {
 
     const lines = [headers.map(escape).join(',')];
     for (const row of report.rows) {
+      const isHoliday = row.status === 'HOLIDAY';
+      const workUpdate = isHoliday
+        ? 'Official Holiday (Sunday)'
+        : row.todayWork || '(Not Submitted)';
+      const dayLabel =
+        row.isSunday && row.status !== 'HOLIDAY'
+          ? 'Sunday (Official Holiday)'
+          : row.dayName || this.getDateDayInfo(row.workDate).dayName;
+
       lines.push(
         [
           row.workDate,
+          dayLabel,
           row.employeeName,
           row.employeeCode,
           row.departmentName,
+          workUpdate,
+          isHoliday ? 'Official Holiday' : row.nextDayPlan || '-',
+          row.blockers || '-',
           row.shiftName,
           row.workCategory,
           row.hoursWorked || 0,
-          row.todayWork || '(Not Submitted)',
-          row.nextDayPlan || '-',
-          row.blockers || '-',
-          row.attachmentCount,
-          row.status,
-          row.hasAlert ? 'ALERT' : 'OK',
+          this.formatStatusLabel(row.status),
+          isHoliday ? 'HOLIDAY' : row.hasAlert ? 'ALERT' : 'OK',
           row.alertMessage || '-',
           row.supervisorStatus || '-',
           row.supervisorRemarks || '-',
-          row.submittedAt ? new Date(row.submittedAt).toISOString() : '-',
+          this.formatSubmittedTime(row.submittedAt, query.tzOffsetMinutes),
         ]
           .map(escape)
           .join(','),
@@ -831,6 +948,161 @@ export class DailyWorkService implements OnModuleInit {
     return {
       filename: `daily_work_report_${report.from}_to_${report.to}.csv`,
       csv: lines.join('\r\n'),
+    };
+  }
+
+  async buildExcelExport(
+    query: {
+      from?: string;
+      to?: string;
+      scope?: string;
+      alertOnly?: boolean;
+      search?: string;
+      department?: string;
+      statusFilter?: string;
+      tzOffsetMinutes?: number;
+    },
+    actorUser: any,
+  ): Promise<{ filename: string; content: string }> {
+    const report = await this.getReport(query, actorUser);
+    const escHtml = (val: any) => {
+      const str = val == null ? '' : String(val);
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/\r?\n/g, '<br/>');
+    };
+
+    const summary: any = report.summary || {};
+    const scopeLabel = report.scope === 'all' ? 'All Employees' : 'My Logs';
+
+    const rowsHtml = report.rows
+      .map((row: any, idx: number) => {
+        const isHoliday = row.status === 'HOLIDAY';
+        const isSundayWorked = Boolean(row.isSunday) && !isHoliday;
+        const isAlert = Boolean(row.hasAlert);
+
+        const rowBg = isHoliday
+          ? '#FEF3C7'
+          : isSundayWorked
+            ? '#ECFDF5'
+            : isAlert
+              ? '#FEE2E2'
+              : idx % 2 === 0
+                ? '#FFFFFF'
+                : '#F8FAFC';
+
+        const statusBg = isHoliday
+          ? '#FDE68A'
+          : isAlert
+            ? '#FECACA'
+            : row.status === 'ON_TIME'
+              ? '#D1FAE5'
+              : '#E2E8F0';
+        const statusColor = isHoliday
+          ? '#92400E'
+          : isAlert
+            ? '#991B1B'
+            : row.status === 'ON_TIME'
+              ? '#065F46'
+              : '#1E293B';
+
+        const dayText = isHoliday
+          ? 'Sunday (Official Holiday)'
+          : isSundayWorked
+            ? 'Sunday (Holiday Duty)'
+            : row.dayName || this.getDateDayInfo(row.workDate).dayName;
+        const workUpdateText = isHoliday
+          ? 'Official Holiday (Sunday)'
+          : row.todayWork || '(Not Submitted)';
+        const nextPlanText = isHoliday
+          ? 'Official Holiday'
+          : row.nextDayPlan || '-';
+        const alertNote = isHoliday
+          ? 'Official Holiday (Sunday)'
+          : row.alertMessage || (row.hasAlert ? 'ALERT' : 'Compliant');
+
+        return `<tr style="background-color:${rowBg};vertical-align:top;">
+          <td style="mso-number-format:'\\@';white-space:nowrap;font-weight:600;color:#0F172A;">${escHtml(row.workDate)}</td>
+          <td style="white-space:nowrap;font-weight:${row.isSunday ? '700' : '500'};color:${row.isSunday ? '#92400E' : '#334155'};">${escHtml(dayText)}</td>
+          <td style="font-weight:600;color:#0F172A;">${escHtml(row.employeeName || '-')}</td>
+          <td style="mso-number-format:'\\@';white-space:nowrap;">${escHtml(row.employeeCode || '-')}</td>
+          <td>${escHtml(row.departmentName || '-')}</td>
+          <td style="white-space:pre-wrap;min-width:260px;font-weight:${isHoliday ? '700' : '400'};color:${isHoliday ? '#92400E' : '#111827'};">${escHtml(workUpdateText)}</td>
+          <td style="white-space:pre-wrap;min-width:200px;">${escHtml(nextPlanText)}</td>
+          <td style="white-space:pre-wrap;">${escHtml(row.blockers || '-')}</td>
+          <td>${escHtml(row.shiftName || '-')}</td>
+          <td>${escHtml(row.workCategory || '-')}</td>
+          <td style="text-align:right;">${Number(row.hoursWorked || 0).toFixed(1)}</td>
+          <td style="background-color:${statusBg};color:${statusColor};font-weight:700;white-space:nowrap;">${escHtml(this.formatStatusLabel(row.status))}</td>
+          <td style="color:${statusColor};font-weight:600;">${escHtml(alertNote)}</td>
+          <td>${escHtml(row.supervisorStatus || '-')}</td>
+          <td style="mso-number-format:'\\@';white-space:nowrap;">${escHtml(this.formatSubmittedTime(row.submittedAt, query.tzOffsetMinutes))}</td>
+        </tr>`;
+      })
+      .join('\n');
+
+    const content = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<!--[if gte mso 9]><xml>
+<x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+<x:Name>Daily Work Report</x:Name>
+<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+</x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook>
+</xml><![endif]-->
+<style>
+  body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #111827; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #CBD5E1; padding: 6px 8px; text-align: left; }
+  th { background-color: #F26522; color: #FFFFFF; font-weight: bold; }
+</style>
+</head>
+<body>
+  <table>
+    <tr>
+      <td colspan="15" style="background-color:#0F172A;color:#FFFFFF;font-size:14pt;font-weight:bold;padding:10px;">
+        SAARK EXPLORATION PVT. LTD. — Task Manager &amp; Daily Work Report
+      </td>
+    </tr>
+    <tr>
+      <td colspan="15" style="background-color:#F1F5F9;color:#334155;font-size:10pt;padding:7px;">
+        <strong>Period:</strong> ${escHtml(report.from)} to ${escHtml(report.to)} &nbsp;|&nbsp;
+        <strong>Scope:</strong> ${escHtml(scopeLabel)} &nbsp;|&nbsp;
+        <strong>Submitted:</strong> ${Number(summary.totalSubmitted || 0)} &nbsp;|&nbsp;
+        <strong>On Time:</strong> ${Number(summary.onTimeCount || 0)} (${Number(summary.complianceRate ?? 100)}%) &nbsp;|&nbsp;
+        <strong>Official Holidays (Sunday):</strong> ${Number(summary.holidayCount || 0)} &nbsp;|&nbsp;
+        <strong>Total Hours:</strong> ${Number(summary.totalHours || 0)}h &nbsp;|&nbsp;
+        <strong>Alerts:</strong> ${Number(summary.alertCount || 0)}
+      </td>
+    </tr>
+    <tr>
+      <th style="width:95px;">Date</th>
+      <th style="width:155px;">Day</th>
+      <th style="width:160px;">Employee</th>
+      <th style="width:95px;">Emp Code</th>
+      <th style="width:140px;">Department</th>
+      <th style="width:300px;">Work Update</th>
+      <th style="width:240px;">Next Day Plan</th>
+      <th style="width:170px;">Blockers / Risks</th>
+      <th style="width:110px;">Shift</th>
+      <th style="width:110px;">Category</th>
+      <th style="width:65px;">Hours</th>
+      <th style="width:165px;">Status</th>
+      <th style="width:185px;">Holiday / Compliance Note</th>
+      <th style="width:120px;">Supervisor Sign-Off</th>
+      <th style="width:130px;">Submitted At</th>
+    </tr>
+    ${rowsHtml}
+  </table>
+</body>
+</html>`;
+
+    return {
+      filename: `saark_daily_work_report_${report.from}_to_${report.to}.xls`,
+      content,
     };
   }
 }

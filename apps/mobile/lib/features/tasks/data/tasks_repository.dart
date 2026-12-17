@@ -23,6 +23,7 @@ class TaskItem {
   final String? assigneeDesignation;
   final String? assigneeDepartment;
   final String? assigneeStaffId;
+  final bool? assigneeHasTaskManagerAccess;
   final String? assignedByStaffId;
   final String? assignerName;
   final String? assignerEmployeeId;
@@ -85,6 +86,7 @@ class TaskItem {
     this.assigneeDesignation,
     this.assigneeDepartment,
     this.assigneeStaffId,
+    this.assigneeHasTaskManagerAccess,
     this.assignedByStaffId,
     this.assignerName,
     this.assignerEmployeeId,
@@ -199,6 +201,10 @@ class TaskItem {
           ? assignee['department']['name']?.toString()
           : null,
       assigneeStaffId: json['assigneeStaffId']?.toString(),
+      assigneeHasTaskManagerAccess:
+          json['assigneeHasTaskManagerAccess'] is bool
+              ? json['assigneeHasTaskManagerAccess'] as bool
+              : null,
       assignedByStaffId: json['assignedByStaffId']?.toString(),
       assignerName: assigner['fullName']?.toString(),
       assignerEmployeeId: assigner['employeeId']?.toString(),
@@ -534,7 +540,7 @@ class TasksRepository {
     return {'rows': [], 'summary': {}};
   }
 
-  Future<String> exportDailyWorkCsv({
+  Future<String> _exportDailyWorkFile({
     String? from,
     String? to,
     String scope = 'mine',
@@ -542,6 +548,7 @@ class TasksRepository {
     String? search,
     String? department,
     String? statusFilter,
+    required String format,
   }) async {
     final trimmedSearch = search?.trim();
     final response = await _dio.get<String>(
@@ -559,7 +566,83 @@ class TasksRepository {
             statusFilter.isNotEmpty &&
             statusFilter != 'ALL')
           'status': statusFilter,
+        'format': format,
         'tzOffsetMinutes': _tzOffsetMinutes,
+      },
+      options: Options(responseType: ResponseType.plain),
+    );
+    return response.data ?? '';
+  }
+
+  Future<String> exportDailyWorkCsv({
+    String? from,
+    String? to,
+    String scope = 'mine',
+    bool alertOnly = false,
+    String? search,
+    String? department,
+    String? statusFilter,
+  }) {
+    return _exportDailyWorkFile(
+      from: from,
+      to: to,
+      scope: scope,
+      alertOnly: alertOnly,
+      search: search,
+      department: department,
+      statusFilter: statusFilter,
+      format: 'csv',
+    );
+  }
+
+  Future<String> exportDailyWorkExcel({
+    String? from,
+    String? to,
+    String scope = 'mine',
+    bool alertOnly = false,
+    String? search,
+    String? department,
+    String? statusFilter,
+  }) {
+    return _exportDailyWorkFile(
+      from: from,
+      to: to,
+      scope: scope,
+      alertOnly: alertOnly,
+      search: search,
+      department: department,
+      statusFilter: statusFilter,
+      format: 'xls',
+    );
+  }
+
+  Future<String> exportMonthlyTasksExcel({
+    required String month,
+    String? departmentName,
+    String? status,
+    String? priority,
+    String? assigneeStaffId,
+    String? search,
+  }) async {
+    final trimmedSearch = search?.trim();
+    final response = await _dio.get<String>(
+      '/tasks/export/monthly',
+      queryParameters: {
+        'month': month,
+        if (departmentName != null &&
+            departmentName.isNotEmpty &&
+            departmentName != 'ALL')
+          'departmentName': departmentName,
+        if (status != null && status.isNotEmpty && status != 'ALL')
+          'status': status,
+        if (priority != null && priority.isNotEmpty && priority != 'ALL')
+          'priority': priority,
+        if (assigneeStaffId != null &&
+            assigneeStaffId.isNotEmpty &&
+            assigneeStaffId != 'ALL')
+          'assigneeStaffId': assigneeStaffId,
+        if (trimmedSearch != null && trimmedSearch.isNotEmpty)
+          'search': trimmedSearch,
       },
       options: Options(responseType: ResponseType.plain),
     );

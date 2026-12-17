@@ -199,23 +199,21 @@ class _PanelSpecFormPageState extends ConsumerState<PanelSpecFormPage> {
           onPressed: () => context.pop(),
         ),
         actions: [
-          TextButton.icon(
+          TextButton(
             onPressed: () => context.go('/dashboard'),
-            icon: const Icon(Icons.dashboard_outlined, size: 16, color: Colors.white70),
-            label: const Text('Dashboard', style: TextStyle(color: Colors.white70, fontSize: 13)),
+            child: const Text('Dashboard', style: TextStyle(color: Colors.white70, fontSize: 13)),
           ),
           const SizedBox(width: 8),
-          ElevatedButton.icon(
+          ElevatedButton(
             onPressed: _isSubmitting ? null : _handleSubmit,
-            icon: _isSubmitting
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.save, size: 18),
-            label: const Text('Save & Calculate'),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             ),
+            child: _isSubmitting
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Text('Save & Calculate'),
           ),
           const SizedBox(width: 16),
         ],
@@ -275,20 +273,13 @@ class _PanelSpecFormPageState extends ConsumerState<PanelSpecFormPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.tune, color: AppTheme.primary, size: 20),
-              SizedBox(width: 8),
-              Text('Panel Specifications & Electrical Sizing',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
-            ],
-          ),
+          const Text('Panel Specifications & Electrical Sizing',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
           const Divider(height: 24),
           // Customer Selector
           DropdownButtonFormField<String>(
             decoration: const InputDecoration(
               labelText: 'Select Customer *',
-              prefixIcon: Icon(Icons.business_outlined),
             ),
             initialValue: _selectedCustomerId,
             items: customersState.customers.map((c) {
@@ -452,22 +443,15 @@ class _PanelSpecFormPageState extends ConsumerState<PanelSpecFormPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
-                children: [
-                  Icon(Icons.format_list_bulleted, color: AppTheme.primary, size: 20),
-                  SizedBox(width: 8),
-                  Text('Bill of Materials (BOM) Line Items',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
-                ],
-              ),
-              OutlinedButton.icon(
+              const Text('Bill of Materials (BOM) Line Items',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
+              OutlinedButton(
                 onPressed: _addBOMRow,
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add Component'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.primary,
                   side: const BorderSide(color: AppTheme.primary),
                 ),
+                child: const Text('Add Component'),
               ),
             ],
           ),
@@ -597,14 +581,8 @@ class _PanelSpecFormPageState extends ConsumerState<PanelSpecFormPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.calculate_outlined, color: AppTheme.primary, size: 20),
-              SizedBox(width: 8),
-              Text('Live Cost & Pricing Calculator',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
-            ],
-          ),
+          const Text('Live Cost & Pricing Calculator',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.darkText)),
           const Divider(height: 24),
           // Raw Material Total
           _buildLivePriceRow('1. BOM Material Cost', currency.format(_materialCost)),
@@ -615,7 +593,6 @@ class _PanelSpecFormPageState extends ConsumerState<PanelSpecFormPage> {
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
               labelText: '2. Labour & Wiring Assembly (₹)',
-              prefixIcon: Icon(Icons.engineering_outlined),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -626,7 +603,6 @@ class _PanelSpecFormPageState extends ConsumerState<PanelSpecFormPage> {
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
               labelText: '3. Testing & Factory Overheads (₹)',
-              prefixIcon: Icon(Icons.factory_outlined),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -640,7 +616,6 @@ class _PanelSpecFormPageState extends ConsumerState<PanelSpecFormPage> {
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
               labelText: 'Gross Profit Margin (%)',
-              prefixIcon: Icon(Icons.percent),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -678,16 +653,15 @@ class _PanelSpecFormPageState extends ConsumerState<PanelSpecFormPage> {
           SizedBox(
             width: double.infinity,
             height: 48,
-            child: ElevatedButton.icon(
+            child: ElevatedButton(
               onPressed: _isSubmitting ? null : _handleSubmit,
-              icon: _isSubmitting
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.check_circle_outline),
-              label: const Text('Save Specification & BOM', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white,
               ),
+              child: _isSubmitting
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('Save Specification & BOM', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             ),
           ),
         ],

@@ -80,8 +80,11 @@ class RouterNotifier extends ChangeNotifier {
       final user = authState.user;
       final loc = state.matchedLocation;
 
-      // Allow dashboard, profile, and my-work for all authenticated users
-      if (loc == '/dashboard' || loc == '/my-work' || loc == '/profile') {
+      // Allow dashboard, tasks, profile, and my-work for all authenticated users
+      if (loc == '/dashboard' ||
+          loc == '/my-work' ||
+          loc == '/profile' ||
+          loc.startsWith('/tasks')) {
         return null;
       }
 

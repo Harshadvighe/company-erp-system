@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saark_erp_mobile/core/assistant/ai_help_dialog.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
 import 'package:saark_erp_mobile/core/theme/theme_toggle_button.dart';
 import 'package:saark_erp_mobile/features/hr/presentation/widgets/employee_profile_view.dart';
@@ -413,6 +414,12 @@ class _HrDashboardPageState extends ConsumerState<HrDashboardPage> {
               ),
             ),
           ),
+          AiHelpTriggerButton(
+            currentRoute: '/hr',
+            moduleHint: 'HR',
+            compact: showMenuButton,
+          ),
+          const SizedBox(width: 8),
           ThemeModeToggleButton(compact: showMenuButton),
         ],
       ),

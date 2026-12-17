@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service';
 import { SequenceService } from '../../core/database/sequence.service';
 import * as fs from 'fs';
@@ -210,42 +214,175 @@ export class PanelManufacturingService {
     return records;
   }
 
+  private isTestedOk(value: unknown): boolean {
+    return ['yes', 'y', 'passed', 'pass', 'complete'].includes(
+      String(value ?? '').trim().toLowerCase(),
+    );
+  }
+
+  private hasPassedInspectionAndProgramming(record: any): boolean {
+    const visualChecks = [
+      'noScratches',
+      'dimensionsFit',
+      'secureComponents',
+      'componentAlignment',
+      'noSolderBridges',
+      'polarityOrientation',
+    ];
+    const controllerProgramming = String(
+      record.controllerProgramming ?? record.controllerProg ?? '',
+    )
+      .trim()
+      .toLowerCase();
+    const wifiProgramming = String(
+      record.wifiProgramming ?? record.wifiProg ?? '',
+    )
+      .trim()
+      .toLowerCase();
+    const visualInspection = String(record.visualInspection ?? '')
+      .trim()
+      .toLowerCase();
+
+    return (
+      visualChecks.every((check) => record[check] === true) &&
+      (!visualInspection || visualInspection === 'passed') &&
+      controllerProgramming === 'complete' &&
+      wifiProgramming === 'complete'
+    );
+  }
+
   async createTestingRecord(dto: any, actorName = 'Admin') {
     const records = await this.getTestingRecords();
     const now = new Date();
 
-    const productId = dto.productId || `PRD-${Date.now().toString().slice(-6)}`;
-    const existingIdx = records.findIndex((r) => r.productId === productId);
+    const productId = String(dto.productId || '').trim().toUpperCase();
+    if (!productId) {
+      throw new BadRequestException('Product ID is required for inspection');
+    }
+
+    const requestedBatchId = String(dto.batchId ?? '').trim();
+    const requestedBatchNumber = String(dto.batchNumber ?? '').trim();
+    if (!requestedBatchId && !requestedBatchNumber) {
+      throw new BadRequestException(
+        'A production batch is required for inspection',
+      );
+    }
+
+    const batches = await this.getBatches();
+    const batchById = requestedBatchId
+      ? batches.find(
+          (batch) =>
+            batch.id === requestedBatchId ||
+            batch.batchNumber === requestedBatchId,
+        )
+      : undefined;
+    const batchByNumber = requestedBatchNumber
+      ? batches.find(
+          (batch) =>
+            batch.id === requestedBatchNumber ||
+            batch.batchNumber === requestedBatchNumber,
+        )
+      : undefined;
+
+    if (
+      (requestedBatchId && !batchById) ||
+      (requestedBatchNumber && !batchByNumber)
+    ) {
+      throw new NotFoundException('Production batch not found');
+    }
+    if (batchById && batchByNumber && batchById.id !== batchByNumber.id) {
+      throw new BadRequestException(
+        'Production batch ID and batch number do not match',
+      );
+    }
+    const batch = batchById || batchByNumber;
+
+    const existingIdx = records.findIndex(
+      (record) =>
+        String(record.productId || '').trim().toUpperCase() === productId,
+    );
+    if (
+      existingIdx !== -1 &&
+      records[existingIdx].batchId !== batch.id &&
+      records[existingIdx].batchNumber !== batch.batchNumber
+    ) {
+      throw new BadRequestException(
+        'Product ID is already assigned to a different production batch',
+      );
+    }
+
+    const visualChecks = [
+      'noScratches',
+      'dimensionsFit',
+      'secureComponents',
+      'componentAlignment',
+      'noSolderBridges',
+      'polarityOrientation',
+    ];
+    const visualInspection = visualChecks.every(
+      (check) => dto[check] === true,
+    )
+      ? 'Passed'
+      : 'Failed';
+    const controllerProgramming = String(
+      dto.controllerProgramming ?? dto.controllerProg ?? 'Incomplete',
+    );
+    const wifiProgramming = String(
+      dto.wifiProgramming ?? dto.wifiProg ?? 'Incomplete',
+    );
+    const testedOk = String(dto.testedOk ?? 'No');
+    const inspectionRecord = {
+      ...dto,
+      noScratches: dto.noScratches === true,
+      dimensionsFit: dto.dimensionsFit === true,
+      secureComponents: dto.secureComponents === true,
+      componentAlignment: dto.componentAlignment === true,
+      noSolderBridges: dto.noSolderBridges === true,
+      polarityOrientation: dto.polarityOrientation === true,
+      controllerProgramming,
+      wifiProgramming,
+    };
+    if (
+      this.isTestedOk(testedOk) &&
+      !this.hasPassedInspectionAndProgramming(inspectionRecord)
+    ) {
+      throw new BadRequestException(
+        'All visual checks and both programming checks must pass before marking a product Tested OK',
+      );
+    }
 
     const recordData = {
       id: existingIdx !== -1 ? records[existingIdx].id : `test-${Date.now()}`,
-      productId: productId,
-      batchId: dto.batchId || 'batch-1',
-      batchNumber: dto.batchNumber || 'BATCH-20261005_110000',
-      productName: dto.productName || 'Smart Industrial Control Panel',
+      productId,
+      batchId: batch.id,
+      batchNumber: batch.batchNumber,
+      productName: batch.productName,
       userName: actorName,
       timestamp: now.toISOString().replace('T', ' ').substring(0, 19),
       lastEditedBy: actorName,
       // 6 visual checklist checks
-      noScratches: dto.noScratches ?? true,
-      dimensionsFit: dto.dimensionsFit ?? true,
-      secureComponents: dto.secureComponents ?? true,
-      componentAlignment: dto.componentAlignment ?? true,
-      noSolderBridges: dto.noSolderBridges ?? true,
-      polarityOrientation: dto.polarityOrientation ?? true,
+      noScratches: inspectionRecord.noScratches,
+      dimensionsFit: inspectionRecord.dimensionsFit,
+      secureComponents: inspectionRecord.secureComponents,
+      componentAlignment: inspectionRecord.componentAlignment,
+      noSolderBridges: inspectionRecord.noSolderBridges,
+      polarityOrientation: inspectionRecord.polarityOrientation,
+      visualInspection,
       // Conditionals
       manualSolderingRequired: dto.manualSolderingRequired || 'No',
       componentDamageDetails: dto.componentDamageDetails || 'None',
       developerNote: dto.developerNote || 'None',
       // Programming & tests
-      controllerProgramming: dto.controllerProgramming || 'Complete',
-      wifiProgramming: dto.wifiProgramming || 'Complete',
-      testedOk: dto.testedOk || 'Yes', // 'Yes', 'No', 'No - Note: ...'
+      controllerProgramming,
+      wifiProgramming,
+      testedOk,
       repairStatus: dto.repairStatus || 'No',
       frontPhoto: dto.frontPhoto || 'front_view.jpg',
       backPhoto: dto.backPhoto || 'back_view.jpg',
-      dispatched: false,
-      dispatchedTo: null,
+      dispatched:
+        existingIdx !== -1 ? records[existingIdx].dispatched ?? false : false,
+      dispatchedTo:
+        existingIdx !== -1 ? records[existingIdx].dispatchedTo ?? null : null,
       updatedAt: now.toISOString(),
     };
 
@@ -262,8 +399,11 @@ export class PanelManufacturingService {
   async getTestedOkProducts() {
     const records = await this.getTestingRecords();
     return records.filter((r) => {
-      const ok = (r.testedOk || '').toString().toLowerCase();
-      return ok === 'yes' || ok === 'y' || ok === 'passed' || ok === 'pass' || ok === 'complete';
+      return (
+        !r.dispatched &&
+        this.isTestedOk(r.testedOk) &&
+        this.hasPassedInspectionAndProgramming(r)
+      );
     });
   }
 
@@ -274,6 +414,35 @@ export class PanelManufacturingService {
   }
 
   async createDispatch(dto: any, actorName = 'Admin') {
+    const productId = String(dto.productId || '').trim().toUpperCase();
+    if (!productId) {
+      throw new BadRequestException('Product ID is required for dispatch');
+    }
+
+    const testingRecords = await this.getTestingRecords();
+    const testingRecordIndex = testingRecords.findIndex(
+      (record) =>
+        String(record.productId || '').trim().toUpperCase() === productId,
+    );
+    if (testingRecordIndex === -1) {
+      throw new NotFoundException('Tested OK product not found');
+    }
+
+    const testingRecord = testingRecords[testingRecordIndex];
+    if (!this.isTestedOk(testingRecord.testedOk)) {
+      throw new BadRequestException(
+        'Only products marked Tested OK can be dispatched',
+      );
+    }
+    if (!this.hasPassedInspectionAndProgramming(testingRecord)) {
+      throw new BadRequestException(
+        'All visual checks and both programming checks must pass before dispatch',
+      );
+    }
+    if (testingRecord.dispatched) {
+      throw new BadRequestException('Product has already been dispatched');
+    }
+
     const logs = await this.getDispatchLogs();
     const now = new Date();
     const count = logs.length + 1;
@@ -282,9 +451,9 @@ export class PanelManufacturingService {
     const newLog = {
       id: `disp-${Date.now()}`,
       dispatchCode,
-      productId: dto.productId,
-      batchNumber: dto.batchNumber || 'BATCH-20261005_110000',
-      productName: dto.productName || 'Smart Industrial Control Panel',
+      productId,
+      batchNumber: testingRecord.batchNumber,
+      productName: testingRecord.productName,
       department: dto.department || 'Panel Department', // 'Panel Department', 'Tech Support Department', 'Finished Goods', 'Client Site'
       dispatchTime: now.toISOString().replace('T', ' ').substring(0, 19),
       dispatchedBy: actorName,
@@ -297,14 +466,10 @@ export class PanelManufacturingService {
     logs.unshift(newLog);
     this.writeJsonFile('dispatch_logs.json', logs);
 
-    // Mark testing record as dispatched
-    const testingRecords = await this.getTestingRecords();
-    const tIdx = testingRecords.findIndex((r) => r.productId === dto.productId);
-    if (tIdx !== -1) {
-      testingRecords[tIdx].dispatched = true;
-      testingRecords[tIdx].dispatchedTo = dto.department || 'Panel Department';
-      this.writeJsonFile('testing_logs.json', testingRecords);
-    }
+    testingRecords[testingRecordIndex].dispatched = true;
+    testingRecords[testingRecordIndex].dispatchedTo =
+      dto.department || 'Panel Department';
+    this.writeJsonFile('testing_logs.json', testingRecords);
 
     return newLog;
   }

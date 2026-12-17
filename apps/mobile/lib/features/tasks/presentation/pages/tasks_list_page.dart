@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 import 'package:saark_erp_mobile/core/notifications/notifications_provider.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
+import 'package:saark_erp_mobile/core/utils/web_utils.dart';
 import 'package:saark_erp_mobile/features/my_work/data/my_work_repository.dart';
 import 'package:saark_erp_mobile/features/tasks/data/tasks_repository.dart';
 import 'package:saark_erp_mobile/features/tasks/presentation/widgets/industrial_new_task_view.dart';
@@ -13,7 +14,7 @@ import 'package:saark_erp_mobile/features/tasks/presentation/widgets/my_daily_wo
 
 enum TaskViewMode { table, list, kanban, dailyWork }
 
-enum TaskScopeFilter { all, myTasks, assignedByMe, overdue }
+enum TaskScopeFilter { all, myTasks, assignedByMe, blocker, overdue }
 
 enum TaskSortBy { dueDate, priority, progress, newest }
 
@@ -51,6 +52,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
   final TextEditingController _rosterSearchController = TextEditingController();
   String _rosterSearchQuery = '';
   bool _isUpdatingDrop = false;
+  bool _isExportingMonthly = false;
 
   bool _isNewTaskOpen = false;
   TaskItem? _editingDraftTask;
@@ -104,16 +106,182 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
     super.dispose();
   }
 
+  bool _isAdminUser(AuthUser? user) {
+    if (user == null) return false;
+    final uname = user.username.toLowerCase();
+    return user.isAdmin || uname == 'saarkadmin' || uname == 'admin';
+  }
+
   bool _canManageTask(TaskItem task, AuthUser? user) {
     final isTaskAssigner = task.isTaskAssigner ||
-        task.assignedByStaffId == user?.staffId ||
-        task.createdByStaffId == user?.staffId;
-    return user?.isProjectManager == true ||
-        user?.isAdmin == true ||
-        (user?.permissions.contains('TASKS:EDIT') ?? false) ||
+        (user?.staffId != null &&
+            (task.assignedByStaffId == user?.staffId ||
+                task.createdByStaffId == user?.staffId ||
+                task.ownerStaffId == user?.staffId));
+    return _isAdminUser(user) ||
+        user?.isProjectManager == true ||
         isTaskAssigner ||
-        task.teamRole == 'LEADER' ||
-        task.assignmentScope == 'DEPARTMENT';
+        task.teamRole == 'LEADER';
+  }
+
+  Widget _buildAssigneeAccessWarning(TaskItem task, AuthUser? user) {
+    final staffId = user?.staffId;
+    final isSentByCurrentUser = staffId != null &&
+        (task.assignedByStaffId == staffId ||
+            task.createdByStaffId == staffId);
+    if (_scopeFilter != TaskScopeFilter.assignedByMe ||
+        !isSentByCurrentUser ||
+        task.assigneeHasTaskManagerAccess != false) {
+      return const SizedBox.shrink();
+    }
+
+    return const Padding(
+      padding: EdgeInsets.only(top: 3),
+      child: Text(
+        'Assignee has no active Task Manager account; no notification was sent.',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: Color(0xFFDC2626),
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportAdminMonthlyTasks() async {
+    if (_isExportingMonthly) return;
+    final now = DateTime.now();
+    final monthOptions = List.generate(6, (i) {
+      final dt = DateTime(now.year, now.month - i, 1);
+      return (
+        value: DateFormat('yyyy-MM').format(dt),
+        label: DateFormat('MMMM yyyy').format(dt),
+      );
+    });
+    String selectedMonth = monthOptions.first.value;
+
+    final confirmedMonth = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: _bgCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: _border),
+              ),
+              title: Row(
+                children: [
+                  const Icon(LucideIcons.fileSpreadsheet,
+                      size: 18, color: AppTheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Export Monthly Task Report',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _inkPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Download formatted Excel (.xls) covering all employee tasks, assigners, blockers, and Sunday holidays for the selected month.',
+                    style: TextStyle(fontSize: 12.5, color: _inkSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedMonth,
+                    dropdownColor: AppTheme.card(context),
+                    style: TextStyle(fontSize: 13.5, color: _inkPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'Select Month',
+                      labelStyle: TextStyle(fontSize: 12.5, color: _inkMuted),
+                      filled: true,
+                      fillColor: AppTheme.card(context),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: _border),
+                      ),
+                    ),
+                    items: monthOptions
+                        .map((m) => DropdownMenuItem(
+                              value: m.value,
+                              child: Text('${m.label} (${m.value})'),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setDialogState(() => selectedMonth = v);
+                      }
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.of(ctx).pop(selectedMonth),
+                  icon: const Icon(LucideIcons.download, size: 15),
+                  label: const Text('Export Excel (.xls)'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmedMonth == null || !mounted) return;
+    setState(() => _isExportingMonthly = true);
+    try {
+      final xlsContent =
+          await ref.read(tasksRepositoryProvider).exportMonthlyTasksExcel(
+                month: confirmedMonth,
+                departmentName: _selectedDepartment,
+                status: _selectedStatus,
+                priority: _selectedPriority,
+                assigneeStaffId: _selectedEmployee,
+                search: _searchQuery,
+              );
+      if (!mounted) return;
+      final filename = 'saark_monthly_task_report_$confirmedMonth.xls';
+      downloadExcelFile(xlsContent, filename);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Monthly task report exported: $filename'),
+          backgroundColor: AppTheme.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Monthly export failed: $e'),
+          backgroundColor: AppTheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExportingMonthly = false);
+      }
+    }
   }
 
   Future<void> _handleUserDropOnTask(
@@ -778,7 +946,40 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               }
             },
           ),
-          if (user != null)
+          if (!isDailyWork && !isCompactScreen && _isAdminUser(user))
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: OutlinedButton.icon(
+            onPressed: _isExportingMonthly ? null : _exportAdminMonthlyTasks,
+            icon: _isExportingMonthly
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(LucideIcons.fileSpreadsheet,
+                    size: 15, color: AppTheme.success),
+            label: Text(
+              'Monthly Excel',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: _inkPrimary,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: AppTheme.success.withValues(alpha: 0.45)),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ),
+      if (user != null)
             Padding(
               padding: EdgeInsets.only(right: isCompactScreen ? 10.0 : 16.0),
               child: ElevatedButton.icon(
@@ -1183,7 +1384,41 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
       ),
     );
 
+    final currentUser = ref.watch(currentUserProvider);
+    final isAdmin = _isAdminUser(currentUser);
+
     final quickFilterPills = <Widget>[
+      _buildDropdownMenuPill<TaskScopeFilter>(
+        tooltip: 'Task Visibility Scope',
+        label: _scopeLabel(_scopeFilter, isAdmin: isAdmin),
+        highlighted: _scopeFilter != TaskScopeFilter.all,
+        highlightColor: AppTheme.primary,
+        items: [
+          PopupMenuItem(
+            value: TaskScopeFilter.all,
+            child: Text(isAdmin
+                ? 'All Employee Tasks'
+                : 'All My Tasks (Received/Sent/Blocker)'),
+          ),
+          const PopupMenuItem(
+            value: TaskScopeFilter.myTasks,
+            child: Text('Received (Assigned to Me)'),
+          ),
+          const PopupMenuItem(
+            value: TaskScopeFilter.assignedByMe,
+            child: Text('Sent by Me'),
+          ),
+          const PopupMenuItem(
+            value: TaskScopeFilter.blocker,
+            child: Text('Blocker (Locked on Me)'),
+          ),
+          const PopupMenuItem(
+            value: TaskScopeFilter.overdue,
+            child: Text('Overdue Only'),
+          ),
+        ],
+        onSelected: (v) => setState(() => _scopeFilter = v),
+      ),
       _buildDropdownMenuPill<String>(
         tooltip: 'Department',
         label:
@@ -1276,6 +1511,17 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
               _scopeFilter != TaskScopeFilter.all,
         ),
       ),
+      if (isAdmin && MediaQuery.of(context).size.width < 920)
+        InkWell(
+          onTap: _isExportingMonthly ? null : _exportAdminMonthlyTasks,
+          borderRadius: BorderRadius.circular(8),
+          child: _filterPillContainer(
+            label: _isExportingMonthly ? 'Exporting...' : 'Monthly Excel',
+            icon: LucideIcons.fileSpreadsheet,
+            highlighted: true,
+            highlightColor: AppTheme.success,
+          ),
+        ),
       if (_hasActiveFilters)
         TextButton.icon(
           onPressed: _resetAllFilters,
@@ -1295,16 +1541,25 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
       children: [
         _buildDropdownMenuPill<TaskScopeFilter>(
           tooltip: 'Scope',
-          label: _scopeLabel(_scopeFilter),
+          label: _scopeLabel(_scopeFilter, isAdmin: isAdmin),
           highlighted: _scopeFilter != TaskScopeFilter.all,
-          items: const [
-            PopupMenuItem(value: TaskScopeFilter.all, child: Text('All Tasks')),
+          items: [
             PopupMenuItem(
-                value: TaskScopeFilter.myTasks, child: Text('My Tasks')),
-            PopupMenuItem(
+              value: TaskScopeFilter.all,
+              child: Text(isAdmin
+                  ? 'All Employee Tasks'
+                  : 'All My Tasks (Received/Sent/Blocker)'),
+            ),
+            const PopupMenuItem(
+                value: TaskScopeFilter.myTasks,
+                child: Text('Received (Assigned to Me)')),
+            const PopupMenuItem(
                 value: TaskScopeFilter.assignedByMe,
-                child: Text('Assigned by Me')),
-            PopupMenuItem(
+                child: Text('Sent by Me')),
+            const PopupMenuItem(
+                value: TaskScopeFilter.blocker,
+                child: Text('Blocker (Locked on Me)')),
+            const PopupMenuItem(
                 value: TaskScopeFilter.overdue, child: Text('Overdue Only')),
           ],
           onSelected: (v) => setState(() => _scopeFilter = v),
@@ -1389,9 +1644,13 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
           onSelected: (v) => setState(() => _sortBy = v),
         ),
         Text(
-          '$filteredCount tasks shown',
+          isAdmin
+              ? '$filteredCount tasks • Admin All-Employee View'
+              : '$filteredCount tasks • Secured: Received, Sent & Blocker Only',
           style: TextStyle(
-              fontSize: 12, color: _inkMuted, fontWeight: FontWeight.w500),
+              fontSize: 12,
+              color: isAdmin ? AppTheme.success : _inkMuted,
+              fontWeight: FontWeight.w500),
         ),
       ],
     );
@@ -1516,6 +1775,10 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
       if (_scopeFilter == TaskScopeFilter.assignedByMe &&
           t.assignedByStaffId != staffId &&
           t.createdByStaffId != staffId) {
+        return false;
+      }
+      if (_scopeFilter == TaskScopeFilter.blocker &&
+          (staffId == null || !t.blockerStaffIds.contains(staffId))) {
         return false;
       }
       if (_scopeFilter == TaskScopeFilter.overdue && !_isTaskOverdue(t)) {
@@ -1804,6 +2067,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 11, color: _inkMuted),
                       ),
+                    _buildAssigneeAccessWarning(task, user),
                   ],
                 ),
               ),
@@ -2192,6 +2456,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     ),
                 ],
               ),
+              _buildAssigneeAccessWarning(task, user),
               _buildBlockerBadgeRow(task),
               const SizedBox(height: 12),
               LayoutBuilder(
@@ -2662,6 +2927,7 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
                     ),
                 ],
               ),
+              _buildAssigneeAccessWarning(task, user),
               _buildBlockerBadgeRow(task, compact: true),
             ],
           ),
@@ -3120,14 +3386,16 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
     return DateFormat('dd MMM yyyy').format(date);
   }
 
-  String _scopeLabel(TaskScopeFilter scope) {
+  String _scopeLabel(TaskScopeFilter scope, {bool isAdmin = false}) {
     switch (scope) {
       case TaskScopeFilter.all:
-        return 'All Tasks';
+        return isAdmin ? 'All Employees' : 'All My Scope';
       case TaskScopeFilter.myTasks:
-        return 'My Tasks';
+        return 'Received';
       case TaskScopeFilter.assignedByMe:
-        return 'Assigned by Me';
+        return 'Sent by Me';
+      case TaskScopeFilter.blocker:
+        return 'Blocker (Me)';
       case TaskScopeFilter.overdue:
         return 'Overdue Only';
     }

@@ -98,39 +98,74 @@ export class TasksController {
 
   @Get()
   @RequirePermissions('TASKS:VIEW')
-  @ApiOperation({ summary: 'List all tasks with project, department, assignee & status filters' })
-  findAll(@Query() query: any) {
-    return this.tasksService.findAll(query);
+  @ApiOperation({ summary: 'List tasks (Admin sees all employee tasks; Employee sees received, sent, and blocker tasks only)' })
+  findAll(@Query() query: any, @Req() req: any) {
+    return this.tasksService.findAll(query, req.user);
   }
 
   @Get('my-tasks')
-  @ApiOperation({ summary: 'List tasks assigned to logged-in user staff profile' })
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'List tasks assigned to, sent by, or blocked on logged-in user staff profile' })
   findMyTasks(@Req() req: any) {
     return this.tasksService.findMyTasks(req.user?.staffId, req.user);
   }
 
   @Get('my-led-teams')
+  @RequirePermissions('TASKS:VIEW')
   @ApiOperation({ summary: 'List teams led by the logged-in staff member' })
   findMyLedTeams(@Req() req: any) {
     return this.tasksService.findMyLedTeams(req.user?.staffId);
   }
 
   @Get('assignees')
+  @RequirePermissions('TASKS:VIEW')
   @ApiOperation({ summary: 'List active staff available for task assignment' })
   getAssignableStaff(@Req() req: any) {
     return this.tasksService.getAssignableStaff(req.user?.staffId, req.user);
   }
 
   @Get('stats/summary')
-  @ApiOperation({ summary: 'Get task analytics: total, active, review, completed, overdue, and personal stats' })
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Get task analytics scoped by user role (Admin: all employees, Employee: own received/sent/blocker)' })
   getTaskStats(@Req() req: any) {
-    return this.tasksService.getTaskStats(req.user?.staffId);
+    return this.tasksService.getTaskStats(req.user?.staffId, req.user);
   }
 
   @Get('form-options')
+  @RequirePermissions('TASKS:VIEW')
   @ApiOperation({ summary: 'Get task creation metadata options (staff, projects, milestones, departments, teams)' })
   getFormOptions(@Req() req: any) {
     return this.tasksService.getFormOptions(req.user?.staffId, req.user);
+  }
+
+  @Get('export/monthly')
+  @RequirePermissions('TASKS:VIEW')
+  @ApiOperation({ summary: 'Export monthly all-employee task report in formatted Excel (.xls) (Admin only)' })
+  async exportMonthlyTasks(
+    @Req() req: any,
+    @Res() res: any,
+    @Query('month') month?: string,
+    @Query('departmentName') departmentName?: string,
+    @Query('status') status?: string,
+    @Query('priority') priority?: string,
+    @Query('assigneeStaffId') assigneeStaffId?: string,
+    @Query('search') search?: string,
+  ) {
+    const { filename, content } =
+      await this.tasksService.buildMonthlyTasksExcelExport(
+        {
+          month,
+          departmentName,
+          status,
+          priority,
+          assigneeStaffId,
+          search,
+        },
+        req.user,
+      );
+    res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.send('\uFEFF' + content);
   }
 
   @Post('upload')
@@ -205,7 +240,7 @@ export class TasksController {
 
   @Get('daily-work/export')
   @RequirePermissions('TASKS:VIEW')
-  @ApiOperation({ summary: 'Export daily work report CSV with alert flags' })
+  @ApiOperation({ summary: 'Export daily work report in formatted Excel (.xls) or CSV format with Sunday holidays' })
   async exportDailyWorkReport(
     @Req() req: any,
     @Res() res: any,
@@ -216,21 +251,35 @@ export class TasksController {
     @Query('search') search?: string,
     @Query('department') department?: string,
     @Query('status') status?: string,
+    @Query('format') format?: string,
     @Query('tzOffsetMinutes') tzOffsetMinutes?: string,
   ) {
     const parsedOffset =
       tzOffsetMinutes !== undefined ? Number(tzOffsetMinutes) : undefined;
+    const filterQuery = {
+      from,
+      to,
+      scope,
+      alertOnly: alertOnly === 'true',
+      search,
+      department,
+      statusFilter: status,
+      tzOffsetMinutes: parsedOffset,
+    };
+
+    const normalizedFormat = String(format || '').trim().toLowerCase();
+    if (normalizedFormat === 'xls' || normalizedFormat === 'excel') {
+      const { filename, content } = await this.dailyWorkService.buildExcelExport(
+        filterQuery,
+        req.user,
+      );
+      res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      return res.send('\uFEFF' + content);
+    }
+
     const { filename, csv } = await this.dailyWorkService.buildCsvExport(
-      {
-        from,
-        to,
-        scope,
-        alertOnly: alertOnly === 'true',
-        search,
-        department,
-        statusFilter: status,
-        tzOffsetMinutes: parsedOffset,
-      },
+      filterQuery,
       req.user,
     );
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -289,12 +338,14 @@ export class TasksController {
   }
 
   @Get(':id')
+  @RequirePermissions('TASKS:VIEW')
   @ApiOperation({ summary: 'Get full task details with comments, assignees & activity log' })
   findOne(@Param('id') id: string, @Req() req: any) {
     return this.tasksService.findOne(id, req.user?.staffId, req.user);
   }
 
   @Post()
+  @RequirePermissions('TASKS:CREATE')
   @ApiOperation({ summary: 'Create new task (auto-generates TSK code, records activity)' })
   create(@Body() dto: any, @Req() req: any) {
     return this.tasksService.create(
@@ -310,10 +361,18 @@ export class TasksController {
   @RequirePermissions('TASKS:EDIT')
   @ApiOperation({ summary: 'Update task details, due date, estimated hours' })
   update(@Param('id') id: string, @Body() dto: any, @Req() req: any) {
-    return this.tasksService.update(id, dto, req.user?.staffId, req.user?.id, req.user?.email);
+    return this.tasksService.update(
+      id,
+      dto,
+      req.user?.staffId,
+      req.user?.id,
+      req.user?.email,
+      req.user,
+    );
   }
 
   @Patch(':id/status')
+  @RequirePermissions('TASKS:VIEW')
   @ApiOperation({ summary: 'Transition task status along lifecycle (ACCEPTED, IN_PROGRESS, REVIEW, COMPLETED, RETURNED)' })
   updateStatus(
     @Param('id') id: string,
@@ -325,6 +384,7 @@ export class TasksController {
   }
 
   @Patch(':id/progress')
+  @RequirePermissions('TASKS:VIEW')
   @ApiOperation({ summary: 'Update task completion percentage by the assignee' })
   updateProgress(
     @Param('id') id: string,
@@ -346,12 +406,14 @@ export class TasksController {
   }
 
   @Post(':id/comments')
+  @RequirePermissions('TASKS:VIEW')
   @ApiOperation({ summary: 'Add progress comment or feedback to task' })
   addComment(@Param('id') id: string, @Body('comment') comment: string, @Req() req: any) {
     return this.tasksService.addComment(id, comment, req.user?.staffId, req.user);
   }
 
   @Post(':id/log-hours')
+  @RequirePermissions('TASKS:VIEW')
   @ApiOperation({ summary: 'Log hours worked on task with optional notes' })
   logHours(
     @Param('id') id: string,

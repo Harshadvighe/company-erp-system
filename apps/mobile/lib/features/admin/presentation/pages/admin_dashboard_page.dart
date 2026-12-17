@@ -1425,7 +1425,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                           TextButton(
                             onPressed: () {
                               setDialogState(() {
-                                selectedModules = ['SALES_MARKETING', 'TASKS'];
+                                selectedModules = ['TASKS'];
                               });
                             },
                             child: const Text('Reset', style: TextStyle(color: AppTypography.darkTextMuted, fontSize: 11)),
@@ -1450,6 +1450,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
 
                             return InkWell(
                               onTap: () {
+                                if (key == 'TASKS' && isChecked) return;
                                 setDialogState(() {
                                   if (isChecked) {
                                     if (selectedModules.length > 1) {
@@ -1483,7 +1484,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                                     Icon(icon, size: 14, color: isChecked ? Colors.white : AppTypography.darkTextSecondary),
                                     const SizedBox(width: 5),
                                     Text(
-                                      title,
+                                      key == 'TASKS' ? '$title (Default)' : title,
                                       style: TextStyle(
                                         color: isChecked ? Colors.white : AppTypography.darkTextSecondary,
                                         fontSize: 11,
@@ -1719,6 +1720,241 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
     );
   }
 
+  void _showBulkSendCredentialsDialog() {
+    final activeWithEmail = _users
+        .where((u) => u.status == 'ACTIVE' && u.email.trim().isNotEmpty)
+        .toList();
+    bool resetPasswords = false;
+    bool isSending = false;
+    Map<String, dynamic>? resultData;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final resultsList = resultData?['results'] is List
+                ? List<Map<String, dynamic>>.from(
+                    (resultData!['results'] as List).whereType<Map>().map(
+                          (e) => Map<String, dynamic>.from(e),
+                        ),
+                  )
+                : <Map<String, dynamic>>[];
+
+            return AlertDialog(
+              backgroundColor: AppTheme.darkSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: const BorderSide(color: AppTheme.darkBorder),
+              ),
+              title: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Icon(Icons.mark_email_read_outlined,
+                        color: AppTheme.primary, size: 22),
+                  ),
+                  AppSpacing.gapW12,
+                  const Expanded(
+                    child: Text(
+                      'Send Login Credentials to All Employees',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: AppTypography.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 500,
+                child: resultData == null
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Active accounts with registered email: ${activeWithEmail.length}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          AppSpacing.gapH8,
+                          const Text(
+                            'Each employee will receive their Portal URL and Username on their registered work email.',
+                            style: TextStyle(
+                              color: AppTypography.darkTextSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                          AppSpacing.gapH12,
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: resetPasswords,
+                            activeColor: AppTheme.primary,
+                            onChanged: isSending
+                                ? null
+                                : (val) => setDialogState(
+                                      () => resetPasswords = val ?? false,
+                                    ),
+                            title: const Text(
+                              'Generate new temporary passwords (optional)',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: const Text(
+                              'Unchecked by default — keeps every employee’s existing password unchanged.',
+                              style: TextStyle(
+                                color: AppTypography.darkTextMuted,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : SizedBox(
+                        height: 280,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              (resultData!['notice'] ?? 'Dispatch completed')
+                                  .toString(),
+                              style: TextStyle(
+                                color: resultData!['isSmtpLive'] == true
+                                    ? Colors.greenAccent
+                                    : Colors.amberAccent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            AppSpacing.gapH8,
+                            Expanded(
+                              child: ListView.separated(
+                                itemCount: resultsList.length,
+                                separatorBuilder: (_, __) => const Divider(
+                                    height: 8, color: AppTheme.darkBorder),
+                                itemBuilder: (_, i) {
+                                  final item = resultsList[i];
+                                  final ok = item['status'] == 'SENT';
+                                  return Row(
+                                    children: [
+                                      Icon(
+                                        ok
+                                            ? Icons.check_circle_outline
+                                            : Icons.info_outline,
+                                        size: 16,
+                                        color: ok
+                                            ? Colors.greenAccent
+                                            : Colors.orangeAccent,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          '${item['fullName']} (@${item['username']}) → ${item['email']}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        (item['status'] ?? '').toString(),
+                                        style: TextStyle(
+                                          color: ok
+                                              ? Colors.greenAccent
+                                              : Colors.orangeAccent,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSending ? null : () => Navigator.pop(ctx),
+                  child: Text(resultData == null ? 'Cancel' : 'Close',
+                      style: const TextStyle(
+                          color: AppTypography.darkTextSecondary)),
+                ),
+                if (resultData == null)
+                  ElevatedButton.icon(
+                    onPressed: isSending
+                        ? null
+                        : () async {
+                            final sm = ScaffoldMessenger.of(context);
+                            setDialogState(() => isSending = true);
+                            try {
+                              final res = await ref
+                                  .read(adminRepositoryProvider)
+                                  .sendAllEmployeesCredentials(
+                                    resetPasswords: resetPasswords,
+                                  );
+                              if (!mounted) return;
+                              setDialogState(() {
+                                isSending = false;
+                                resultData = res;
+                              });
+                              _loadInitialData();
+                              sm.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                      'Dispatched to ${res['sentCount'] ?? 0} employees'),
+                                  backgroundColor: AppTheme.success,
+                                ),
+                              );
+                            } catch (e) {
+                              if (!mounted) return;
+                              setDialogState(() => isSending = false);
+                              sm.showSnackBar(
+                                SnackBar(
+                                    content: Text('Dispatch failed: $e'),
+                                    backgroundColor: AppTheme.error),
+                              );
+                            }
+                          },
+                    icon: isSending
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.send_rounded, size: 16),
+                    label: Text(
+                        isSending ? 'Sending...' : 'Send Credentials Now'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildDialogInput({
     required TextEditingController controller,
     required String hint,
@@ -1856,7 +2092,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                       SizedBox(width: 8),
                       Text('Organization Structure'),
                     ],
-                  ),
+                ),
                 ),
               ],
             ),
@@ -1958,7 +2194,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                     color: pendingCount > 0 ? AppTheme.primary : AppTheme.success,
                     fontWeight: AppTypography.bold,
                     fontSize: 12,
-                  ),
+                ),
                 ),
               ],
             ),
@@ -2090,7 +2326,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                             : null,
                       ),
                     ),
-                  ),
+                ),
                 ),
               ],
             ),
@@ -2369,6 +2605,18 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                     ),
                   ),
                 ),
+                AppSpacing.gapW12,
+                ElevatedButton.icon(
+                  onPressed: _showBulkSendCredentialsDialog,
+                  icon: const Icon(Icons.mark_email_read_outlined, size: 15),
+                  label: const Text('Send All Credentials'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    textStyle: const TextStyle(fontSize: 12, fontWeight: AppTypography.bold),
+                  ),
+                ),
               ],
             ),
           ),
@@ -2589,7 +2837,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                         style: TextStyle(color: Colors.white70, fontSize: 11),
                       ),
                     ],
-                  ),
+                ),
                 ),
               ],
             ),
@@ -2749,7 +2997,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),
-                  ),
+                ),
                 ),
               ],
             ),
@@ -3639,13 +3887,15 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                               if (email.isEmpty) return;
                               setState(() => _isSendingTestEmail = true);
                               try {
-                                final dio = ref.read(adminRepositoryProvider);
-                                await dio.getAuditLogs(); // verify connectivity
+                                final repo = ref.read(adminRepositoryProvider);
+                                final res = await repo.sendTestEmail(email);
+                                final ok = res['success'] == true;
+                                final msg = (res['message'] ?? 'Test email processed').toString();
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text('✅ Test notification successfully dispatched to $email.'),
-                                      backgroundColor: const Color(0xFF2E7D32),
+                                      content: Text(msg),
+                                      backgroundColor: ok ? const Color(0xFF2E7D32) : AppTheme.error,
                                     ),
                                   );
                                 }
@@ -3665,6 +3915,17 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> with Si
                       label: Text(_isSendingTestEmail ? 'Sending...' : 'Dispatch Test Email'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1976D2),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      ),
+                    ),
+                    AppSpacing.gapW12,
+                    ElevatedButton.icon(
+                      onPressed: _showBulkSendCredentialsDialog,
+                      icon: const Icon(Icons.mark_email_read_outlined, size: 16),
+                      label: const Text('Email Credentials to All Employees'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       ),

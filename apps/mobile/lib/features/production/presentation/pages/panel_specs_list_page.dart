@@ -103,8 +103,7 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/production/new'),
-        icon: const Icon(Icons.add_circle_outline),
-        label: const Text('New Panel BOM'),
+        label: const Text('+ New Panel BOM'),
         backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
       ),
@@ -135,12 +134,10 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              widget.onBackToDashboard != null ? Icons.arrow_back : Icons.dashboard_outlined,
-              color: Colors.white,
-              size: 15,
-            ),
-            const SizedBox(width: 6),
+            if (widget.onBackToDashboard != null) ...[
+              const Icon(Icons.arrow_back, color: Colors.white, size: 15),
+              const SizedBox(width: 6),
+            ],
             Text(
               widget.onBackToDashboard != null ? 'Back to Option' : 'Back to Dashboard',
               style: const TextStyle(
@@ -169,49 +166,33 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 backButton,
-                ElevatedButton.icon(
+                ElevatedButton(
                   onPressed: () => context.push('/production/new'),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Create Spec', style: TextStyle(fontSize: 12)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
+                  child: const Text('Create Spec', style: TextStyle(fontSize: 12)),
                 ),
               ],
             ),
             const SizedBox(height: 10),
             // Mobile Title row
-            Row(
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.precision_manufacturing, color: AppTheme.primary, size: 20),
+                Text(
+                  'Panel Manufacturing & BOM',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFFF15A24)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Panel Manufacturing & BOM',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFFF15A24)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        'Control Panels & Live Cost Estimation',
-                        style: TextStyle(fontSize: 11, color: AppTheme.darkTextSecondary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+                Text(
+                  'Control Panels & Live Cost Estimation',
+                  style: TextStyle(fontSize: 11, color: AppTheme.darkTextSecondary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -224,15 +205,6 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
                   children: [
                     backButton,
                     const SizedBox(width: 14),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.precision_manufacturing, color: AppTheme.primary, size: 24),
-                    ),
-                    const SizedBox(width: 12),
                     const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -251,25 +223,23 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    OutlinedButton.icon(
+                    OutlinedButton(
                       onPressed: () => context.go('/dashboard'),
-                      icon: const Icon(Icons.dashboard_outlined, size: 16),
-                      label: const Text('Back to Dashboard'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
                         side: const BorderSide(color: Color(0xFF3A3D46)),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       ),
+                      child: const Text('Back to Dashboard'),
                     ),
                     const SizedBox(width: 10),
-                    ElevatedButton.icon(
+                    ElevatedButton(
                       onPressed: () => context.push('/production/new'),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Create Specification'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white,
                       ),
+                      child: const Text('Create Specification'),
                     ),
                   ],
                 ),
@@ -303,18 +273,12 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 12.0, color: AppTheme.darkTextSecondary)),
-              Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
-            ],
-          ),
+          Text(title, style: const TextStyle(fontSize: 12.0, color: AppTheme.darkTextSecondary)),
+          Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
         ],
       ),
     );
@@ -476,16 +440,15 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.success)),
                         ],
                       ),
-                      ElevatedButton.icon(
+                      ElevatedButton(
                         onPressed: () => context.push('/production/$id'),
-                        icon: const Icon(Icons.visibility, size: 16),
-                        label: const Text('View BOM'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primary.withValues(alpha: 0.15),
                           foregroundColor: AppTheme.primary,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         ),
+                        child: const Text('View BOM'),
                       ),
                     ],
                   ),
@@ -540,17 +503,14 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.precision_manufacturing_outlined, size: 64, color: AppTheme.darkTextSecondary.withValues(alpha: 0.5)),
-          const SizedBox(height: 16),
           const Text('No Panel Specifications found', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text('Create your first panel design and Bill of Materials to calculate costs',
               style: TextStyle(color: AppTheme.darkTextSecondary)),
           const SizedBox(height: 20),
-          ElevatedButton.icon(
+          ElevatedButton(
             onPressed: () => context.push('/production/new'),
-            icon: const Icon(Icons.add),
-            label: const Text('Create New Panel Spec'),
+            child: const Text('Create New Panel Spec'),
           ),
         ],
       ),
@@ -562,8 +522,6 @@ class _PanelSpecsListPageState extends ConsumerState<PanelSpecsListPage>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline, size: 48, color: AppTheme.error),
-          const SizedBox(height: 12),
           Text(error, style: const TextStyle(color: Colors.grey)),
           const SizedBox(height: 16),
           ElevatedButton(

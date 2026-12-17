@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:html' as html;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
@@ -179,4 +182,421 @@ void downloadBytesFile(List<int> bytes, String filename) {
   } catch (e) {
     debugPrint('Error downloading binary file: $e');
   }
+}
+
+JSObject? _activeSpeechRecognition;
+
+JSFunction? _speechRecognitionConstructor() {
+  if (globalContext.has('SpeechRecognition')) {
+    final ctor = globalContext['SpeechRecognition'];
+    if (ctor.isA<JSFunction>()) return ctor as JSFunction;
+  }
+  if (globalContext.has('webkitSpeechRecognition')) {
+    final ctor = globalContext['webkitSpeechRecognition'];
+    if (ctor.isA<JSFunction>()) return ctor as JSFunction;
+  }
+  return null;
+}
+
+bool isVoiceInputSupported() {
+  try {
+    return _speechRecognitionConstructor() != null;
+  } catch (_) {
+    return false;
+  }
+}
+
+bool isVoiceOutputSupported() {
+  try {
+    final synth = html.window.speechSynthesis;
+    synth?.getVoices();
+    return synth != null;
+  } catch (_) {
+    return false;
+  }
+}
+
+void startVoiceRecognition({
+  required void Function(String transcript, bool isFinal) onResult,
+  void Function(String error)? onError,
+  VoidCallback? onEnd,
+  String locale = 'en-IN',
+}) {
+  try {
+    stopVoiceRecognition();
+    final ctor = _speechRecognitionConstructor();
+    if (ctor == null) {
+      onError?.call(
+        'Voice recognition is not supported in this browser. Please use Chrome or Edge.',
+      );
+      onEnd?.call();
+      return;
+    }
+
+    final recognition = ctor.callAsConstructor<JSObject>();
+    _activeSpeechRecognition = recognition;
+    recognition['lang'] = locale.toJS;
+    recognition['interimResults'] = true.toJS;
+    recognition['continuous'] = false.toJS;
+    recognition['maxAlternatives'] = 1.toJS;
+
+    recognition['onresult'] = ((JSAny? eventAny) {
+      try {
+        if (eventAny == null || !eventAny.isA<JSObject>()) return;
+        final event = eventAny as JSObject;
+        final resultsAny = event['results'];
+        if (resultsAny == null || !resultsAny.isA<JSObject>()) return;
+        final results = resultsAny as JSObject;
+        final lengthVal = results['length'];
+        final length =
+            lengthVal.isA<JSNumber>() ? (lengthVal as JSNumber).toDartInt : 0;
+        if (length <= 0) return;
+
+        final buffer = StringBuffer();
+        var anyFinal = false;
+        for (var i = 0; i < length; i++) {
+          final resAny = results['$i'];
+          if (resAny == null || !resAny.isA<JSObject>()) continue;
+          final res = resAny as JSObject;
+          final isFinalAny = res['isFinal'];
+          final isFinal =
+              isFinalAny.isA<JSBoolean>() && (isFinalAny as JSBoolean).toDart;
+          if (isFinal) anyFinal = true;
+
+          final alt0Any = res['0'];
+          if (alt0Any != null && alt0Any.isA<JSObject>()) {
+            final alt0 = alt0Any as JSObject;
+            final trAny = alt0['transcript'];
+            final transcript =
+                trAny.isA<JSString>() ? (trAny as JSString).toDart : '';
+            if (transcript.isNotEmpty) {
+              if (buffer.isNotEmpty) buffer.write(' ');
+              buffer.write(transcript.trim());
+            }
+          }
+        }
+        final combined = buffer.toString().trim();
+        if (combined.isNotEmpty) {
+          onResult(combined, anyFinal);
+        }
+      } catch (e) {
+        onError?.call('Could not process speech result: $e');
+      }
+    }).toJS;
+
+    recognition['onerror'] = ((JSAny? eventAny) {
+      var code = 'microphone_error';
+      if (eventAny != null && eventAny.isA<JSObject>()) {
+        final errAny = (eventAny as JSObject)['error'];
+        if (errAny.isA<JSString>()) {
+          code = (errAny as JSString).toDart;
+        }
+      }
+      if (code == 'language-not-supported' && locale == 'mr-IN') {
+        startVoiceRecognition(
+          onResult: onResult,
+          onError: onError,
+          onEnd: onEnd,
+          locale: 'hi-IN',
+        );
+        return;
+      }
+      if (code == 'not-allowed' || code == 'service-not-allowed') {
+        onError?.call(
+          'Microphone permission denied. Allow mic access in your browser to ask by voice.',
+        );
+      } else if (code == 'no-speech') {
+        onError?.call('No speech detected. Tap the mic and speak clearly.');
+      } else if (code != 'aborted') {
+        onError?.call('Voice input error: $code');
+      }
+    }).toJS;
+
+    recognition['onend'] = ((JSAny? _) {
+      if (identical(_activeSpeechRecognition, recognition)) {
+        _activeSpeechRecognition = null;
+      }
+      onEnd?.call();
+    }).toJS;
+
+    recognition.callMethod<JSAny?>('start'.toJS);
+  } catch (e) {
+    _activeSpeechRecognition = null;
+    onError?.call('Unable to start microphone: $e');
+    onEnd?.call();
+  }
+}
+
+void stopVoiceRecognition() {
+  final active = _activeSpeechRecognition;
+  _activeSpeechRecognition = null;
+  if (active == null) return;
+  try {
+    active.callMethod<JSAny?>('stop'.toJS);
+  } catch (_) {}
+}
+
+({html.SpeechSynthesisVoice? voice, bool matchedGender}) _pickAssistantVoice(
+  html.SpeechSynthesis synth,
+  String locale,
+  String voiceGender,
+) {
+  final voices = synth.getVoices();
+  if (voices.isEmpty) {
+    return (voice: null, matchedGender: false);
+  }
+
+  final wantMale = voiceGender.toLowerCase() == 'male';
+  final targetLang = locale.toLowerCase();
+  final langPrefix = targetLang.split('-').first;
+
+  const femaleTokens = [
+    'swara',
+    'heera',
+    'neerja',
+    'kalpana',
+    'kanya',
+    'priya',
+    'ananya',
+    'female',
+    'woman',
+    'zira',
+    'aria',
+    'samantha',
+    'victoria',
+    'jenny',
+    'susan',
+    'catherine',
+  ];
+  const maleTokens = [
+    'manohar',
+    'prabhat',
+    'ravi',
+    'hemant',
+    'madhur',
+    'aarav',
+    'male',
+    'man',
+    'david',
+    'mark',
+    'george',
+    'daniel',
+    'guy',
+    'christopher',
+    'ryan',
+  ];
+
+  html.SpeechSynthesisVoice? bestVoice;
+  var bestScore = -999;
+  var bestMatchedGender = false;
+
+  for (final v in voices) {
+    final vLang = (v.lang ?? '').toLowerCase();
+    final vName = '${v.name ?? ''} ${v.voiceUri ?? ''}'.toLowerCase();
+    var score = 0;
+
+    if (vLang == targetLang) {
+      score += 50;
+    } else if (vLang.startsWith(langPrefix)) {
+      score += 38;
+    } else if (langPrefix == 'mr' && vLang.startsWith('hi')) {
+      // Hindi Indian TTS handles Marathi Devanagari syllables far better than English TTS
+      score += 24;
+    } else if (vLang.endsWith('-in')) {
+      score += 12;
+    } else if (vLang.startsWith('en')) {
+      score += 4;
+    }
+
+    final isFemaleName = femaleTokens.any(vName.contains);
+    final isMaleName = maleTokens.any(vName.contains);
+    var genderMatched = false;
+
+    if (wantMale) {
+      if (isMaleName && !isFemaleName) {
+        score += 30;
+        genderMatched = true;
+      } else if (isFemaleName) {
+        score -= 18;
+      }
+    } else {
+      if (isFemaleName) {
+        score += 30;
+        genderMatched = true;
+      } else if (isMaleName) {
+        score -= 18;
+      }
+    }
+
+    if (vName.contains('online') || vName.contains('natural') || vName.contains('google')) {
+      score += 5;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestVoice = v;
+      bestMatchedGender = genderMatched;
+    }
+  }
+
+  return (voice: bestVoice, matchedGender: bestMatchedGender);
+}
+
+int _speechSessionId = 0;
+
+Future<void> _ensureVoicesReady(html.SpeechSynthesis synth) async {
+  if (synth.getVoices().isNotEmpty) return;
+  for (var i = 0; i < 8; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (synth.getVoices().isNotEmpty) return;
+  }
+}
+
+List<String> _splitSpeechChunks(String text, {int maxLen = 175}) {
+  final normalized = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (normalized.isEmpty) return const [];
+  if (normalized.length <= maxLen) return [normalized];
+
+  final chunks = <String>[];
+  var remaining = normalized;
+  while (remaining.isNotEmpty) {
+    if (remaining.length <= maxLen) {
+      chunks.add(remaining);
+      break;
+    }
+    final slice = remaining.substring(0, maxLen);
+    var splitIdx = -1;
+    for (final sep in ['।', '. ', '! ', '? ', '; ', ', ', ' ']) {
+      final idx = slice.lastIndexOf(sep);
+      if (idx > (maxLen * 0.45)) {
+        splitIdx = idx + (sep == ' ' ? 0 : 1);
+        break;
+      }
+    }
+    if (splitIdx <= 0) splitIdx = maxLen;
+    final part = remaining.substring(0, splitIdx).trim();
+    if (part.isNotEmpty) chunks.add(part);
+    remaining = remaining.substring(splitIdx).trim();
+  }
+  return chunks;
+}
+
+String describeAssistantVoice({
+  String locale = 'en-IN',
+  String voiceGender = 'female',
+}) {
+  try {
+    final synth = html.window.speechSynthesis;
+    final isMr = locale.toLowerCase().startsWith('mr');
+    final wantMale = voiceGender.toLowerCase() == 'male';
+    if (synth == null) {
+      return isMr
+          ? (wantMale ? 'मराठी • पुरुष' : 'मराठी • महिला')
+          : (wantMale ? 'English • Gents' : 'English • Ladies');
+    }
+    final picked = _pickAssistantVoice(synth, locale, voiceGender);
+    final vName = (picked.voice?.name ?? '').trim();
+    if (vName.isNotEmpty) {
+      final short = vName
+          .replaceAll('Microsoft ', '')
+          .replaceAll(' Online (Natural)', '')
+          .replaceAll(' - Marathi (India)', '')
+          .replaceAll(' - English (India)', '');
+      return picked.matchedGender
+          ? short
+          : '$short (${wantMale ? 'Gents Tone' : 'Ladies Tone'})';
+    }
+    return isMr
+        ? (wantMale ? 'मराठी • पुरुष आवाज' : 'मराठी • महिला आवाज')
+        : (wantMale ? 'English • Gents Tone' : 'English • Ladies Tone');
+  } catch (_) {
+    return voiceGender == 'male' ? 'Gents Voice' : 'Ladies Voice';
+  }
+}
+
+void speakAssistantText(
+  String text, {
+  String locale = 'en-IN',
+  String voiceGender = 'female',
+  double speechRate = 1.0,
+  VoidCallback? onDone,
+}) {
+  () async {
+    final sessionId = ++_speechSessionId;
+    var finished = false;
+    void finish() {
+      if (finished) return;
+      finished = true;
+      onDone?.call();
+    }
+
+    try {
+      final synth = html.window.speechSynthesis;
+      final clean = text.trim();
+      if (synth == null || clean.isEmpty) {
+        finish();
+        return;
+      }
+
+      synth.cancel();
+      await _ensureVoicesReady(synth);
+      if (sessionId != _speechSessionId) {
+        finish();
+        return;
+      }
+
+      final wantMale = voiceGender.toLowerCase() == 'male';
+      final picked = _pickAssistantVoice(synth, locale, voiceGender);
+      final pitch = picked.matchedGender
+          ? (wantMale ? 0.94 : 1.04)
+          : (wantMale ? 0.78 : 1.14);
+      final chunks = _splitSpeechChunks(clean);
+      if (chunks.isEmpty) {
+        finish();
+        return;
+      }
+
+      final baseRate = wantMale ? 0.96 : 1.0;
+      final clampedRate = (baseRate * speechRate).clamp(0.7, 1.5);
+      for (final chunk in chunks) {
+        if (sessionId != _speechSessionId) break;
+        final c = Completer<void>();
+        final utterance = html.SpeechSynthesisUtterance(chunk)
+          ..lang = picked.voice?.lang ?? locale
+          ..rate = clampedRate
+          ..pitch = pitch;
+        if (picked.voice != null) {
+          utterance.voice = picked.voice;
+        }
+
+        late final StreamSubscription<html.Event> endSub;
+        late final StreamSubscription<html.Event> errSub;
+        Timer? guard;
+
+        void stepDone() {
+          guard?.cancel();
+          endSub.cancel();
+          errSub.cancel();
+          if (!c.isCompleted) c.complete();
+        }
+
+        endSub = utterance.onEnd.listen((_) => stepDone());
+        errSub = utterance.onError.listen((_) => stepDone());
+        guard = Timer(const Duration(seconds: 22), stepDone);
+        synth.speak(utterance);
+        await c.future;
+      }
+      finish();
+    } catch (e) {
+      debugPrint('Error speaking assistant text: $e');
+      finish();
+    }
+  }();
+}
+
+void stopAssistantSpeech() {
+  _speechSessionId++;
+  try {
+    html.window.speechSynthesis?.cancel();
+  } catch (_) {}
 }

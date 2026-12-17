@@ -10,7 +10,7 @@ import 'package:saark_erp_mobile/core/theme/app_theme.dart';
 import 'package:saark_erp_mobile/core/utils/web_utils.dart';
 import 'package:saark_erp_mobile/features/tasks/data/tasks_repository.dart';
 
-enum _DateRangePreset { last7Days, today, yesterday, custom }
+enum _DateRangePreset { last7Days, today, yesterday, thisMonth, lastMonth, custom }
 
 class MyDailyWorkView extends ConsumerStatefulWidget {
   final String? initialDateMode;
@@ -142,6 +142,16 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
         return (from: _todayDate, to: _todayDate);
       case _DateRangePreset.yesterday:
         return (from: _yesterdayDate, to: _yesterdayDate);
+      case _DateRangePreset.thisMonth:
+        final startOfMonth = DateTime(now.year, now.month, 1);
+        return (from: _formatDateParam(startOfMonth), to: _todayDate);
+      case _DateRangePreset.lastMonth:
+        final startPrev = DateTime(now.year, now.month - 1, 1);
+        final endPrev = DateTime(now.year, now.month, 0);
+        return (
+          from: _formatDateParam(startPrev),
+          to: _formatDateParam(endPrev),
+        );
       case _DateRangePreset.custom:
         final fromStr =
             _customFrom != null ? _formatDateParam(_customFrom!) : null;
@@ -943,28 +953,31 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     setState(() => _exportingCsv = true);
     try {
       final range = _computeFilterDates();
-      final csv = await ref.read(tasksRepositoryProvider).exportDailyWorkCsv(
-            from: range.from,
-            to: range.to,
-            scope: _reportScope,
-            alertOnly: _alertOnly,
-            search: _searchController.text,
-            department: _departmentFilter,
-            statusFilter: _statusFilter,
-          );
+      final xlsContent =
+          await ref.read(tasksRepositoryProvider).exportDailyWorkExcel(
+                from: range.from,
+                to: range.to,
+                scope: _reportScope,
+                alertOnly: _alertOnly,
+                search: _searchController.text,
+                department: _departmentFilter,
+                statusFilter: _statusFilter,
+              );
       if (!mounted) return;
       setState(() => _exportingCsv = false);
-      if (csv.trim().isEmpty) {
+      if (xlsContent.trim().isEmpty) {
         _showSnack('No daily work data to export.', isError: true);
         return;
       }
-      final filename = 'daily_work_report_$_todayDate.csv';
-      downloadExcelFile(csv, filename);
-      _showSnack('CSV exported: $filename');
+      final fromLabel = range.from ?? _todayDate;
+      final toLabel = range.to ?? _todayDate;
+      final filename = 'saark_daily_work_report_${fromLabel}_to_$toLabel.xls';
+      downloadExcelFile(xlsContent, filename);
+      _showSnack('Excel report exported: $filename');
     } catch (e) {
       if (!mounted) return;
       setState(() => _exportingCsv = false);
-      _showSnack('CSV export failed: $e', isError: true);
+      _showSnack('Excel export failed: $e', isError: true);
     }
   }
 
@@ -976,16 +989,37 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
 
     const esc = HtmlEscape();
     final rowsHtml = _reportRows.map((r) {
+      final rawStatus = (r['status'] ?? '').toString();
+      final isHoliday = rawStatus == 'HOLIDAY';
       final isAlert = r['hasAlert'] == true;
-      final status = esc.convert((r['status'] ?? '').toString());
-      final badgeColor = isAlert ? '#b91c1c' : '#047857';
+      final status = isHoliday
+          ? 'Official Holiday (Sunday)'
+          : esc.convert(rawStatus);
+      final dayName = esc.convert(
+        (r['dayName'] ?? '').toString().isNotEmpty
+            ? r['dayName'].toString()
+            : (isHoliday ? 'Sunday' : ''),
+      );
+      final badgeColor = isHoliday
+          ? '#92400e'
+          : isAlert
+              ? '#b91c1c'
+              : '#047857';
+      final rowBg = isHoliday ? 'background:#fef3c7;' : '';
+      final workCompleted = isHoliday
+          ? 'Official Holiday (Sunday)'
+          : esc.convert((r['todayWork'] ?? '-').toString());
+      final nextPlan = isHoliday
+          ? 'Official Holiday'
+          : esc.convert((r['nextDayPlan'] ?? '-').toString());
       return '''
-        <tr>
+        <tr style="$rowBg">
           <td>${esc.convert((r['workDate'] ?? '').toString())}</td>
+          <td>$dayName</td>
           <td>${esc.convert((r['employeeName'] ?? '').toString())}</td>
           <td>${esc.convert((r['shiftName'] ?? '-').toString())} / ${esc.convert((r['workCategory'] ?? '-').toString())} (${r['hoursWorked'] ?? 0}h)</td>
-          <td>${esc.convert((r['todayWork'] ?? '-').toString())}</td>
-          <td>${esc.convert((r['nextDayPlan'] ?? '-').toString())}</td>
+          <td>$workCompleted</td>
+          <td>$nextPlan</td>
           <td>${esc.convert((r['blockers'] ?? '-').toString())}</td>
           <td style="color:$badgeColor;font-weight:600;">$status</td>
           <td>${esc.convert((r['supervisorStatus'] ?? '-').toString())}</td>
@@ -997,6 +1031,7 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
     final onTimeCount = _reportSummary['onTimeCount'] ?? 0;
     final totalHours = _reportSummary['totalHours'] ?? 0;
     final complianceRate = _reportSummary['complianceRate'] ?? 100;
+    final holidayCount = _reportSummary['holidayCount'] ?? 0;
     final alertCount = _reportSummary['alertCount'] ?? 0;
 
     final html = '''
@@ -1025,12 +1060,14 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
           <div class="kpi"><div class="kpi-label">On Time</div><div class="kpi-val">$onTimeCount</div></div>
           <div class="kpi"><div class="kpi-label">Hours</div><div class="kpi-val">${totalHours}h</div></div>
           <div class="kpi"><div class="kpi-label">Compliance</div><div class="kpi-val">$complianceRate%</div></div>
+          <div class="kpi"><div class="kpi-label">Holidays (Sun)</div><div class="kpi-val">$holidayCount</div></div>
           <div class="kpi"><div class="kpi-label">Alerts</div><div class="kpi-val">$alertCount</div></div>
         </div>
         <table>
           <thead>
             <tr>
               <th>Date</th>
+              <th>Day</th>
               <th>Employee</th>
               <th>Shift / Category</th>
               <th>Work Completed</th>
@@ -2189,8 +2226,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                         ],
                       ),
                     _buildSubtleActionButton(
-                      icon: Icons.download_rounded,
-                      label: _exportingCsv ? '...' : 'CSV',
+                      icon: Icons.table_view_rounded,
+                      label: _exportingCsv ? '...' : 'Export Excel',
                       onPressed: _exportingCsv ? null : _exportCsv,
                       compact: true,
                     ),
@@ -2245,6 +2282,24 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                       },
                     ),
                     _buildFilterChipPill(
+                      label: 'This Month',
+                      selected: _datePreset == _DateRangePreset.thisMonth,
+                      onTap: () {
+                        setState(
+                            () => _datePreset = _DateRangePreset.thisMonth);
+                        _reloadReportOnly();
+                      },
+                    ),
+                    _buildFilterChipPill(
+                      label: 'Last Month',
+                      selected: _datePreset == _DateRangePreset.lastMonth,
+                      onTap: () {
+                        setState(
+                            () => _datePreset = _DateRangePreset.lastMonth);
+                        _reloadReportOnly();
+                      },
+                    ),
+                    _buildFilterChipPill(
                       label: _datePreset == _DateRangePreset.custom &&
                               _customFrom != null &&
                               _customTo != null
@@ -2292,6 +2347,8 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
                             value: 'ALL', child: Text('All Status')),
                         DropdownMenuItem(
                             value: 'ON_TIME', child: Text('On Time')),
+                        DropdownMenuItem(
+                            value: 'HOLIDAY', child: Text('Sunday Holiday')),
                         DropdownMenuItem(
                             value: 'LATE', child: Text('Late / Backfill')),
                         DropdownMenuItem(
@@ -2535,6 +2592,10 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
         badgeColor = AppTheme.info;
         badgeLabel = 'PENDING';
         break;
+      case 'HOLIDAY':
+        badgeColor = Colors.teal;
+        badgeLabel = 'SUNDAY HOLIDAY';
+        break;
       case 'MISSED':
       default:
         badgeColor = AppTheme.error;
@@ -2667,10 +2728,12 @@ class _MyDailyWorkViewState extends ConsumerState<MyDailyWorkView> {
               ),
             ],
           ),
-          if (alertReason.isNotEmpty) ...[
+          if (alertReason.isNotEmpty || status == 'HOLIDAY') ...[
             const SizedBox(height: 5),
             Text(
-              alertReason,
+              alertReason.isNotEmpty
+                  ? alertReason
+                  : 'Official Holiday (Sunday)',
               style: TextStyle(
                 fontSize: AppTypography.scaleLabelMedium,
                 color: badgeColor,

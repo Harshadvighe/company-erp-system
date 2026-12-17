@@ -316,6 +316,17 @@ export class AdminController {
     return this.adminService.resendWelcomeEmail(id, body?.password);
   }
 
+  @Post('users/send-credentials-all')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('USERS:EDIT')
+  @ApiOperation({ summary: 'Send login credentials reminder (username + portal URL, optional temp reset) to all active employees registered emails' })
+  sendAllEmployeesCredentials(
+    @Body() dto: { resetPasswords?: boolean; userIds?: string[]; includeAdmins?: boolean },
+    @Req() req: any,
+  ) {
+    return this.adminService.sendAllEmployeesCredentials(dto, req.user);
+  }
+
   // ─── AUDIT TRAIL & COMPLIANCE ACCESS LOGS ──────────────────────────────────
 
   @Get('audit-logs')

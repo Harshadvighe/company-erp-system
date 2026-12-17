@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:saark_erp_mobile/core/assistant/ai_help_dialog.dart';
 import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
 import 'package:saark_erp_mobile/core/theme/theme_provider.dart';
@@ -866,44 +867,6 @@ class _DesktopShell extends ConsumerWidget {
                                 isActive: true,
                                 onTap: () {},
                               ),
-                            // Notice: Other modules locked until return to Dashboard
-                            Container(
-                              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
-                              padding: AppSpacing.pMd,
-                              decoration: BoxDecoration(
-                                color: AppTheme.card(context),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppTheme.border(context)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.lock_outline, size: 14, color: AppTheme.warning),
-                                      AppSpacing.gapW6,
-                                      Text(
-                                        'Modules Locked',
-                                        style: TextStyle(
-                                          fontSize: AppTypography.scaleLabelMedium,
-                                          fontWeight: AppTypography.semiBold,
-                                          color: AppTheme.textPrimary(context),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  AppSpacing.gapH6,
-                                  Text(
-                                    'Other modules (HR, Admin, etc.) are disabled while inside this module.\n\nClick "Back to Dashboard" above to switch modules.',
-                                    style: TextStyle(
-                                      fontSize: AppTypography.scaleLabelSmall,
-                                      color: AppTheme.textSecondary(context),
-                                      height: AppTypography.leadingBody,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                           ],
                         ),
                 ),
@@ -1244,6 +1207,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                   ),
                   const SizedBox(width: 4),
                 ],
+                const AiHelpTriggerButton(compact: true),
+                const SizedBox(width: 4),
                 const ThemeModeToggleButton(compact: true),
                 _NotificationBellButton(
                   birthdayData: birthdayData,
@@ -1423,35 +1388,30 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                             ),
                             onTap: () => Navigator.pop(context),
                           ),
-                        Container(
-                          margin: AppSpacing.allMd,
-                          padding: AppSpacing.allMd,
-                          decoration: BoxDecoration(
-                            color: AppTheme.card(context),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppTheme.border(context)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.lock_outline, size: 16, color: AppTheme.warning),
-                              AppSpacing.gapW8,
-                              Expanded(
-                                child: Text(
-                                  'Other modules (HR, Admin, etc.) are locked. Return to Dashboard to switch modules.',
-                                  style: TextStyle(
-                                    fontSize: AppTypography.scaleLabelSmall,
-                                    color: AppTheme.textSecondary(context),
-                                    height: AppTypography.leadingBody,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ],
                     ),
             ),
             Divider(height: 1, color: AppTheme.border(context)),
+            ListTile(
+              leading: const Icon(
+                Icons.smart_toy_outlined,
+                size: 20,
+                color: AppTheme.primary,
+              ),
+              title: Text(
+                'SAARK AI Help (Voice & Text)',
+                style: TextStyle(
+                  fontSize: AppTypography.scaleBodySmall,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary(context),
+                ),
+              ),
+              trailing: const Icon(Icons.mic_none_rounded, size: 17, color: AppTheme.primary),
+              onTap: () {
+                Navigator.of(context).pop();
+                AiHelpAssistantDialog.show(context);
+              },
+            ),
             SwitchListTile.adaptive(
               secondary: Icon(
                 AppTheme.isDark(context) ? Icons.dark_mode : Icons.light_mode,
@@ -1686,6 +1646,8 @@ class _TopHeader extends StatelessWidget {
               ),
             ),
           ),
+          AppSpacing.gapW12,
+          const AiHelpTriggerButton(),
           AppSpacing.gapW12,
           const ThemeModeToggleButton(),
           AppSpacing.gapW12,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:saark_erp_mobile/core/assistant/ai_help_dialog.dart';
 import 'package:saark_erp_mobile/core/auth/auth_provider.dart';
 import 'package:saark_erp_mobile/core/theme/app_theme.dart';
 import 'package:saark_erp_mobile/core/theme/theme_toggle_button.dart';
@@ -259,6 +260,13 @@ class _SalesMarketingPortalPageState extends ConsumerState<SalesMarketingPortalP
               ),
               overflow: TextOverflow.ellipsis,
             ),
+          ),
+          const SizedBox(width: 6),
+          AiHelpTriggerButton(
+            currentRoute: '/sales-marketing',
+            moduleHint: 'SALES',
+            compact: isCompact,
+            onOrangeHeader: true,
           ),
           const SizedBox(width: 6),
           const ThemeModeToggleButton(compact: true),

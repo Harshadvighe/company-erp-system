@@ -352,7 +352,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
 
   // ERP Module Options for Granular Employee Access & Designed Models
   List<ErpModuleDefinition> _erpModuleOptions = List.from(ErpModulesRegistry.defaultModules);
-  List<String> _selectedModules = ['SALES_MARKETING', 'TASKS'];
+  List<String> _selectedModules = ['TASKS'];
 
   // Dropdown values
   String _selectedGender = '';
@@ -681,7 +681,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       }
       _selectedModules = record.assignedModules.isNotEmpty
           ? List<String>.from(record.assignedModules)
-          : ['SALES_MARKETING', 'TASKS'];
+          : ['TASKS'];
       if (!_selectedModules.contains('TASKS')) {
         _selectedModules.add('TASKS');
       }
@@ -900,7 +900,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
       _livePhotoBase64 = null;
       _isBiometricEnrolled = false;
       _enableFaceAuth = true;
-      _selectedModules = ['SALES_MARKETING', 'TASKS'];
+      _selectedModules = ['TASKS'];
       if (_departments.isNotEmpty) {
         final rndDept = _departments.firstWhere(
           (d) => d.code == 'RND' || d.name.toLowerCase().contains('research') || d.name.toLowerCase().contains('r&d'),
@@ -2139,6 +2139,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
 
                     return InkWell(
                       onTap: () {
+                        if (key == 'TASKS' && isChecked) return;
                         setState(() {
                           if (isChecked) {
                             _selectedModules.remove(key);
@@ -2171,6 +2172,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
                                 side: const BorderSide(color: Color(0xFF4C4E55)),
                                 onChanged: (_) {
+                                  if (key == 'TASKS' && isChecked) return;
                                   setState(() {
                                     if (isChecked) {
                                       _selectedModules.remove(key);
@@ -2185,7 +2187,7 @@ class _EmployeeProfileViewState extends ConsumerState<EmployeeProfileView> {
                             Icon(icon, size: 16, color: isChecked ? const Color(0xFFF26522) : Colors.white70),
                             const SizedBox(width: 6),
                             Text(
-                              title,
+                              key == 'TASKS' ? '$title (Default)' : title,
                               style: TextStyle(
                                 color: isChecked ? Colors.white : Colors.white70,
                                 fontSize: 11.5,

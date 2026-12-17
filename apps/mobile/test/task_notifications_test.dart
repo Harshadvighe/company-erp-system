@@ -361,6 +361,84 @@ void main() {
   );
 
   testWidgets(
+    'Sent by Me shows the no-access warning only for tasks sent by the current user',
+    (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const adminUser = AuthUser(
+        id: 'user-admin',
+        username: 'Saarkadmin',
+        email: 'admin@saark.com',
+        fullName: 'Saark Admin',
+        designation: 'Managing Director',
+        staffId: 'staff-admin',
+        roles: ['ROLE_ADMIN'],
+        permissions: ['*'],
+      );
+      final task = TaskItem(
+        id: 'task-no-access',
+        taskNumber: 'TSK-2026-099',
+        title: 'Production batch assignment',
+        assigneeName: 'HR Verified Employee',
+        assigneeStaffId: 'staff-assignee',
+        assigneeHasTaskManagerAccess: false,
+        assignedByStaffId: 'staff-admin',
+        createdByStaffId: 'staff-admin',
+        priority: 'MEDIUM',
+        status: 'ASSIGNED',
+        estimatedHours: 0,
+        actualHours: 0,
+        progress: 0,
+        createdAt: DateTime.now(),
+      );
+      final fakeRepo = _DragDropFakeTasksRepository();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentUserProvider.overrideWithValue(adminUser),
+            tasksRepositoryProvider.overrideWithValue(fakeRepo),
+            allTasksProvider.overrideWith((ref, _) async => [task]),
+            assignableStaffProvider
+                .overrideWith((ref) => fakeRepo.getAssignableStaff()),
+            notificationsProvider.overrideWith(
+              (_) => _FakeNotificationsNotifier(const []),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const TasksListPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Assignee has no active Task Manager account; no notification was sent.',
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.byTooltip('Task Visibility Scope').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sent by Me').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Assignee has no active Task Manager account; no notification was sent.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'TasksListPage Drag & Drop Roster assigns employee or marks Blocker on drop',
     (tester) async {
       tester.view.physicalSize = const Size(1280, 820);

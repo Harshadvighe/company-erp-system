@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service';
 import { MailService } from '../../core/notifications/mail.service';
 import { ApproveEmployeeRequestDto } from './dto/approve-employee-request.dto';
@@ -1459,6 +1459,185 @@ export class AdminService {
             ? `Welcome email dispatched via live SMTP to ${employee.email}`
             : `Welcome email logged to audit log for ${employee.email} (Audit Logger mode)`)
         : `Failed to dispatch welcome email`,
+    };
+  }
+
+  private isAdminActor(actorUser: any): boolean {
+    if (!actorUser) return false;
+    const uname = String(actorUser.username || '').trim().toLowerCase();
+    const rawRoles = actorUser.roles;
+    const roles: string[] = Array.isArray(rawRoles)
+      ? rawRoles
+      : String(rawRoles || '').split(/\s+/).filter(Boolean);
+    return (
+      uname === 'saarkadmin' ||
+      uname === 'admin' ||
+      roles.some((r) => ['ROLE_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(String(r).toUpperCase()))
+    );
+  }
+
+  async sendAllEmployeesCredentials(
+    dto: {
+      resetPasswords?: boolean;
+      userIds?: string[];
+      includeAdmins?: boolean;
+    },
+    adminUser?: any,
+  ) {
+    if (!this.isAdminActor(adminUser)) {
+      throw new ForbiddenException('Only administrators can dispatch employee login credentials');
+    }
+
+    const resetPasswords = dto?.resetPasswords === true;
+    const includeAdmins = dto?.includeAdmins === true;
+    const targetUserIds = Array.isArray(dto?.userIds)
+      ? dto.userIds.map((v) => String(v).trim()).filter(Boolean)
+      : [];
+
+    const users = await this.prisma.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        ...(targetUserIds.length > 0 ? { id: { in: targetUserIds } } : {}),
+      },
+      include: {
+        department: { select: { name: true } },
+        staff: { select: { employeeId: true } },
+        employee: { select: { employeeCode: true, designation: true } },
+        userRoles: { include: { role: { select: { code: true } } } },
+      },
+      orderBy: { fullName: 'asc' },
+    });
+
+    const settings = await this.getSettings();
+    const isSmtpLive = this.mailService.isSmtpConfigured();
+
+    let sentCount = 0;
+    let failedCount = 0;
+    let skippedCount = 0;
+    const results: Array<{
+      userId: string;
+      username: string;
+      fullName: string;
+      email: string;
+      status: 'SENT' | 'FAILED' | 'SKIPPED';
+      message: string;
+    }> = [];
+
+    for (const user of users) {
+      const roleCodes = user.userRoles.map((ur) => String(ur.role?.code || '').toUpperCase());
+      const isAdminAccount =
+        user.username.toLowerCase() === 'saarkadmin' ||
+        user.username.toLowerCase() === 'admin' ||
+        roleCodes.includes('ROLE_ADMIN') ||
+        roleCodes.includes('SUPER_ADMIN');
+
+      if (!includeAdmins && isAdminAccount) {
+        skippedCount++;
+        continue;
+      }
+
+      const recipientEmail = (user.email || '').trim();
+      if (!recipientEmail || !recipientEmail.includes('@')) {
+        skippedCount++;
+        results.push({
+          userId: user.id,
+          username: user.username,
+          fullName: user.fullName || user.username,
+          email: recipientEmail || '(missing)',
+          status: 'SKIPPED',
+          message: 'No valid registered email address',
+        });
+        continue;
+      }
+
+      let passwordLabel = 'Existing password retained (contact Admin if forgotten)';
+      if (resetPasswords) {
+        const tempPass = `Saark@${crypto.randomBytes(3).toString('hex')}`;
+        const passwordHash = await bcrypt.hash(tempPass, 12);
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash },
+        });
+        passwordLabel = tempPass;
+      }
+
+      const employeeCode =
+        user.employee?.employeeCode ||
+        user.staff?.employeeId ||
+        'EMP-ERP';
+
+      try {
+        const sent = await this.mailService.sendWelcomeEmployeeEmail({
+          to: recipientEmail,
+          fullName: user.fullName || user.username,
+          username: user.username,
+          password: passwordLabel,
+          employeeCode,
+          departmentName: user.department?.name || undefined,
+          designation: user.employee?.designation || user.designation || undefined,
+          portalUrl: settings.portalUrl,
+        });
+        if (sent) {
+          sentCount++;
+          results.push({
+            userId: user.id,
+            username: user.username,
+            fullName: user.fullName || user.username,
+            email: recipientEmail,
+            status: 'SENT',
+            message: isSmtpLive ? 'Delivered via SMTP/Resend' : 'Logged in Audit Mail Logger',
+          });
+        } else {
+          failedCount++;
+          results.push({
+            userId: user.id,
+            username: user.username,
+            fullName: user.fullName || user.username,
+            email: recipientEmail,
+            status: 'FAILED',
+            message: 'Mail transport failed',
+          });
+        }
+      } catch (err: any) {
+        failedCount++;
+        results.push({
+          userId: user.id,
+          username: user.username,
+          fullName: user.fullName || user.username,
+          email: recipientEmail,
+          status: 'FAILED',
+          message: err?.message || 'Unknown mail error',
+        });
+      }
+    }
+
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: adminUser?.id,
+          userEmail: adminUser?.email || 'admin@saark.in',
+          action: 'BULK_SEND_CREDENTIALS',
+          module: 'ADMIN_SECURITY',
+          entityType: 'USER',
+          details: `Dispatched login credentials to ${sentCount} employees (${isSmtpLive ? 'LIVE_SMTP' : 'AUDIT_LOGGER'}, resetPasswords=${resetPasswords})`,
+          ipAddress: '127.0.0.1',
+        },
+      });
+    } catch (_) {}
+
+    return {
+      success: failedCount === 0 || sentCount > 0,
+      isSmtpLive,
+      deliveryMode: isSmtpLive ? 'LIVE_SMTP_OR_RESEND' : 'AUDIT_LOGGER_ONLY',
+      resetPasswordsApplied: resetPasswords,
+      totalTargeted: results.length,
+      sentCount,
+      failedCount,
+      skippedCount,
+      results,
+      notice: isSmtpLive
+        ? `Sent ${sentCount} employee credential emails via configured mail server.`
+        : `Logged ${sentCount} credential emails in Audit Mail Logger (storage/mail_logs). Configure SMTP or RESEND_API_KEY to deliver to external inboxes.`,
     };
   }
 

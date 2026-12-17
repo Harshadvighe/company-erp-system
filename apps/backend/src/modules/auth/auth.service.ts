@@ -1307,6 +1307,9 @@ export class AuthService {
       for (const m of assignedList) {
         if (m !== 'TASKS' && moduleMap[m]) return moduleMap[m];
       }
+      if (assignedList.includes('TASKS')) {
+        return { targetModule: 'TASKS', targetRoute: '/tasks' };
+      }
     }
 
     const dept = (user.department?.name || user.employee?.department?.name || '').toUpperCase();
